@@ -122,6 +122,7 @@ function mapProduct(row: Record<string, unknown>): Product {
     id: asPublicId(row),
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     name: String(row.name ?? ''),
     category: String(row.category ?? ''),
     price: String(row.price ?? ''),
@@ -157,6 +158,7 @@ function mapNews(row: Record<string, unknown>): News {
     classification: row.classification ? String(row.classification) : undefined,
     slug: row.slug ? String(row.slug) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
   };
 }
 
@@ -179,12 +181,16 @@ function mapEvent(row: Record<string, unknown>): Event {
     agenda,
     slug: row.slug ? String(row.slug) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
   };
 }
 
 function mapCareer(row: Record<string, unknown>): Career {
   return {
     id: asPublicId(row),
+    locale: row.locale ? String(row.locale) : undefined,
+    legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     title: String(row.title ?? ''),
     type: String(row.type ?? ''),
     location: String(row.location ?? ''),
@@ -212,6 +218,7 @@ function mapService(row: Record<string, unknown>): Service {
     // les versions d'une même fiche par leur legacyId.
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     title: String(row.title ?? ''),
     icon: String(row.icon ?? ''),
     color: row.color ? String(row.color) : undefined,
@@ -291,6 +298,7 @@ function mapSolution(row: Record<string, unknown>): SolutionCategory {
     id: asPublicId(row),
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     slug: row.slug ? String(row.slug) : undefined,
     title: String(row.title ?? ''),
     shortDesc: String(row.shortDesc ?? ''),

@@ -75,6 +75,8 @@ export interface Product {
   locale?: string;
   /** Identifiant partagé par les versions FR/EN/AR d'un même produit. */
   legacyId?: string;
+  /** ID de la fiche par défaut, utilisé comme ID d'URL dans toutes les langues. */
+  parentId?: number | string | null;
   name: string;
   category: string;
   price: string;
@@ -181,6 +183,7 @@ export interface Event {
   id: number | string;
   locale?: string; // Langue du contenu (fr, en, ar)
   legacyId?: string; // ID unique pour toutes les versions linguistiques
+  parentId?: number | string | null;
   slug?: string;
   title: string;
   type: string;
@@ -210,6 +213,7 @@ export interface News {
   id: number | string;
   locale?: string; // Langue du contenu (fr, en, ar)
   legacyId?: string; // ID unique pour toutes les versions linguistiques
+  parentId?: number | string | null;
   slug?: string;
   title: string;
   category: string;
@@ -236,6 +240,7 @@ export interface Author {
   id: number | string;
   locale?: string;
   legacyId?: string;
+  parentId?: number | string | null;
   slug?: string;
   name: string;
   role?: string;
@@ -249,6 +254,9 @@ export interface Author {
 
 export interface Career {
   id: number | string;
+  locale?: string;
+  legacyId?: string;
+  parentId?: number | string | null;
   slug?: string;
   title: string;
   type: string;
@@ -274,6 +282,7 @@ export interface Service {
   locale?: string;
   /** Identifiant partagé par toutes les versions linguistiques d'un même service */
   legacyId?: string;
+  parentId?: number | string | null;
   slug?: string;
   title: string;
   icon: string;
@@ -399,6 +408,7 @@ export interface SolutionCategory {
   locale?: string;
   /** Identifiant partagé par toutes les versions linguistiques d'une même solution */
   legacyId?: string;
+  parentId?: number | string | null;
   slug?: string;
   title: string;
   shortDesc: string;

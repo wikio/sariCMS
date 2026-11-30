@@ -31,6 +31,7 @@
     "prisma:maps": "node scripts/generate-schema-maps.mjs",
     "prisma:relations": "node scripts/generate-schema-maps.mjs",
     "db:fix-dates": "node scripts/fix-zero-dates.mjs",
+    "db:repair-translation-parent-ids": "node scripts/repair-translation-parent-ids.mjs",
     "db:schema-check": "node scripts/schema-sync.mjs",
     "db:schema-fix": "node scripts/schema-sync.mjs --fix",
     "db:schema-test": "node scripts/test-schema-sync.mjs",

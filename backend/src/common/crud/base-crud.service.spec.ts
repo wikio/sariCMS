@@ -215,6 +215,24 @@ describe('BaseCrudService', () => {
     );
   });
 
+  it('rattache parentId à la fiche française quand une traduction est créée', async () => {
+    const original = (await service.create({
+      title: 'Original',
+      status: 'ok',
+      legacyId: 'news-1',
+      locale: 'fr',
+    } as Partial<Item>)) as Item;
+    const translated = (await service.create({
+      title: 'Translation',
+      status: 'ok',
+      legacyId: 'news-1',
+      locale: 'en',
+    } as Partial<Item>)) as Item & { parentId?: number };
+
+    expect(translated.id).not.toBe(original.id);
+    expect(translated.parentId).toBe(original.id);
+  });
+
   it('conserve les clés de routage (legacyId, locale) dans les vues list/card', async () => {
     const created = (await service.create({
       title: 'Traduisible',

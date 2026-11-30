@@ -1,11 +1,12 @@
 /** Compare an entity id/slug with a route param (number from JSON or UUID/slug from the API). */
 export function matchesEntity(
-  item: { id?: unknown; slug?: unknown; legacyId?: unknown } | null | undefined,
+  item: { id?: unknown; parentId?: unknown; slug?: unknown; legacyId?: unknown } | null | undefined,
   rawId: unknown,
 ): boolean {
   if (!item || rawId === undefined || rawId === null || rawId === '') return false;
   const needle = String(rawId);
   if (item.id !== undefined && item.id !== null && String(item.id) === needle) return true;
+  if (item.parentId !== undefined && item.parentId !== null && String(item.parentId) === needle) return true;
   if (item.slug !== undefined && item.slug !== null && String(item.slug) === needle) return true;
   const n = Number(rawId);
   if (!Number.isNaN(n) && Number(item.id) === n) return true;
@@ -13,6 +14,7 @@ export function matchesEntity(
   const prefix = needle.split('-')[0];
   if (prefix !== needle && prefix) {
     if (item.id !== undefined && item.id !== null && String(item.id) === prefix) return true;
+    if (item.parentId !== undefined && item.parentId !== null && String(item.parentId) === prefix) return true;
     const pn = Number(prefix);
     if (!Number.isNaN(pn) && Number(item.id) === pn) return true;
   }

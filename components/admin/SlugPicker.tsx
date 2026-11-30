@@ -100,7 +100,7 @@ const MODULE_DEFS: Record<Exclude<SlugKind, 'free' | 'static'>, {
     resource: 'solutions',
     titleKey: 'title',
     icon: 'layers',
-    build: (i) => `/solutions/${String(i.slug || pubId(i))}`,
+    build: (i) => `/solutions/${entityRouteKey({ ...i, id: pubId(i) })}`,
   },
   news: {
     resource: 'news',
@@ -129,6 +129,9 @@ const MODULE_DEFS: Record<Exclude<SlugKind, 'free' | 'static'>, {
 };
 
 function pubId(item: Record<string, unknown>): string | number {
+  if (item.parentId !== undefined && item.parentId !== null && String(item.parentId)) {
+    return /^\d+$/.test(String(item.parentId)) ? Number(item.parentId) : String(item.parentId);
+  }
   if (typeof item.legacyId === 'number') return item.legacyId;
   if (typeof item.id === 'number') return item.id;
   if (typeof item.id === 'string' && /^\d+$/.test(item.id)) return Number(item.id);

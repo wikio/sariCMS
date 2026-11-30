@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { CalendarX, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getEvents } from '@/lib/data';
-import { slugify } from '@/lib/slugify';
+import { entityUrl } from '@/lib/entity-url';
 import type { Event } from '@/types';
 import Pagination from '@/components/ui/Pagination';
 import PageVisibilityGuard from '@/components/shared/PageVisibilityGuard';
@@ -161,7 +161,7 @@ export default function EventsPage() {
               </p>
               
               <Link 
-                href={`/${locale}/events/${event.id}-${slugify(event.title)}`} 
+                href={entityUrl(locale, 'events', event)}
                 className="text-sari-blue font-semibold hover:underline mt-auto inline-flex items-center gap-2"
               >
                 {t('viewProgram')}

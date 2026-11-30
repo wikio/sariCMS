@@ -76,8 +76,9 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   async create(dto: Partial<T>, actor?: ActorContext): Promise<unknown> {
     await this.assertUniques(dto);
     const now = new Date();
+    const prepared = this.withLegacyId(this.beforeSave(dto, 'create'));
     const payload = {
-      ...this.withLegacyId(this.beforeSave(dto, 'create')),
+      ...(await this.withParentId(prepared)),
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -295,15 +296,16 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   /**
    * Champs toujours exposés, quelle que soit la vue.
    *
-   * `legacyId` relie les versions linguistiques d'une même fiche et `locale`
-   * indique laquelle on tient. Les vues « list » / « card » les filtraient :
+   * `legacyId` relie les versions linguistiques d'une même fiche, `locale`
+   * indique laquelle on tient, et `parentId` fournit l'ID canonique de route.
+   * Les vues « list » / « card » les filtraient :
    * la vitrine recevait donc des listes sans legacyId, et le sélecteur de
    * langue ne pouvait plus rapprocher la fiche FR de son équivalent AR/EN —
    * il retombait sur l'id courant, qui désigne une autre fiche dans la langue
-   * cible. Ces deux clés sont de la plomberie de routage, jamais des données
+   * cible. Ces clés sont de la plomberie de routage, jamais des données
    * sensibles : on les conserve systématiquement.
    */
-  private static readonly ROUTING_FIELDS = ['id', 'legacyId', 'locale', 'slug'];
+  private static readonly ROUTING_FIELDS = ['id', 'legacyId', 'locale', 'slug', 'parentId'];
 
   protected toView(entity: T, view: ViewMode): unknown {
     const clone = this.sanitize(entity);
@@ -355,6 +357,29 @@ export abstract class BaseCrudService<T extends BaseEntity> {
       ...dto,
       legacyId: `${prefix}-${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`,
     };
+  }
+
+  /**
+   * Pour une nouvelle fiche traduite, rattache automatiquement parentId à la
+   * fiche FR du même legacyId. L'ID de ligne reste indépendant; parentId devient
+   * la clé stable utilisée pour fabriquer les URL localisées.
+   */
+  private async withParentId(dto: Partial<T>): Promise<Partial<T>> {
+    const data = dto as Record<string, unknown>;
+    const legacyId = data.legacyId == null ? '' : String(data.legacyId);
+    const locale = String(data.locale ?? 'fr').toLowerCase();
+    if (
+      this.repository.knowsField &&
+      (!this.repository.knowsField('legacyId') ||
+        !this.repository.knowsField('locale') ||
+        !this.repository.knowsField('parentId'))
+    ) {
+      return dto;
+    }
+    if (!legacyId || locale === 'fr' || data.parentId != null) return dto;
+
+    const defaultRecord = await this.repository.findOne({ legacyId, locale: 'fr' });
+    return defaultRecord ? { ...dto, parentId: defaultRecord.id } : dto;
   }
 
   /**

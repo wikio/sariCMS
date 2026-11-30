@@ -10,8 +10,9 @@ import {
   CheckCircle, ChevronLeft, ChevronRight, Bell, Shield, AlertCircle, Loader2
 } from 'lucide-react';
 import { getEvents } from '@/lib/data';
+import { entityUrl } from '@/lib/entity-url';
 import { matchesEntity } from '@/lib/ids';
-import { extractLegacyId, findEventTranslation, buildMultilingualUrl } from '@/lib/translation-utils';
+import { extractLegacyId, findEventTranslation } from '@/lib/translation-utils';
 import { useDateUtils } from '@/lib/use-date-format';
 import type { Event } from '@/types';
 import Breadcrumb from '@/components/ui/Breadcrumb';
@@ -430,7 +431,7 @@ export default function EventDetailPage() {
             {(prevEvent || nextEvent) && (
               <div className="grid md:grid-cols-2 gap-6 mb-8">
                 {prevEvent ? (
-                  <Link href={buildMultilingualUrl(`/${locale}/events`, prevEvent.legacyId || String(prevEvent.id), prevEvent.slug)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group rounded-lg">
+                  <Link href={entityUrl(locale, 'events', prevEvent)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group rounded-lg">
                     <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
                       <PrevIcon className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
                       {t('prevEvent')}
@@ -441,7 +442,7 @@ export default function EventDetailPage() {
                   </Link>
                 ) : <div></div>}
                 {nextEvent ? (
-                  <Link href={buildMultilingualUrl(`/${locale}/events`, nextEvent.legacyId || String(nextEvent.id), nextEvent.slug)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group text-right rounded-lg">
+                  <Link href={entityUrl(locale, 'events', nextEvent)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group text-right rounded-lg">
                     <div className="flex items-center justify-end gap-2 text-sm text-gray-500 mb-2">
                       {t('nextEvent')}
                       <NextIcon className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -462,7 +463,7 @@ export default function EventDetailPage() {
                 </h2>
                 <div className="grid md:grid-cols-3 gap-6">
                   {relatedEvents.map((ev) => (
-                    <Link key={ev.id} href={buildMultilingualUrl(`/${locale}/events`, ev.legacyId || String(ev.id), ev.slug)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 card-hover overflow-hidden group rounded-lg">
+                    <Link key={ev.id} href={entityUrl(locale, 'events', ev)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 card-hover overflow-hidden group rounded-lg">
                       <div className="aspect-video overflow-hidden relative">
                         <img src={ev.image} alt={ev.title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                         <div className={`absolute top-4 left-4 ${typeColors[ev.type] || 'bg-sari-blue'} text-white px-3 py-1 text-xs font-bold uppercase rounded`}>

@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Briefcase, MapPin, Euro, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { getCareers } from '@/lib/data';
-import { slugify } from '@/lib/slugify'; // ✅ Import ajouté
+import { entityUrl } from '@/lib/entity-url';
 import type { Career } from '@/types';
 import PageVisibilityGuard from '@/components/shared/PageVisibilityGuard';
 
@@ -94,7 +94,7 @@ export default function CareersPage() {
               </div>
               {/* ✅ Lien mis à jour avec slug SEO */}
               <Link 
-                href={`/${locale}/jobs/${job.id}-${slugify(job.title)}`} 
+                href={entityUrl(locale, 'jobs', job)}
                 className="btn-primary text-white px-8 py-3 font-semibold whitespace-nowrap text-center flex-shrink-0"
               >
                 {t('seeOffer')}
