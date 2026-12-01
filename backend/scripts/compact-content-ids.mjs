@@ -277,11 +277,20 @@ async function main() {
       );
       const maxId = rows.length ? Number(rows[rows.length - 1].id) : 0;
       const missing = Math.max(0, maxId - rows.length);
-      sequenceInfo.push({ table, count: rows.length, maxId, currentAutoIncrement: seq?.nextId ?? null, existingGaps: missing });
+      sequenceInfo.push({
+        table,
+        count: rows.length,
+        maxId,
+        currentAutoIncrement: seq?.nextId == null ? null : Number(seq.nextId),
+        existingGaps: missing,
+      });
       manifests[table] = plannedRows.get(table);
     }
 
     for (const table of targets) {
+      // Certaines tables ciblées (par ex. pages ou hero_slides) n'ont pas de
+      // parentId : elles ne participent pas au modèle de traduction parent/enfant.
+      if (!columnsByTable.get(table)?.has('parentId')) continue;
       const rows = groups.get(table);
       const grouped = new Map();
       for (const row of rows) {
