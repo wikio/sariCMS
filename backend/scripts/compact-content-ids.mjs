@@ -14,10 +14,12 @@
  *   npm run db:compact-content-ids                            # audit + mapping proposé
  *   npm run db:compact-content-ids -- --apply --confirm-renumber --acknowledge-external-ids
  *
- * Dépendances SQL gérées : clés étrangères qui référencent les IDs ciblés,
- * parentId, audit_logs.resourceId, solutions.productIds, orders.items et
- * quotes.items. Les inscriptions événements JSON sont réécrites si le fichier
- * existe (EVENT_REGISTRATIONS_FILE ou ../data/event-registrations.json).
+ * Tables compactées : careers, authors, events, hero_slides, news_articles,
+ * pages, partners, products, services, solutions et testimonials.
+ * Dépendances gérées : clés étrangères (dont news_articles.authorId et
+ * job_applications.careerId), parentId, audit_logs.resourceId, les sélections
+ * JSON de home_sections, menus.items, solutions.productIds, orders.items,
+ * quotes.items et les inscriptions d'événements JSON.
  * Un manifeste ancien→nouveau est écrit dans backend/storage/.
  */
 import fs from 'node:fs/promises';
@@ -31,26 +33,41 @@ const APPLY = process.argv.includes('--apply');
 const CONFIRMED = process.argv.includes('--confirm-renumber');
 const ACK_EXTERNAL = process.argv.includes('--acknowledge-external-ids');
 const TARGETS = [
-  'news_articles',
-  'events',
-  'products',
   'careers',
+  'authors',
+  'events',
+  'hero_slides',
+  'news_articles',
+  'pages',
+  'partners',
+  'products',
   'services',
   'solutions',
+  'testimonials',
+];
+const KNOWN_ID_REFERENCES = [
+  { table: 'news_articles', column: 'authorId', parent: 'authors' },
+  { table: 'job_applications', column: 'careerId', parent: 'careers' },
 ];
 const AUDIT_RESOURCE_BY_TABLE = {
-  news_articles: 'news',
-  events: 'events',
-  products: 'products',
   careers: 'careers',
+  authors: 'authors',
+  events: 'events',
+  hero_slides: 'hero',
+  news_articles: 'news',
+  pages: 'pages',
+  partners: 'partners',
+  products: 'products',
   services: 'services',
   solutions: 'solutions',
+  testimonials: 'testimonials',
 };
 const JSON_REFS = [
   { table: 'solutions', column: 'productIds', kind: 'id-array' },
   { table: 'orders', column: 'items', kind: 'item-array' },
   { table: 'quotes', column: 'items', kind: 'item-array' },
   { table: 'menus', column: 'items', kind: 'menu-auto' },
+  { table: 'home_sections', column: 'selection', kind: 'home-selection' },
 ];
 const IDENT = /^[A-Za-z0-9_]+$/;
 
@@ -81,12 +98,35 @@ function stringifyJson(value) {
 
 function mapJson(value, idMapOrMaps, kind) {
   const parsed = parseJson(value);
+  if (kind === 'home-selection') {
+    if (!parsed || typeof parsed !== 'object') return { value, changed: false };
+    const tableBySection = {
+      hero: 'hero_slides', products: 'products', testimonials: 'testimonials',
+      events: 'events', news: 'news_articles', partners: 'partners',
+      'partners-marquee': 'partners',
+    };
+    const sourceTable = tableBySection[String(idMapOrMaps.key || '')];
+    const sourceMap = sourceTable ? idMapOrMaps.maps.get(sourceTable) : null;
+    if (!sourceMap || !Array.isArray(parsed.ids)) return { value, changed: false };
+    let changed = false;
+    const next = { ...parsed, ids: parsed.ids.map((value) => {
+      const old = numeric(value);
+      if (old !== null && sourceMap.has(old)) {
+        changed = true;
+        return typeof value === 'string' ? String(sourceMap.get(old)) : sourceMap.get(old);
+      }
+      return value;
+    }) };
+    return changed ? { value: stringifyJson(next), changed: true } : { value, changed: false };
+  }
   if (kind === 'menu-auto') {
     if (!parsed || typeof parsed !== 'object') return { value, changed: false };
     const next = JSON.parse(JSON.stringify(parsed));
     const tableBySource = {
       news: 'news_articles', events: 'events', products: 'products',
       services: 'services', solutions: 'solutions', careers: 'careers', jobs: 'careers',
+      pages: 'pages', hero: 'hero_slides', partners: 'partners',
+      testimonials: 'testimonials', authors: 'authors',
     };
     let changed = false;
     const visit = (node) => {
@@ -295,7 +335,36 @@ async function main() {
         }`,
       );
     }
-    const dependencyTables = new Set([...targets, ...foreignRefs.map((r) => String(r.tableName))]);
+    const knownReferencePlans = [];
+    for (const ref of KNOWN_ID_REFERENCES) {
+      if (!existingTables.has(ref.table) || !columnsByTable.get(ref.table)?.has(ref.column)) continue;
+      if (!targetSet.has(ref.parent)) continue;
+      // Les références FK sont déjà suivies par ON UPDATE CASCADE, après
+      // vérification de cette règle ci-dessus. N'introduisons pas de valeur
+      // temporaire qui violerait leur contrainte pendant la transaction.
+      if (foreignRefs.some((fk) => String(fk.tableName) === ref.table
+        && String(fk.columnName) === ref.column
+        && String(fk.referencedTable) === ref.parent)) continue;
+      const rows = await prisma.$queryRawUnsafe(
+        `SELECT ${ident('id')}, ${ident(ref.column)} FROM ${ident(ref.table)} WHERE ${ident(ref.column)} IS NOT NULL`,
+      );
+      const parentMap = idMaps.get(ref.parent);
+      for (const row of rows) {
+        const oldId = numeric(row[ref.column]);
+        if (oldId !== null && parentMap?.has(oldId)) {
+          const parentRows = groups.get(ref.parent);
+          const index = parentRows.findIndex((content) => Number(content.id) === oldId);
+          knownReferencePlans.push({
+            ...ref, rowId: Number(row.id), oldId, newId: parentMap.get(oldId), tempId: -(index + 1),
+          });
+        }
+      }
+    }
+    const dependencyTables = new Set([
+      ...targets,
+      ...foreignRefs.map((r) => String(r.tableName)),
+      ...knownReferencePlans.map((r) => r.table),
+    ]);
     const auditPlans = [];
     if (
       existingTables.has('audit_logs') &&
@@ -339,24 +408,16 @@ async function main() {
     const productMap = idMaps.get('products') || new Map();
     const jsonPlans = [];
     for (const ref of jsonTables) {
-      if (ref.table === 'solutions' && ref.column === 'productIds') {
-        const rows = await prisma.$queryRawUnsafe(
-          `SELECT ${ident('id')}, ${ident(ref.column)} FROM ${ident(ref.table)} WHERE ${ident(ref.column)} IS NOT NULL`,
-        );
-        for (const row of rows) {
-          const source = ref.kind === 'menu-auto' ? idMaps : productMap;
-          const result = mapJson(row[ref.column], source, ref.kind);
-          if (result.changed) jsonPlans.push({ ...ref, rowId: Number(row.id), next: result.value });
-        }
-      } else {
-        const rows = await prisma.$queryRawUnsafe(
-          `SELECT ${ident('id')}, ${ident(ref.column)} FROM ${ident(ref.table)} WHERE ${ident(ref.column)} IS NOT NULL`,
-        );
-        for (const row of rows) {
-          const source = ref.kind === 'menu-auto' ? idMaps : productMap;
-          const result = mapJson(row[ref.column], source, ref.kind);
-          if (result.changed) jsonPlans.push({ ...ref, rowId: Number(row.id), next: result.value });
-        }
+      const extra = ref.kind === 'home-selection' ? `, ${ident('key')}` : '';
+      const rows = await prisma.$queryRawUnsafe(
+        `SELECT ${ident('id')}, ${ident(ref.column)}${extra} FROM ${ident(ref.table)} WHERE ${ident(ref.column)} IS NOT NULL`,
+      );
+      for (const row of rows) {
+        let source = productMap;
+        if (ref.kind === 'menu-auto') source = idMaps;
+        if (ref.kind === 'home-selection') source = { maps: idMaps, key: String(row.key || '') };
+        const result = mapJson(row[ref.column], source, ref.kind);
+        if (result.changed) jsonPlans.push({ ...ref, rowId: Number(row.id), next: result.value });
       }
     }
 
@@ -483,6 +544,15 @@ async function main() {
             ...batch.flat(),
           );
         }
+        // Réécrire les références connues sans FK (et les rendre indépendantes
+        // de la règle ON UPDATE éventuelle), en passant par les mêmes IDs temporaires.
+        for (const plan of knownReferencePlans) {
+          await tx.$executeRawUnsafe(
+            `UPDATE ${ident(plan.table)} SET ${ident(plan.column)} = ? WHERE ${ident('id')} = ?`,
+            plan.tempId,
+            plan.rowId,
+          );
+        }
         // Garder les journaux d'audit pointés pendant la phase temporaire.
         for (const plan of auditPlans) {
           await tx.$executeRawUnsafe(
@@ -527,6 +597,13 @@ async function main() {
           );
         }
 
+        for (const plan of knownReferencePlans) {
+          await tx.$executeRawUnsafe(
+            `UPDATE ${ident(plan.table)} SET ${ident(plan.column)} = ? WHERE ${ident('id')} = ?`,
+            plan.newId,
+            idMaps.get(plan.table)?.get(plan.rowId) ?? plan.rowId,
+          );
+        }
         for (const plan of auditPlans) {
           await tx.$executeRawUnsafe(
             `UPDATE ${ident('audit_logs')} SET ${ident('resourceId')} = ? WHERE ${ident('id')} = ?`,
@@ -535,7 +612,7 @@ async function main() {
           );
         }
 
-        // Dépendances JSON vers les produits : solutions, lignes de commande et devis.
+        // Dépendances JSON vers les produits et sélections de la page d'accueil.
         for (const plan of jsonPlans) {
           await tx.$executeRawUnsafe(
             `UPDATE ${ident(plan.table)} SET ${ident(plan.column)} = ? WHERE ${ident('id')} = ?`,
