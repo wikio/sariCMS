@@ -144,14 +144,24 @@ async function main() {
     }
 
     await prisma.$transaction(async (tx) => {
+      const byTable = new Map();
       for (const plan of plans) {
+        if (!byTable.has(plan.table)) byTable.set(plan.table, []);
+        byTable.get(plan.table).push(plan);
+      }
+      for (const [table, tablePlans] of byTable) {
+        // Une mise à jour par table évite une transaction interactive expirant
+        // après 194+ allers-retours individuels vers un serveur distant.
+        const cases = tablePlans.map(() => 'WHEN ? THEN ?').join(' ');
+        const ids = tablePlans.map(() => '?').join(', ');
+        const values = tablePlans.flatMap((plan) => [plan.id, plan.parentId]);
         await tx.$executeRawUnsafe(
-          `UPDATE \`${plan.table}\` SET parentId = ? WHERE id = ?`,
-          plan.parentId,
-          plan.id,
+          `UPDATE \`${table}\` SET parentId = CASE id ${cases} ELSE parentId END WHERE id IN (${ids})`,
+          ...values,
+          ...tablePlans.map((plan) => plan.id),
         );
       }
-    });
+    }, { maxWait: 30_000, timeout: 120_000 });
     console.log(`✓ ${plans.length} lien(s) parentId corrigé(s). Aucun id primaire n'a été renuméroté.`);
   } finally {
     await prisma.$disconnect();

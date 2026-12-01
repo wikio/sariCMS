@@ -639,7 +639,7 @@ async function main() {
           if (Number(result?.n ?? 0) > 0) throw new Error(`Vérification FK après renumérotation échouée: ${ref.tableName}.${ref.columnName}`);
         }
         await tx.$executeRawUnsafe(`DROP TEMPORARY TABLE ${ident('content_id_remap')}`);
-      });
+      }, { maxWait: 30_000, timeout: 180_000 });
       dbCommitted = true;
 
       if (registrationsOriginal !== null && registrationsNext !== null) {
