@@ -2664,6 +2664,11 @@
     },
     "configEditor": {
       "title": "محرر الإعدادات",
+      "general": "عام",
+      "contact": "الاتصال",
+      "social": "وسائل التواصل الاجتماعي",
+      "stats": "الإحصاءات",
+      "json": "JSON",
       "saveSuccess": "تم حفظ الإعدادات",
       "saveError": "فشل الحفظ",
       "exportSuccess": "تم تصدير الإعدادات"
