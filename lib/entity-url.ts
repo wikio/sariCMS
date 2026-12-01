@@ -111,6 +111,12 @@ export function matchTranslation<T extends RoutableEntity>(
     if (byLegacy) return byLegacy;
   }
 
+  const routeId = entityRouteId(source);
+  if (routeId) {
+    const byParent = targetItems.find((item) => entityRouteId(item) === routeId);
+    if (byParent) return byParent;
+  }
+
   const id = entityId(source);
   if (id) {
     const byId = targetItems.find((item) => entityId(item) === id);

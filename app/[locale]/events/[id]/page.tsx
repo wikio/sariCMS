@@ -12,7 +12,7 @@ import {
 import { getEvents } from '@/lib/data';
 import { entityUrl } from '@/lib/entity-url';
 import { matchesEntity } from '@/lib/ids';
-import { extractLegacyId, findEventTranslation } from '@/lib/translation-utils';
+import { extractLegacyId } from '@/lib/translation-utils';
 import { useDateUtils } from '@/lib/use-date-format';
 import type { Event } from '@/types';
 import Breadcrumb from '@/components/ui/Breadcrumb';
