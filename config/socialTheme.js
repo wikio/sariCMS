@@ -55,13 +55,17 @@ export function resolveDimensions(format = 'square', overrides = {}) {
 
 /** Convert a site's design tokens into a safe, contrast-aware renderer theme. */
 export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions = {}) {
-  const mode = siteTheme.mode === 'light' ? 'light' : 'dark';
+  const requestedStyle = String(siteTheme.style || siteTheme.preset || DEFAULT_THEME.style);
+  const style = Object.hasOwn(SOCIAL_STYLE_PRESETS, requestedStyle) ? requestedStyle : DEFAULT_THEME.style;
+  const styleConfig = SOCIAL_STYLE_PRESETS[style];
+  const whiteCardStyle = Boolean(styleConfig.editorialCard || styleConfig.eventCard || styleConfig.serviceCard || styleConfig.productCard || styleConfig.splitBanner);
+  const mode = siteTheme.mode === 'light' || (siteTheme.mode == null && whiteCardStyle) ? 'light' : 'dark';
   const fallbackBackground = mode === 'light' ? '#FFFFFF' : DEFAULT_THEME.background;
-  const background = parseColor(siteTheme.background || siteTheme.surface || fallbackBackground, fallbackBackground);
-  const primary = parseColor(siteTheme.primary || siteTheme.primaryColor, DEFAULT_THEME.primary);
-  const secondary = parseColor(siteTheme.secondary || siteTheme.secondaryColor, DEFAULT_THEME.secondary);
-  const accent = parseColor(siteTheme.accent || siteTheme.accentColor, DEFAULT_THEME.accent);
-  const specifiedForeground = siteTheme.foreground || siteTheme.text || siteTheme.textColor;
+  const background = parseColor(siteTheme.background || siteTheme.surface || styleConfig.background || fallbackBackground, fallbackBackground);
+  const primary = parseColor(siteTheme.primary || siteTheme.primaryColor || styleConfig.primary, DEFAULT_THEME.primary);
+  const secondary = parseColor(siteTheme.secondary || siteTheme.secondaryColor || styleConfig.secondary, DEFAULT_THEME.secondary);
+  const accent = parseColor(siteTheme.accent || siteTheme.accentColor || styleConfig.accent, DEFAULT_THEME.accent);
+  const specifiedForeground = siteTheme.foreground || siteTheme.text || siteTheme.textColor || styleConfig.foreground;
   const contrastForeground = relativeLuminance(background) > 0.42 ? '#0B0D10' : '#FFFFFF';
   const requestedForeground = specifiedForeground
     ? parseColor(specifiedForeground, contrastForeground)
@@ -74,9 +78,6 @@ export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions
     ? siteTheme.fontFamily
     : 'sans-serif';
 
-  const requestedStyle = String(siteTheme.style || siteTheme.preset || DEFAULT_THEME.style);
-  const style = Object.hasOwn(SOCIAL_STYLE_PRESETS, requestedStyle) ? requestedStyle : DEFAULT_THEME.style;
-  const styleConfig = SOCIAL_STYLE_PRESETS[style];
   const direction = ['rtl', 'ltr'].includes(siteTheme.direction) ? siteTheme.direction : siteTheme.locale === 'ar' ? 'rtl' : 'ltr';
   const strictPress = style === 'presse-immersive';
   const grid = strictPress ? false : typeof siteTheme.grid === 'boolean' ? siteTheme.grid : styleConfig.grid;
@@ -93,6 +94,11 @@ export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions
     blockComposition: styleConfig.blockComposition === true,
     minimalComposition: styleConfig.minimalComposition === true,
     editorialCard: styleConfig.editorialCard === true,
+    immersiveCover: styleConfig.immersiveCover === true,
+    eventCard: styleConfig.eventCard === true,
+    serviceCard: styleConfig.serviceCard === true,
+    productCard: styleConfig.productCard === true,
+    splitBanner: styleConfig.splitBanner === true,
     transparent: siteTheme.transparent === true,
     ...resolveDimensions(format, dimensions),
   };

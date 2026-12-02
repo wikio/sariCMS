@@ -10,9 +10,10 @@ import { uploadGedAsset } from '@/lib/ged/client';
 import { useDateFormat } from '@/lib/use-date-format';
 import { DATE_FORMAT_PRESETS, formatDateRangeWith, previewFormat, type SupportedLocale } from '@/lib/date-format';
 import { SOCIAL_STYLE_PRESETS } from '@/config/socialTemplates.js';
+import { entityUrl } from '@/lib/entity-url';
 
 type SourceKind = 'articles' | 'events' | 'products' | 'services' | 'solutions' | 'pages' | 'announcements' | 'tips';
-type ContentItem = { id?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: string; color?: string; startDate?: string; endDate?: string; date?: string; publicationDate?: string; publishedAt?: string; createdAt?: string; readingTime?: string | number; readTime?: string | number; content?: unknown; body?: unknown; text?: unknown; location?: string; venue?: string };
+type ContentItem = { id?: string | number; parentId?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; authorName?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: string; color?: string; price?: string | number; startDate?: string; endDate?: string; date?: string; publicationDate?: string; publishedAt?: string; createdAt?: string; location?: string; venue?: string };
 type Brand = { title?: string; logo?: string };
 type ResolvedContent = { source: string; selected: string; requestedLocale: string; contentLocale: string; item: ContentItem };
 function unwrapPayload(payload: unknown): unknown {
@@ -126,12 +127,22 @@ const SOCIAL_THEMES: Record<string, typeof DEFAULT_COLORS> = {
   'blueprint-grid': { bg: '#0B0D10', bg2: '#169EC9', accent: '#EAB616', textColor: '#FFFFFF' },
   'presse-immersive': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
   'carte-editoriale': { bg: '#FFFFFF', bg2: '#169EC9', accent: '#C6DA34', textColor: '#1B2A4A' },
+  'couverture-immersive': { bg: '#1B2A4A', bg2: '#169EC9', accent: '#C6DA34', textColor: '#FFFFFF' },
+  'carte-evenement': { bg: '#FFFFFF', bg2: '#169EC9', accent: '#C6DA34', textColor: '#1B2A4A' },
+  'carte-service': { bg: '#FFFFFF', bg2: '#DDF3F8', accent: '#169EC9', textColor: '#1B2A4A' },
+  'carte-produit': { bg: '#FFFFFF', bg2: '#169EC9', accent: '#C6DA34', textColor: '#1B2A4A' },
+  'banniere-split': { bg: '#FFFFFF', bg2: '#169EC9', accent: '#C6DA34', textColor: '#1B2A4A' },
   'grille-plein-cadre': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#169EC9', textColor: '#FFFFFF' },
   'sans-photo-blocs': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
   'sans-photo-minimal': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
 };
 const COMPOSITION_THEMES = [
-  ['carte-editoriale', 'Carte éditoriale · signature SARI, sans bouton d’appel'],
+  ['carte-editoriale', 'Article · image pleine largeur et signature de marque'],
+  ['couverture-immersive', 'Couverture immersive · bandeau de marque et photo'],
+  ['carte-evenement', 'Événement · date, lieu et détails'],
+  ['carte-service', 'Service · icône et descriptif'],
+  ['carte-produit', 'Produit · photo, catégorie et prix'],
+  ['banniere-split', 'Bannière · photo et texte côte à côte'],
   ['modular-grid', 'Grille modulaire'],
   ['editorial-grid', 'Grille éditoriale'],
   ['blueprint-grid', 'Grille technique'],
@@ -290,17 +301,6 @@ export default function SocialGraphicsStudio() {
   const formattedDate = rawDate
     ? formatDateRangeWith(rawDate, source === 'events' ? previewItem?.endDate : undefined, renderLocale as SupportedLocale, dateOptions)
     : '';
-  const articleText = [previewItem?.content, previewItem?.body, previewItem?.text]
-    .filter((value): value is string => typeof value === 'string')
-    .join(' ')
-    .replace(/<[^>]+>/g, ' ');
-  const knownReadMinutes = Number(String(previewItem?.readingTime ?? previewItem?.readTime ?? '').match(/\d+(?:\.\d+)?/)?.[0]);
-  const estimatedReadMinutes = articleText.trim() ? Math.max(1, Math.ceil(articleText.trim().split(/\s+/).length / 200)) : 0;
-  const readMinutes = Number.isFinite(knownReadMinutes) && knownReadMinutes > 0 ? Math.ceil(knownReadMinutes) : estimatedReadMinutes;
-  const readingTime = isArticleSource && readMinutes
-    ? renderLocale === 'en' ? `${readMinutes} min read` : renderLocale === 'ar' ? `${readMinutes} دقائق` : `${readMinutes} min`
-    : '';
-
   const socialUrl = useMemo(() => {
     if (!selected || !previewItem) return '';
     const composition = Object.hasOwn(SOCIAL_STYLE_PRESETS, theme)
@@ -309,13 +309,14 @@ export default function SocialGraphicsStudio() {
     if (composition) {
       const [width, height, format] = SOCIAL_DIMENSIONS[platform] || SOCIAL_DIMENSIONS.instagram;
       const params = new URLSearchParams({
-        kind: source === 'events' ? 'event' : ['products', 'services', 'solutions'].includes(source) ? 'product' : source === 'announcements' ? 'announcement' : 'article',
+        kind: source === 'events' ? 'event' : source === 'products' ? 'product' : ['services', 'solutions'].includes(source) ? 'service' : source === 'announcements' ? 'announcement' : 'article',
         format, width: String(width), height: String(height), style: theme,
         locale: previewContentLocale, direction, fontFamily: customFont.trim() || font, textScale: titleScale,
         title: customTitle.trim() || String(previewItem.title || previewItem.name || ''),
         summary: customSummary.trim() || String(previewItem.shortDesc || previewItem.chapo || ''),
         topic: customSubject.trim() || String(previewItem.sujet || previewItem.category || previewItem.classification || ''),
         brand: effectiveBrandTitle, logoScale, brandScale, showLogo: showLogo ? 'true' : 'false', includeQr: includeQr ? 'true' : 'false',
+        qrPosition,
         themeConfig: JSON.stringify({
           primary: colors.bg2, secondary: 'rgb(22, 158, 201)', accent: colors.accent,
           background: colors.bg, foreground: colors.textColor,
@@ -325,9 +326,18 @@ export default function SocialGraphicsStudio() {
       });
       const location = previewItem.location || previewItem.venue;
       if (formattedDate) params.set('date', formattedDate);
-      if (readingTime) params.set('readingTime', readingTime);
+      if (previewItem.authorName) params.set('author', String(previewItem.authorName));
       if (location) params.set('location', String(location));
-      if (includeQr && linkUrl.trim()) params.set('url', linkUrl.trim());
+      const routeBySource: Record<SourceKind, string> = {
+        articles: 'news', announcements: 'news', tips: 'news', events: 'events',
+        products: 'products', services: 'services', solutions: 'solutions', pages: 'p',
+      };
+      const targetUrl = linkUrl.trim() || (typeof window !== 'undefined'
+        ? new URL(entityUrl(renderLocale, routeBySource[source], previewItem), window.location.origin).toString()
+        : '');
+      if (includeQr && targetUrl) params.set('url', targetUrl);
+      if (customIcon.trim() || previewItem.icon) params.set('icon', customIcon.trim() || String(previewItem.icon));
+      if ('price' in previewItem && previewItem.price != null) params.set('price', String(previewItem.price));
       const image = customImage.trim() || sourceImage;
       if (image && composition.image !== false) params.set('imageUrl', image);
       if (showLogo && (customLogo.trim() || brand.logo)) params.set('logoUrl', customLogo.trim() || String(brand.logo));
@@ -350,7 +360,7 @@ export default function SocialGraphicsStudio() {
     if (!showLogo) params.set('logo', 'none');
     else if (customLogo.trim()) params.set('logo', customLogo.trim());
     return `/api/v1/public/graphics/social/${encodeURIComponent(source)}/${encodeURIComponent(itemKey(previewItem))}?${params.toString()}`;
-  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, readingTime, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customSummary, customImage, sourceImage, brand]);
+  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customSummary, customImage, sourceImage, brand]);
 
   const imageEndpoint = useMemo(() => {
     if (tab === 'qr') return `/api/v1/public/graphics/qr?${new URLSearchParams({ data: qrData, size: qrSize, color: codeColor, background: codeBg, margin: '2' })}`;
@@ -504,7 +514,7 @@ export default function SocialGraphicsStudio() {
               <label className="space-y-1 text-sm"><span className="flex justify-between font-semibold"><span>Position horizontale du titre</span><span>{titleX}%</span></span><input className="w-full" type="range" min="5" max="95" step="5" value={titleX} onChange={(e) => setTitleX(e.target.value)} /></label>
               <label className="space-y-1 text-sm"><span className="flex justify-between font-semibold"><span>Position verticale du titre</span><span>{titleY}%</span></span><input className="w-full" type="range" min="15" max="90" step="5" value={titleY} onChange={(e) => setTitleY(e.target.value)} /></label>
             </div>
-            <label className="block space-y-1 text-sm"><span className="font-semibold">URL à encoder dans le QR (facultatif)</span><input className="ad-input w-full" type="url" placeholder="https://exemple.com/fr/actualites/mon-article" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} /></label>
+            <label className="block space-y-1 text-sm"><span className="font-semibold">URL du QR (facultatif; vide = URL de la fiche)</span><input className="ad-input w-full" type="url" placeholder="https://exemple.com/fr/news/mon-article" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={showLogo} onChange={(e) => setShowLogo(e.target.checked)} /> Afficher le logo et le nom de marque</label>
               <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={includeQr} onChange={(e) => setIncludeQr(e.target.checked)} /> QR code vers la page</label>
@@ -562,10 +572,10 @@ export default function SocialGraphicsStudio() {
 
         <section className="ad-card flex min-h-[360px] flex-col p-4">
           <h2 className="mb-3 text-lg font-black">Aperçu du rendu</h2>
-          <div className="grid min-h-[290px] flex-1 place-items-center overflow-hidden rounded-xl border border-[var(--ad-line)] p-3" style={{ background: 'var(--ad-bg-2)' }}>
+          <div className="grid min-h-[290px] flex-1 place-items-center overflow-hidden border border-[var(--ad-line)] p-3" style={{ background: '#FFFFFF' }}>
             {imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- The URL is a dynamic binary API preview.
-              <img key={imageUrl} src={imageUrl} alt="Aperçu du visuel généré" className="max-h-[560px] max-w-full object-contain shadow-xl" />
+              <img key={imageUrl} src={imageUrl} alt="Aperçu du visuel généré" className="max-h-[560px] max-w-full object-contain" />
             ) : <p className="text-sm" style={{ color: 'var(--ad-muted)' }}>{isResolvingContent ? 'Chargement de la traduction et de l’aperçu…' : 'Choisissez un contenu et un format pour afficher l’aperçu.'}</p>}
           </div>
           {absolute && <div className="mt-3"><div className="mb-1 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--ad-muted)' }}>URL publique de l’API</div><code className="block break-all rounded-lg bg-black/5 p-2 text-xs dark:bg-white/5">{absolute}</code></div>}

@@ -11,7 +11,12 @@ export const SOCIAL_STYLE_PRESETS = Object.freeze({
   'editorial-grid': { grid: true, pixelAccents: false, fullBleed: false, gridOpacity: 0.045, gridColor: 'secondary' },
   'blueprint-grid': { grid: true, pixelAccents: false, fullBleed: false, gridOpacity: 0.12, gridColor: 'secondary' },
   'presse-immersive': { grid: false, pixelAccents: false, fullBleed: true, gradientOverlay: true },
-  'carte-editoriale': { grid: false, pixelAccents: false, editorialCard: true, image: true },
+  'carte-editoriale': { grid: false, pixelAccents: false, editorialCard: true, image: true, background: '#FFFFFF', primary: 'rgb(22, 158, 201)', accent: '#C6DA34', foreground: '#1B2A4A' },
+  'couverture-immersive': { grid: false, pixelAccents: false, immersiveCover: true, image: true, background: '#1B2A4A', primary: 'rgb(22, 158, 201)', accent: '#C6DA34', foreground: '#FFFFFF' },
+  'carte-evenement': { grid: false, pixelAccents: false, eventCard: true, image: true, background: '#FFFFFF', primary: 'rgb(22, 158, 201)', accent: '#C6DA34', foreground: '#1B2A4A' },
+  'carte-service': { grid: false, pixelAccents: false, serviceCard: true, image: false, background: '#FFFFFF', primary: 'rgb(22, 158, 201)', accent: '#C6DA34', foreground: '#1B2A4A' },
+  'carte-produit': { grid: false, pixelAccents: false, productCard: true, image: true, background: '#FFFFFF', primary: 'rgb(22, 158, 201)', accent: '#C6DA34', foreground: '#1B2A4A' },
+  'banniere-split': { grid: false, pixelAccents: false, splitBanner: true, image: true, background: '#FFFFFF', primary: 'rgb(22, 158, 201)', accent: '#C6DA34', foreground: '#1B2A4A' },
   'grille-plein-cadre': { grid: true, pixelAccents: false, fullBleed: true, gradientOverlay: true, gridOverlay: true, gridOpacity: 0.035, gridColor: 'foreground' },
   'sans-photo-blocs': { grid: false, pixelAccents: false, image: false, blockComposition: true },
   'sans-photo-minimal': { grid: false, pixelAccents: false, image: false, minimalComposition: true },
@@ -44,6 +49,10 @@ export const TEMPLATES_CONFIG = Object.freeze({
   product: {
     label: 'Produit', image: true, topic: true, title: true, summary: true,
     date: false, location: false, qr: true, networks: true, accent: 'accent',
+  },
+  service: {
+    label: 'Service', image: true, topic: true, title: true, summary: true,
+    date: false, location: false, qr: true, networks: true, accent: 'primary',
   },
   announcement: {
     label: 'Annonce', image: true, topic: true, title: true, summary: true,

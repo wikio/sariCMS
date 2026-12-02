@@ -50,12 +50,42 @@ for (const [format, width, height] of editorialFormats) {
   const card = await renderSocialCard({
     kind: 'article', format, width, height, title: 'Équiper une clinique ou un centre médical',
     summary: 'Un guide pratique et les critères essentiels pour votre établissement.', topic: 'Conseil & gestion',
-    date: '2 décembre 2026', readingTime: '5 min', brand: 'Solution SARI Système', logo: testLogo,
-    image: testLogo, theme: { style: 'carte-editoriale', primary: 'rgb(22, 158, 201)', accent: '#C6DA34' },
+    date: '2 décembre 2026', brand: 'Solution SARI Système', logo: testLogo,
+    image: testLogo, includeQr: true, url: 'https://example.com/article',
+    theme: { style: 'carte-editoriale', primary: 'rgb(22, 158, 201)', accent: '#C6DA34' },
   });
   const rendered = await loadImage(card);
   assert.equal(rendered.width, width, `editorial card ${format} width adapts to the selected network dimensions`);
   assert.equal(rendered.height, height, `editorial card ${format} height adapts to the selected network dimensions`);
+}
+const cardSurface = createCanvas(1080, 1080);
+cardSurface.getContext('2d').drawImage(await loadImage(await renderSocialCard({
+  kind: 'article', format: 'square', image: testLogo, title: 'Article edge to edge',
+  theme: { style: 'carte-editoriale' },
+})), 0, 0);
+assert.deepEqual([...cardSurface.getContext('2d').getImageData(0, 0, 1, 1).data], [22, 158, 201, 255], 'article photo reaches the square canvas edge without grey mat or rounded corners');
+
+const referenceStyles = [
+  ['carte-editoriale', 'article', { topic: 'Conseil & gestion', date: '2 décembre 2026' }],
+  ['couverture-immersive', 'article', { topic: 'Achats hospitaliers', summary: 'Guide pratique d’achat.' }],
+  ['carte-evenement', 'event', { topic: 'Portes ouvertes', date: '9 avril 2026', location: 'Siège Lyon' }],
+  ['carte-service', 'service', { topic: 'Diagnostic', icon: 'stethoscope' }],
+  ['carte-produit', 'product', { topic: 'Diagnostic', price: 'Sur devis' }],
+  ['banniere-split', 'article', { topic: 'Fournitures' }],
+];
+for (const [style, kind, extra] of referenceStyles) {
+  const config = convertThemeConfig({ style, primary: 'rgb(22, 158, 201)', accent: '#C6DA34' });
+  assert.ok(config[({ 'carte-editoriale': 'editorialCard', 'couverture-immersive': 'immersiveCover', 'carte-evenement': 'eventCard', 'carte-service': 'serviceCard', 'carte-produit': 'productCard', 'banniere-split': 'splitBanner' })[style]], `${style} resolves to its own renderer`);
+  for (const [format, width, height] of editorialFormats) {
+    const png = await renderSocialCard({
+      kind, format, width, height, ...extra, image: testLogo, logo: testLogo,
+      title: 'Solution médicale complète', summary: 'Des équipements et conseils pour votre établissement.',
+      brand: 'Solution SARI Système', includeQr: true, url: 'https://example.com/content',
+      theme: { style, primary: 'rgb(22, 158, 201)', accent: '#C6DA34' },
+    });
+    const result = await loadImage(png);
+    assert.deepEqual([result.width, result.height], [width, height], `${style}/${format} adapts exactly to the social output size`);
+  }
 }
 
 const formats = ['square', 'portrait', 'landscape', 'widescreen', 'story'];
@@ -114,8 +144,10 @@ editorialUrl.searchParams.set('width', '1200');
 editorialUrl.searchParams.set('height', '630');
 editorialUrl.searchParams.set('style', 'carte-editoriale');
 editorialUrl.searchParams.set('title', 'Carte éditoriale');
-editorialUrl.searchParams.set('readingTime', '5 min');
 editorialUrl.searchParams.set('brand', 'Solution SARI Système');
+editorialUrl.searchParams.set('includeQr', 'true');
+editorialUrl.searchParams.set('url', 'https://example.com/article');
+editorialUrl.searchParams.set('qrPosition', 'bottom-left');
 const editorialResponse = await GET(new Request(editorialUrl));
 assert.equal(editorialResponse.status, 200, 'the editorial social card is available through the public image API');
 assert.equal(editorialResponse.headers.get('x-image-width'), '1200');
@@ -151,4 +183,4 @@ const postResponse = await POST(new Request('https://cms.example/api/social-card
 assert.equal(postResponse.status, 200);
 const optionsResponse = await OPTIONS(new Request('https://cms.example/api/social-card', { method: 'OPTIONS', headers: { origin: 'https://third-party.example' } }));
 assert.equal(optionsResponse.status, 204);
-console.log('Social card tests passed: 25 type/format combinations, editorial cards in 5 network dimensions, transparent PNG, themes, logo and brand sizing, QR, icons, wrapping, and API GET/POST/CORS.');
+console.log('Social card tests passed: 25 type/format combinations, 6 reference templates across 5 network dimensions, edge-to-edge output, brand signature, optional QR, themes, icons, wrapping, and API GET/POST/CORS.');
