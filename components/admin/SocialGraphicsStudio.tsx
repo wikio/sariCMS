@@ -379,7 +379,10 @@ export default function SocialGraphicsStudio() {
     if (formattedDate) params.set('date', formattedDate);
     if (customImage.trim()) params.set('image', customImage.trim());
     else if (sourceImage) params.set('image', sourceImage);
-    if (customIcon.trim()) params.set('icon', customIcon.trim());
+    if (customIcon !== '__none__') {
+      const selectedIcon = customIcon.trim() || contentIcon(previewItem);
+      if (selectedIcon) params.set('icon', selectedIcon);
+    }
     params.set('logoPosition', logoPosition);
     params.set('titleX', titleX);
     params.set('titleY', titleY);
