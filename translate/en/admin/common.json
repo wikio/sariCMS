@@ -117,5 +117,13 @@
   "saveError": "Could not save changes",
   "saving": "Saving…",
   "noResults": "No results",
-  "select": "Select"
+  "select": "Select",
+  "id": "ID",
+  "publicationDate": "Publication date",
+  "sortBy": "Sort by",
+  "sortDefault": "Default order",
+  "sortPublicationNewest": "Publication: newest first",
+  "sortPublicationOldest": "Publication: oldest first",
+  "sortIdDescending": "ID: descending",
+  "sortIdAscending": "ID: ascending"
 }

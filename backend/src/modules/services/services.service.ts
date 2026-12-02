@@ -14,7 +14,7 @@ export class ServicesService extends BaseCrudService<ServiceEntity> {
     resource: 'services',
     searchFields: ['title', 'shortDesc', 'icon'],
     sortableFields: ['createdAt', 'updatedAt', 'title', 'sortOrder'],
-    listFields: ['id', 'slug', 'title', 'icon', 'color', 'image', 'status', 'locale', 'sortOrder'],
+    listFields: ['id', 'slug', 'title', 'icon', 'color', 'image', 'status', 'locale', 'sortOrder', 'createdAt'],
     cardFields: ['id', 'slug', 'title', 'icon', 'color', 'image', 'shortDesc', 'status', 'locale'],
   };
 

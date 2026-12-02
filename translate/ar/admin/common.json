@@ -117,5 +117,13 @@
   "saveError": "تعذّر حفظ التغييرات",
   "saving": "جارٍ الحفظ…",
   "noResults": "لا توجد نتائج",
-  "select": "تحديد"
+  "select": "تحديد",
+  "id": "المعرّف",
+  "publicationDate": "تاريخ النشر",
+  "sortBy": "ترتيب حسب",
+  "sortDefault": "الترتيب الافتراضي",
+  "sortPublicationNewest": "النشر: الأحدث أولاً",
+  "sortPublicationOldest": "النشر: الأقدم أولاً",
+  "sortIdDescending": "المعرّف: تنازلي",
+  "sortIdAscending": "المعرّف: تصاعدي"
 }
