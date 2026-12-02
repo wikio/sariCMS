@@ -59,6 +59,7 @@ function requestInput(requestUrl, body = {}) {
     summary: read('summary'),
     location: read('location'),
     date: read('date'),
+    readingTime: read('readingTime'),
     url: read('url'),
     networks: networks.slice(0, 8),
     brand: read('brand'),
@@ -122,7 +123,7 @@ async function resolveImage(value, request) {
 }
 
 function validateInput(input) {
-  const max = { kind: 48, format: 32, topic: 100, title: 240, summary: 1200, location: 160, date: 120, url: 2048, brand: 80 };
+  const max = { kind: 48, format: 32, topic: 100, title: 240, summary: 1200, location: 160, date: 120, readingTime: 32, url: 2048, brand: 80 };
   for (const [key, limit] of Object.entries(max)) {
     if (input[key] != null && String(input[key]).length > limit) throw new Error(`Le champ ${key} dépasse ${limit} caractères.`);
   }

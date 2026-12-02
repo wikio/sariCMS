@@ -40,6 +40,24 @@ const brandedCard = await renderSocialCard({
 });
 assert.ok(brandedCard.subarray(0, 8).equals(pngSignature), 'custom brand name and independent logo/name scales render');
 
+const editorialCardTheme = convertThemeConfig({ style: 'carte-editoriale', primary: 'rgb(22, 158, 201)', accent: '#C6DA34' });
+assert.equal(editorialCardTheme.editorialCard, true, 'the editorial card style uses the dedicated responsive layout');
+const editorialFormats = [
+  ['square', 1080, 1080], ['portrait', 1080, 1350], ['landscape', 1200, 630],
+  ['widescreen', 1600, 900], ['story', 1080, 1920],
+];
+for (const [format, width, height] of editorialFormats) {
+  const card = await renderSocialCard({
+    kind: 'article', format, width, height, title: 'Équiper une clinique ou un centre médical',
+    summary: 'Un guide pratique et les critères essentiels pour votre établissement.', topic: 'Conseil & gestion',
+    date: '2 décembre 2026', readingTime: '5 min', brand: 'Solution SARI Système', logo: testLogo,
+    image: testLogo, theme: { style: 'carte-editoriale', primary: 'rgb(22, 158, 201)', accent: '#C6DA34' },
+  });
+  const rendered = await loadImage(card);
+  assert.equal(rendered.width, width, `editorial card ${format} width adapts to the selected network dimensions`);
+  assert.equal(rendered.height, height, `editorial card ${format} height adapts to the selected network dimensions`);
+}
+
 const formats = ['square', 'portrait', 'landscape', 'widescreen', 'story'];
 const kinds = ['article', 'event', 'product', 'announcement', 'job'];
 for (const kind of kinds) {
@@ -89,6 +107,20 @@ assert.equal(getResponse.headers.get('content-type'), 'image/png');
 assert.equal(getResponse.headers.get('access-control-allow-origin'), '*');
 assert.equal(getResponse.headers.get('x-image-width'), '1200');
 assert.ok(Buffer.from(await getResponse.arrayBuffer()).subarray(0, 8).equals(pngSignature));
+const editorialUrl = new URL('https://cms.example/api/social-card');
+editorialUrl.searchParams.set('kind', 'article');
+editorialUrl.searchParams.set('format', 'landscape');
+editorialUrl.searchParams.set('width', '1200');
+editorialUrl.searchParams.set('height', '630');
+editorialUrl.searchParams.set('style', 'carte-editoriale');
+editorialUrl.searchParams.set('title', 'Carte éditoriale');
+editorialUrl.searchParams.set('readingTime', '5 min');
+editorialUrl.searchParams.set('brand', 'Solution SARI Système');
+const editorialResponse = await GET(new Request(editorialUrl));
+assert.equal(editorialResponse.status, 200, 'the editorial social card is available through the public image API');
+assert.equal(editorialResponse.headers.get('x-image-width'), '1200');
+assert.equal(editorialResponse.headers.get('x-image-height'), '630');
+assert.ok(Buffer.from(await editorialResponse.arrayBuffer()).subarray(0, 8).equals(pngSignature));
 const compositionUrl = new URL('https://cms.example/api/social-card');
 compositionUrl.searchParams.set('style', 'sans-photo-blocs');
 compositionUrl.searchParams.set('kind', 'announcement');
@@ -119,4 +151,4 @@ const postResponse = await POST(new Request('https://cms.example/api/social-card
 assert.equal(postResponse.status, 200);
 const optionsResponse = await OPTIONS(new Request('https://cms.example/api/social-card', { method: 'OPTIONS', headers: { origin: 'https://third-party.example' } }));
 assert.equal(optionsResponse.status, 204);
-console.log('Social card tests passed: 25 type/format combinations, transparent PNG, themes, logo and brand sizing, QR, icons, wrapping, and API GET/POST/CORS.');
+console.log('Social card tests passed: 25 type/format combinations, editorial cards in 5 network dimensions, transparent PNG, themes, logo and brand sizing, QR, icons, wrapping, and API GET/POST/CORS.');

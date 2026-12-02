@@ -92,6 +92,7 @@ export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions
     imageEnabled: styleConfig.image !== false,
     blockComposition: styleConfig.blockComposition === true,
     minimalComposition: styleConfig.minimalComposition === true,
+    editorialCard: styleConfig.editorialCard === true,
     transparent: siteTheme.transparent === true,
     ...resolveDimensions(format, dimensions),
   };

@@ -12,7 +12,7 @@ import { DATE_FORMAT_PRESETS, formatDateRangeWith, previewFormat, type Supported
 import { SOCIAL_STYLE_PRESETS } from '@/config/socialTemplates.js';
 
 type SourceKind = 'articles' | 'events' | 'products' | 'services' | 'solutions' | 'pages' | 'announcements' | 'tips';
-type ContentItem = { id?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: string; color?: string; startDate?: string; endDate?: string; date?: string; location?: string; venue?: string };
+type ContentItem = { id?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: string; color?: string; startDate?: string; endDate?: string; date?: string; publicationDate?: string; publishedAt?: string; createdAt?: string; readingTime?: string | number; readTime?: string | number; content?: unknown; body?: unknown; text?: unknown; location?: string; venue?: string };
 type Brand = { title?: string; logo?: string };
 type ResolvedContent = { source: string; selected: string; requestedLocale: string; contentLocale: string; item: ContentItem };
 function unwrapPayload(payload: unknown): unknown {
@@ -125,11 +125,13 @@ const SOCIAL_THEMES: Record<string, typeof DEFAULT_COLORS> = {
   'editorial-grid': { bg: '#FFFFFF', bg2: '#0F9F6E', accent: '#169EC9', textColor: '#0B0D10' },
   'blueprint-grid': { bg: '#0B0D10', bg2: '#169EC9', accent: '#EAB616', textColor: '#FFFFFF' },
   'presse-immersive': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
+  'carte-editoriale': { bg: '#FFFFFF', bg2: '#169EC9', accent: '#C6DA34', textColor: '#1B2A4A' },
   'grille-plein-cadre': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#169EC9', textColor: '#FFFFFF' },
   'sans-photo-blocs': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
   'sans-photo-minimal': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
 };
 const COMPOSITION_THEMES = [
+  ['carte-editoriale', 'Carte éditoriale · signature SARI, sans bouton d’appel'],
   ['modular-grid', 'Grille modulaire'],
   ['editorial-grid', 'Grille éditoriale'],
   ['blueprint-grid', 'Grille technique'],
@@ -281,9 +283,22 @@ export default function SocialGraphicsStudio() {
   const effectiveBrandTitle = customBrandTitle.trim() || String(brand.title || '');
   const effectiveDateFormat = dateFormat === 'site' ? dateSettings.format : dateFormat;
   const dateOptions = { format: effectiveDateFormat, dateOnly: !dateSettings.showTime };
-  const rawDate = previewItem?.startDate || previewItem?.date;
+  const isArticleSource = ['articles', 'announcements', 'tips'].includes(source);
+  const rawDate = isArticleSource
+    ? previewItem?.publicationDate || previewItem?.publishedAt || previewItem?.date || previewItem?.createdAt
+    : previewItem?.startDate || previewItem?.date || previewItem?.createdAt;
   const formattedDate = rawDate
-    ? formatDateRangeWith(rawDate, previewItem?.endDate, renderLocale as SupportedLocale, dateOptions)
+    ? formatDateRangeWith(rawDate, source === 'events' ? previewItem?.endDate : undefined, renderLocale as SupportedLocale, dateOptions)
+    : '';
+  const articleText = [previewItem?.content, previewItem?.body, previewItem?.text]
+    .filter((value): value is string => typeof value === 'string')
+    .join(' ')
+    .replace(/<[^>]+>/g, ' ');
+  const knownReadMinutes = Number(String(previewItem?.readingTime ?? previewItem?.readTime ?? '').match(/\d+(?:\.\d+)?/)?.[0]);
+  const estimatedReadMinutes = articleText.trim() ? Math.max(1, Math.ceil(articleText.trim().split(/\s+/).length / 200)) : 0;
+  const readMinutes = Number.isFinite(knownReadMinutes) && knownReadMinutes > 0 ? Math.ceil(knownReadMinutes) : estimatedReadMinutes;
+  const readingTime = isArticleSource && readMinutes
+    ? renderLocale === 'en' ? `${readMinutes} min read` : renderLocale === 'ar' ? `${readMinutes} دقائق` : `${readMinutes} min`
     : '';
 
   const socialUrl = useMemo(() => {
@@ -310,6 +325,7 @@ export default function SocialGraphicsStudio() {
       });
       const location = previewItem.location || previewItem.venue;
       if (formattedDate) params.set('date', formattedDate);
+      if (readingTime) params.set('readingTime', readingTime);
       if (location) params.set('location', String(location));
       if (includeQr && linkUrl.trim()) params.set('url', linkUrl.trim());
       const image = customImage.trim() || sourceImage;
@@ -334,7 +350,7 @@ export default function SocialGraphicsStudio() {
     if (!showLogo) params.set('logo', 'none');
     else if (customLogo.trim()) params.set('logo', customLogo.trim());
     return `/api/v1/public/graphics/social/${encodeURIComponent(source)}/${encodeURIComponent(itemKey(previewItem))}?${params.toString()}`;
-  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customSummary, customImage, sourceImage, brand]);
+  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, readingTime, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customSummary, customImage, sourceImage, brand]);
 
   const imageEndpoint = useMemo(() => {
     if (tab === 'qr') return `/api/v1/public/graphics/qr?${new URLSearchParams({ data: qrData, size: qrSize, color: codeColor, background: codeBg, margin: '2' })}`;
