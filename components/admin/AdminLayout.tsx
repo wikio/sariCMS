@@ -13,7 +13,7 @@ import {
   Users, UserCog, FileCheck, Sliders, ExternalLink, LogOut,
   Shield, Search, ChevronDown, ChevronLeft, Palette, BarChart3, ScrollText,
   Tags, UserPlus, UserRound, MessageSquareText, Eye,
-  LayoutTemplate, MailPlus, Mail,
+  LayoutTemplate, MailPlus, Mail, FileUp,
 } from 'lucide-react';
 
 import { useAdminBrand } from '@/components/admin/BrandContext';
@@ -173,6 +173,7 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
     { id: 'testimonials', icon: MessageCircle, label: t('menu.testimonials'), href: `/${locale}/admin/testimonials` },
     { id: 'partners', icon: Handshake, label: t('menu.partners'), href: `/${locale}/admin/partners` },
     { id: 'pages', icon: FileText, label: t('menu.pages'), href: `/${locale}/admin/pages` },
+    { id: 'bulk-import', icon: FileUp, label: t('bulkImport.title'), href: `/${locale}/admin/import` },
     { type: 'divider', label: t('menu.siteSection') },
     { id: 'home', icon: LayoutTemplate, label: t('menu.home'), href: `/${locale}/admin/home` },
     { id: 'menu', icon: MenuIcon, label: t('menu.menuNav'), href: `/${locale}/admin/menus` },

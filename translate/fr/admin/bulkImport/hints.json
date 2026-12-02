@@ -1,0 +1,11 @@
+{
+  "news": "authorId doit être l’identifiant numérique d’un auteur déjà créé. Importez d’abord les auteurs; publicationDate doit être au format ISO.",
+  "events": "startDate et endDate acceptent les dates ISO. agenda est un tableau JSON d’objets contenant au minimum title.",
+  "pages": "kind est requis (legal, about ou generic). subtype choisit la mise en page; slides et sections sont des tableaux JSON.",
+  "careers": "objectifs, prerequis, workflow et benefits acceptent des listes; applyAuth vaut required, optional ou inherit.",
+  "authors": "isFallback accepte true/false. Une seule fiche par défaut peut exister par langue; legacyId permet de grouper les traductions.",
+  "testimonials": "rating est une note entière de 1 à 5; name et text sont requis.",
+  "services": "features est une liste de textes; faq est un tableau JSON d’objets avec les champs q et a.",
+  "solutions": "productIds contient des identifiants de produits déjà existants; faq est un tableau JSON d’objets avec les champs q et a.",
+  "partners": "logo et website sont des URLs ou chemins de média; sortOrder est un entier positif ou nul."
+}

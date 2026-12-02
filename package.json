@@ -27,6 +27,7 @@
     "users:seed": "node scripts/seed-test-users.mjs",
     "builder:check": "node scripts/check-builder-kit.mjs",
     "links:test": "node scripts/test-link-kind.mjs",
+    "bulk-import:test": "node --experimental-strip-types scripts/test-bulk-content-import.mjs",
     "shop:test": "node --experimental-strip-types scripts/test-shop-sync.mjs",
     "settings-doc:test": "node scripts/test-settings-doc.mjs",
     "social-card:test": "node --experimental-default-type=module scripts/test-social-card.mjs",

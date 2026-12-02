@@ -95,6 +95,12 @@ export class CreateServiceDto {
   @Min(0)
   sortOrder?: number;
 
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
+
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived'] })
   @IsOptional()
   @IsIn(['draft', 'published', 'archived'])

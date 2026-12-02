@@ -1,0 +1,337 @@
+export type ImportModule =
+  | 'news'
+  | 'events'
+  | 'pages'
+  | 'careers'
+  | 'authors'
+  | 'testimonials'
+  | 'services'
+  | 'solutions'
+  | 'partners';
+
+type ValueType = 'string' | 'int' | 'boolean' | 'stringArray' | 'array' | 'media' | 'date' | 'email';
+export interface ImportField {
+  key: string;
+  type?: ValueType;
+  required?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  values?: string[];
+  nestedRequired?: string[];
+}
+export interface ImportModuleSchema {
+  key: ImportModule;
+  resource: string;
+  label: string;
+  requiredNote?: string;
+  fields: ImportField[];
+  sample: Record<string, unknown>;
+}
+export interface ParsedRecord {
+  rowNumber: number;
+  payload: Record<string, unknown>;
+  errors: string[];
+}
+
+const STATUS = ['draft', 'published', 'archived'];
+const SLUG = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+
+export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
+  {
+    key: 'news', resource: 'news', label: 'Articles',
+    fields: [
+      { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
+      { key: 'locale', maxLength: 8 }, { key: 'category', maxLength: 80 }, { key: 'classification', maxLength: 80 },
+      { key: 'sujet', maxLength: 120 }, { key: 'authorName', maxLength: 120 }, { key: 'authorId', type: 'int', min: 1 },
+      { key: 'date', maxLength: 80 }, { key: 'publicationDate', type: 'date' }, { key: 'readTime', maxLength: 20 },
+      { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
+      { key: 'tags', type: 'stringArray' }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+    ],
+    sample: { title: 'Nouvelle technologie médicale', slug: 'nouvelle-technologie-medicale', locale: 'fr', category: 'Innovation', shortDesc: 'Présentation de la nouveauté', fullContent: 'Texte complet…', tags: ['innovation', 'santé'], status: 'draft' },
+  },
+  {
+    key: 'events', resource: 'events', label: 'Événements',
+    fields: [
+      { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
+      { key: 'locale', maxLength: 8 }, { key: 'type', maxLength: 80 }, { key: 'category', maxLength: 80 },
+      { key: 'targetAudience', maxLength: 200 }, { key: 'date', maxLength: 80 },
+      { key: 'startDate', type: 'date' }, { key: 'endDate', type: 'date' }, { key: 'location', maxLength: 200 },
+      { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
+      { key: 'agenda', type: 'array', nestedRequired: ['title'] }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+    ],
+    sample: { title: 'Journée portes ouvertes', slug: 'journee-portes-ouvertes', locale: 'fr', startDate: '2026-09-20T09:00:00Z', endDate: '2026-09-20T17:00:00Z', location: 'Montréal', agenda: [{ time: '09:00', title: 'Accueil', description: 'Inscription des participants' }], status: 'draft' },
+  },
+  {
+    key: 'pages', resource: 'pages', label: 'Pages',
+    fields: [
+      { key: 'slug', required: true, maxLength: 160 }, { key: 'locale', maxLength: 8 },
+      { key: 'kind', required: true, values: ['legal', 'about', 'generic'] },
+      { key: 'subtype', values: ['simple', 'gallery', 'flyer', 'slide', 'scroll', 'full', 'constructor'] },
+      { key: 'title', required: true, minLength: 2, maxLength: 200 }, { key: 'subtitle', maxLength: 300 },
+      { key: 'category', maxLength: 80 }, { key: 'content' }, { key: 'media', type: 'media' },
+      { key: 'slides', type: 'array' }, { key: 'sections', type: 'array' }, { key: 'features', type: 'stringArray' },
+      { key: 'pdfUrl', maxLength: 500 }, { key: 'status', values: STATUS }, { key: 'publishedAt', type: 'date' },
+      { key: 'sortOrder', type: 'int', min: 0 },
+    ],
+    sample: { slug: 'a-propos', locale: 'fr', kind: 'about', subtype: 'simple', title: 'À propos de SARI', subtitle: 'Notre entreprise', content: 'Présentation…', features: ['Expertise', 'Accompagnement'], status: 'draft' },
+  },
+  {
+    key: 'careers', resource: 'careers', label: 'Offres d’emploi',
+    fields: [
+      { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
+      { key: 'locale', maxLength: 8 }, { key: 'type', maxLength: 40 }, { key: 'location', maxLength: 160 },
+      { key: 'salary', maxLength: 80 }, { key: 'shortDesc', maxLength: 500 }, { key: 'fullDesc' },
+      { key: 'image', maxLength: 500 }, { key: 'typeTravail', maxLength: 80 }, { key: 'mission', maxLength: 1000 },
+      { key: 'objectifs', type: 'stringArray' }, { key: 'prerequis', type: 'stringArray' },
+      { key: 'experience', maxLength: 120 }, { key: 'workflow', type: 'stringArray' },
+      { key: 'benefits', type: 'stringArray' }, { key: 'contact', maxLength: 160 },
+      { key: 'applyAuth', values: ['required', 'optional', 'inherit'] },
+      { key: 'legacyId', maxLength: 120 }, { key: 'status', values: [...STATUS, 'closed'] },
+    ],
+    sample: { title: 'Technicien biomédical', slug: 'technicien-biomedical', locale: 'fr', type: 'CDI', location: 'Québec', mission: 'Installer et entretenir les équipements médicaux.', objectifs: ['Installation', 'Maintenance'], prerequis: ['Diplôme pertinent'], status: 'draft' },
+  },
+  {
+    key: 'authors', resource: 'authors', label: 'Auteurs',
+    fields: [
+      { key: 'name', required: true, minLength: 2, maxLength: 160 }, { key: 'role', maxLength: 180 },
+      { key: 'bio', maxLength: 2000 }, { key: 'email', type: 'email', maxLength: 180 },
+      { key: 'photo', maxLength: 500 }, { key: 'slug', maxLength: 180 }, { key: 'locale', maxLength: 8 },
+      { key: 'isFallback', type: 'boolean' }, { key: 'sortOrder', type: 'int' },
+      { key: 'status', values: ['draft', 'published'] }, { key: 'legacyId', maxLength: 120 },
+    ],
+    sample: { name: 'Dr. Nadia Martin', role: 'Cardiologue', bio: 'Spécialiste en santé cardiovasculaire.', email: 'nadia@example.com', locale: 'fr', isFallback: false, status: 'published' },
+  },
+  {
+    key: 'testimonials', resource: 'testimonials', label: 'Témoignages',
+    fields: [
+      { key: 'name', required: true, minLength: 2, maxLength: 120 }, { key: 'text', required: true, minLength: 4, maxLength: 2000 },
+      { key: 'role', maxLength: 120 }, { key: 'clinic', maxLength: 160 }, { key: 'image', maxLength: 500 },
+      { key: 'rating', type: 'int', min: 1, max: 5 }, { key: 'locale', maxLength: 8 },
+      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+    ],
+    sample: { name: 'Marie L.', text: 'Service professionnel et accompagnement remarquable.', role: 'Directrice', clinic: 'Clinique du Centre', rating: 5, locale: 'fr', status: 'published' },
+  },
+  {
+    key: 'services', resource: 'services', label: 'Services',
+    fields: [
+      { key: 'title', required: true, minLength: 2, maxLength: 200 }, { key: 'slug', maxLength: 180 },
+      { key: 'locale', maxLength: 8 }, { key: 'icon', maxLength: 80 }, { key: 'color', maxLength: 80 },
+      { key: 'image', maxLength: 500 }, { key: 'shortDesc', maxLength: 500 }, { key: 'fullDesc' },
+      { key: 'features', type: 'stringArray' }, { key: 'faq', type: 'array', nestedRequired: ['q', 'a'] },
+      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+    ],
+    sample: { title: 'Installation et maintenance', slug: 'installation-maintenance', locale: 'fr', shortDesc: 'Installation et entretien des équipements.', features: ['Installation', 'Maintenance préventive'], faq: [{ q: 'Quels délais ?', a: 'Selon la région et le type d’équipement.' }], status: 'draft' },
+  },
+  {
+    key: 'solutions', resource: 'solutions', label: 'Solutions',
+    fields: [
+      { key: 'title', required: true, minLength: 2, maxLength: 200 }, { key: 'slug', maxLength: 80 },
+      { key: 'locale', maxLength: 8 }, { key: 'legacyId', maxLength: 64 }, { key: 'shortDesc', maxLength: 500 },
+      { key: 'fullDesc' }, { key: 'icon', maxLength: 80 }, { key: 'image', maxLength: 500 },
+      { key: 'color', maxLength: 40 }, { key: 'productIds', type: 'stringArray' },
+      { key: 'features', type: 'stringArray' }, { key: 'faq', type: 'array', nestedRequired: ['q', 'a'] },
+      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'status', values: STATUS },
+    ],
+    sample: { title: 'Diagnostic et imagerie', slug: 'diagnostic-imagerie', locale: 'fr', legacyId: 'solution-001', shortDesc: 'Solutions d’imagerie médicale.', productIds: [12, 18], features: ['Imagerie', 'Diagnostic'], status: 'draft' },
+  },
+  {
+    key: 'partners', resource: 'partners', label: 'Partenaires',
+    fields: [
+      { key: 'name', required: true, minLength: 2, maxLength: 160 }, { key: 'locale', maxLength: 8 },
+      { key: 'slug', required: true, minLength: 1, maxLength: 191 }, { key: 'logo', maxLength: 500 }, { key: 'category', maxLength: 80 },
+      { key: 'website', maxLength: 300 }, { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+    ],
+    sample: { name: 'MediTech', slug: 'meditech', locale: 'fr', category: 'Équipement médical', website: 'https://example.com', logo: 'https://example.com/logo.png', status: 'published' },
+  },
+];
+
+export function getImportSchema(key: string): ImportModuleSchema {
+  const schema = BULK_IMPORT_SCHEMAS.find((item) => item.key === key);
+  if (!schema) throw new Error(`Module d’import inconnu: ${key}`);
+  return schema;
+}
+
+function detectDelimiter(firstLine: string): string {
+  let best = ',';
+  let max = -1;
+  for (const delimiter of [',', ';', '\t']) {
+    let count = 0;
+    let quoted = false;
+    for (let i = 0; i < firstLine.length; i += 1) {
+      if (firstLine[i] === '"') {
+        if (quoted && firstLine[i + 1] === '"') i += 1;
+        else quoted = !quoted;
+      } else if (!quoted && firstLine[i] === delimiter) count += 1;
+    }
+    if (count > max) { best = delimiter; max = count; }
+  }
+  return best;
+}
+
+export function parseCsv(text: string): Record<string, string>[] {
+  const source = text.replace(/^\uFEFF/, '');
+  const firstLine = source.split(/\r?\n/, 1)[0] || '';
+  const delimiter = detectDelimiter(firstLine);
+  const grid: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (char === '"') quoted = false;
+      else { cell += char; }
+    } else if (char === '"' && cell.length === 0) quoted = true;
+    else if (char === delimiter) { row.push(cell); cell = ''; }
+    else if (char === '\n') {
+      row.push(cell.replace(/\r$/, '')); grid.push(row); row = []; cell = '';
+    } else cell += char;
+  }
+  if (quoted) throw new Error('CSV invalide : guillemet non fermé.');
+  if (cell.length || row.length) { row.push(cell.replace(/\r$/, '')); grid.push(row); }
+  while (grid.length && grid[grid.length - 1].every((value) => value.trim() === '')) grid.pop();
+  if (!grid.length) throw new Error('Le fichier CSV est vide.');
+  const headers = grid[0].map((value) => value.trim());
+  if (headers.some((header) => !header)) throw new Error('Chaque colonne CSV doit avoir un nom.');
+  const duplicate = headers.find((header, index) => headers.indexOf(header) !== index);
+  if (duplicate) throw new Error(`Colonne CSV répétée : ${duplicate}.`);
+  return grid.slice(1).map((values, index) => {
+    if (values.length > headers.length) {
+      throw new Error(`CSV invalide : la ligne ${index + 2} contient plus de cellules que l’en-tête.`);
+    }
+    return Object.fromEntries(headers.map((header, column) => [header, values[column] ?? '']));
+  });
+}
+
+export function parseImportFile(text: string, filename: string): Record<string, unknown>[] {
+  if (filename.toLowerCase().endsWith('.csv')) return parseCsv(text);
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); }
+  catch (error) { throw new Error(`JSON invalide : ${error instanceof Error ? error.message : 'erreur de syntaxe'}`); }
+  if (Array.isArray(parsed)) return parsed as Record<string, unknown>[];
+  if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { records?: unknown }).records)) {
+    return (parsed as { records: Record<string, unknown>[] }).records;
+  }
+  throw new Error('Le JSON doit être un tableau de fiches ou un objet contenant un tableau « records ».');
+}
+
+function parseStructured(value: unknown, field: ImportField): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (field.type === 'stringArray') {
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) return JSON.parse(trimmed);
+    return trimmed.split('|').map((item) => item.trim()).filter(Boolean);
+  }
+  if (field.type === 'array' || (field.type === 'media' && trimmed.startsWith('['))) {
+    if (!trimmed) return [];
+    return JSON.parse(trimmed);
+  }
+  if (field.type === 'media') return trimmed;
+  return value;
+}
+
+function coerce(value: unknown, field: ImportField): unknown {
+  const raw = parseStructured(value, field);
+  switch (field.type || 'string') {
+    case 'int': {
+      if (typeof raw === 'number' && Number.isInteger(raw)) return raw;
+      if (typeof raw !== 'string' || !/^-?\d+$/.test(raw.trim())) throw new Error('doit être un entier');
+      const n = Number(raw);
+      if (!Number.isSafeInteger(n)) throw new Error('dépasse la plage des entiers sûrs');
+      return n;
+    }
+    case 'boolean':
+      if (raw === true || raw === 1 || raw === '1' || (typeof raw === 'string' && raw.toLowerCase() === 'true')) return true;
+      if (raw === false || raw === 0 || raw === '0' || (typeof raw === 'string' && raw.toLowerCase() === 'false')) return false;
+      throw new Error('doit valoir true/false ou 1/0');
+    case 'stringArray':
+      if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== 'string' && typeof entry !== 'number')) throw new Error('doit être une liste de valeurs texte');
+      return raw.map(String);
+    case 'array':
+      if (!Array.isArray(raw)) throw new Error('doit être un tableau JSON');
+      if (field.nestedRequired) {
+        raw.forEach((entry, i) => {
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`élément ${i + 1} doit être un objet JSON`);
+          for (const key of field.nestedRequired!) {
+            if (typeof (entry as Record<string, unknown>)[key] !== 'string' || !(entry as Record<string, string>)[key].trim()) {
+              throw new Error(`élément ${i + 1} : champ « ${key} » requis`);
+            }
+          }
+        });
+      }
+      return raw;
+    case 'media':
+      if (typeof raw === 'string' || (Array.isArray(raw) && raw.every((item) => typeof item === 'string'))) return raw;
+      throw new Error('doit être une URL ou un tableau JSON d’URLs');
+    case 'date':
+      if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(raw) || Number.isNaN(Date.parse(raw))) throw new Error('doit être une date ISO (YYYY-MM-DD ou date avec heure)');
+      return raw;
+    case 'email':
+      if (typeof raw !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) throw new Error('adresse e-mail invalide');
+      return raw;
+    default:
+      if (typeof raw !== 'string' && typeof raw !== 'number' && typeof raw !== 'boolean') throw new Error('doit être une valeur texte');
+      return String(raw);
+  }
+}
+
+export function validateImportRecords(
+  moduleKey: string,
+  input: Record<string, unknown>[],
+  defaultLocale: string,
+): ParsedRecord[] {
+  const schema = getImportSchema(moduleKey);
+  const fieldMap = new Map(schema.fields.map((field) => [field.key, field]));
+  return input.map((source, index) => {
+    const errors: string[] = [];
+    const payload: Record<string, unknown> = {};
+    const rowNumber = index + 2;
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      return { rowNumber, payload, errors: ['La fiche doit être un objet.'] };
+    }
+    for (const key of Object.keys(source)) {
+      if (!fieldMap.has(key)) errors.push(`Champ inconnu « ${key} » (noms camelCase requis).`);
+    }
+    for (const field of schema.fields) {
+      const value = (source as Record<string, unknown>)[field.key];
+      if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+        if (field.required) errors.push(`Champ requis « ${field.key} » manquant.`);
+        continue;
+      }
+      try {
+        const converted = coerce(value, field);
+        if (typeof converted === 'string') {
+          if (field.minLength && converted.length < field.minLength) errors.push(`« ${field.key} » doit contenir au moins ${field.minLength} caractères.`);
+          if (field.maxLength && converted.length > field.maxLength) errors.push(`« ${field.key} » dépasse ${field.maxLength} caractères.`);
+          if (field.key === 'slug' && !SLUG.test(converted)) errors.push(`« slug » doit contenir des lettres/chiffres séparés par des tirets simples.`);
+          if (field.values && !field.values.includes(converted)) errors.push(`« ${field.key} » doit être l’une de ces valeurs : ${field.values.join(', ')}.`);
+        }
+        if (typeof converted === 'number') {
+          if (field.min !== undefined && converted < field.min) errors.push(`« ${field.key} » doit être supérieur ou égal à ${field.min}.`);
+          if (field.max !== undefined && converted > field.max) errors.push(`« ${field.key} » doit être inférieur ou égal à ${field.max}.`);
+        }
+        if (typeof converted === 'boolean' && field.values && !field.values.includes(String(converted))) errors.push(`Valeur interdite pour « ${field.key} ».`);
+        payload[field.key] = converted;
+      } catch (error) {
+        errors.push(`« ${field.key} » ${error instanceof Error ? error.message : 'est invalide'}.`);
+      }
+    }
+    if (!payload.locale) payload.locale = defaultLocale || 'fr';
+    return { rowNumber, payload, errors };
+  });
+}
+
+function csvCell(value: unknown): string {
+  const raw = Array.isArray(value) || (value && typeof value === 'object') ? JSON.stringify(value) : String(value ?? '');
+  return /[",\r\n;]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
+}
+
+export function makeImportTemplate(schema: ImportModuleSchema, format: 'csv' | 'json'): string {
+  if (format === 'json') return JSON.stringify([schema.sample], null, 2);
+  const keys = schema.fields.map((field) => field.key);
+  return [keys.map(csvCell).join(';'), keys.map((key) => csvCell(schema.sample[key])).join(';')].join('\r\n');
+}

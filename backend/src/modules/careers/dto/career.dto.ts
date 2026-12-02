@@ -118,6 +118,12 @@ export class CreateCareerDto {
   @IsIn(['required', 'optional', 'inherit'])
   applyAuth?: string;
 
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
+
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived', 'closed'] })
   @IsOptional()
   @IsIn(['draft', 'published', 'archived', 'closed'])
