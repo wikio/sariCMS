@@ -11,11 +11,27 @@ import { useDateFormat } from '@/lib/use-date-format';
 import { DATE_FORMAT_PRESETS, formatDateRangeWith, previewFormat, type SupportedLocale } from '@/lib/date-format';
 import { SOCIAL_STYLE_PRESETS } from '@/config/socialTemplates.js';
 import { entityUrl } from '@/lib/entity-url';
+import { formatSocialProductPrice } from '@/lib/social-price.js';
 
 type SourceKind = 'articles' | 'events' | 'products' | 'services' | 'solutions' | 'pages' | 'announcements' | 'tips';
-type ContentItem = { id?: string | number; parentId?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; authorName?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: string; color?: string; price?: string | number; startDate?: string; endDate?: string; date?: string; publicationDate?: string; publishedAt?: string; createdAt?: string; location?: string; venue?: string };
+type ContentItem = { id?: string | number; parentId?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; authorName?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: unknown; iconName?: unknown; color?: string; price?: string | number; startDate?: string; endDate?: string; date?: string; publicationDate?: string; publishedAt?: string; createdAt?: string; location?: string; venue?: string };
 type Brand = { title?: string; logo?: string };
 type ResolvedContent = { source: string; selected: string; requestedLocale: string; contentLocale: string; item: ContentItem };
+
+function contentIcon(item: ContentItem | null | undefined): string {
+  for (const value of [item?.icon, item?.iconName]) {
+    if (typeof value === 'string' || typeof value === 'number') {
+      if (String(value).trim()) return String(value).trim();
+    }
+    if (value && typeof value === 'object') {
+      const icon = value as Record<string, unknown>;
+      for (const key of ['name', 'icon', 'value', 'key']) {
+        if (typeof icon[key] === 'string' && icon[key].trim()) return icon[key].trim();
+      }
+    }
+  }
+  return '';
+}
 function unwrapPayload(payload: unknown): unknown {
   if (payload && typeof payload === 'object' && 'success' in payload && 'data' in payload) {
     return (payload as { data: unknown }).data;
@@ -136,7 +152,7 @@ const SOCIAL_THEMES: Record<string, typeof DEFAULT_COLORS> = {
   'sans-photo-blocs': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
   'sans-photo-minimal': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
 };
-const SOCIAL_ICON_CHOICES = ['stethoscope', 'heart-pulse', 'activity', 'package', 'monitor', 'wrench', 'syringe', 'scan', 'truck', 'plus'];
+const SOCIAL_ICON_CHOICES = ['stethoscope', 'heart-pulse', 'activity', 'package', 'monitor', 'wrench', 'syringe', 'scan', 'truck', 'plus', 'users', 'shopping-cart', 'briefcase', 'hospital', 'microscope'];
 const COMPOSITION_THEMES = [
   ['carte-editoriale', 'Article · image pleine largeur et signature de marque'],
   ['couverture-immersive', 'Couverture immersive · bandeau de marque et photo'],
@@ -339,10 +355,13 @@ export default function SocialGraphicsStudio() {
         ? new URL(entityUrl(renderLocale, routeBySource[source], previewItem), window.location.origin).toString()
         : '');
       if (includeQr && targetUrl) params.set('url', targetUrl);
-      if (customIcon.trim() || previewItem.icon) params.set('icon', customIcon.trim() || String(previewItem.icon));
+      if (customIcon !== '__none__') {
+        const selectedIcon = customIcon.trim() || contentIcon(previewItem);
+        if (selectedIcon) params.set('icon', selectedIcon);
+      }
       if (theme === 'carte-service' && customNumber.trim()) params.set('number', customNumber.trim());
       if (source === 'products') {
-        const productPrice = previewItem.price == null ? '' : String(previewItem.price).trim();
+        const productPrice = formatSocialProductPrice(previewItem.price);
         if (productPrice) params.set('price', productPrice);
         if (customPriceLabel.trim()) params.set('priceLabel', customPriceLabel.trim());
       }
@@ -558,7 +577,7 @@ export default function SocialGraphicsStudio() {
                 {['articles', 'announcements', 'tips', 'events', 'products', 'services', 'solutions'].includes(source) && <label className="space-y-1 text-sm"><span>Sujet / catégorie (badge)</span><input className="ad-input w-full" maxLength={72} placeholder={String(previewItem?.sujet || previewItem?.category || previewItem?.classification || '')} value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} /></label>}
                 <label className="space-y-1 text-sm"><span>Chapô / résumé / texte du bloc</span><textarea className="ad-input w-full" rows={2} maxLength={500} value={customSummary} onChange={(e) => setCustomSummary(e.target.value)} /></label>
                 {theme === 'carte-service' && <label className="space-y-1 text-sm"><span>Numéro affiché sur la carte</span><input className="ad-input w-full" maxLength={12} placeholder="01" value={customNumber} onChange={(e) => setCustomNumber(e.target.value)} /></label>}
-                {['services', 'solutions', 'products'].includes(source) && <label className="space-y-1 text-sm"><span>Icône (nom Lucide — modifiable)</span><input className="ad-input w-full" list="social-icon-options" placeholder={previewItem?.icon || 'stethoscope'} value={customIcon} onChange={(e) => setCustomIcon(e.target.value)} /><datalist id="social-icon-options">{SOCIAL_ICON_CHOICES.map((name) => <option key={name} value={name} />)}</datalist><span className="text-xs opacity-70">Choisissez une suggestion ou saisissez un autre nom d’icône.</span></label>}
+                {['services', 'solutions', 'products'].includes(source) && <label className="space-y-1 text-sm"><span>Icône de la carte</span><select className="ad-input w-full" value={customIcon} onChange={(event) => setCustomIcon(event.target.value)}><option value="">Icône de la fiche{contentIcon(previewItem) ? ` · ${contentIcon(previewItem)}` : ' · aucune'}</option><option value="__none__">Aucune icône</option>{SOCIAL_ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select><span className="text-xs opacity-70">L’icône enregistrée sur la fiche est utilisée par défaut. Choisissez une icône pour la remplacer.</span></label>}
                 {source === 'products' && <label className="space-y-1 text-sm"><span>Libellé de prix de remplacement (ex. « Sur devis »; vide = aucun badge)</span><input className="ad-input w-full" maxLength={48} placeholder={previewItem?.price != null ? String(previewItem.price) : 'Sur devis'} value={customPriceLabel} onChange={(e) => setCustomPriceLabel(e.target.value)} /><span className="text-xs opacity-70">Le prix du produit est prioritaire; ce libellé ne s’affiche qu’en l’absence de prix.</span></label>}
                 <label className="space-y-1 text-sm"><span>Image GED de remplacement (/uploads/...)</span><input className="ad-input w-full" placeholder="/uploads/news/visuel.jpg" value={customImage} onChange={(e) => setCustomImage(e.target.value)} /></label>
               </div>

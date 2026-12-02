@@ -3,8 +3,12 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { convertThemeConfig, parseColor } from '../config/socialTheme.js';
 import { renderQrCode, renderSocialCard, renderSocialIcons, renderLogo, wrapText } from '../lib/canvasRenderer.js';
 import { GET, POST, OPTIONS } from '../app/api/social-card/route.js';
+import { formatSocialProductPrice } from '../lib/social-price.js';
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+assert.equal(formatSocialProductPrice('2 450 € HT'), '2 450 DA HT', 'the social product card always uses Algerian dinars');
+assert.equal(formatSocialProductPrice('125000'), '125000 DA', 'a numeric price without a symbol receives the Algerian dinar symbol');
+assert.equal(formatSocialProductPrice('Sur devis'), 'Sur devis', 'quote labels remain untouched');
 assert.equal(parseColor('rgb(15, 159, 110)', '#000'), 'rgba(15, 159, 110, 1)');
 assert.equal(parseColor('#abc', '#000'), 'rgba(170, 187, 204, 1)');
 const lightTheme = convertThemeConfig({ mode: 'light', background: '#FFFFFF', foreground: '#FFFFFF' });
@@ -90,11 +94,13 @@ for (const [style, kind, extra] of referenceStyles) {
 const serviceBase = { kind: 'service', format: 'square', title: 'Diagnostic & Imagerie', summary: 'Équipements médicaux de haute précision.', brand: 'Solution SARI', theme: { style: 'carte-service' } };
 const serviceDefaultNumber = await renderSocialCard({ ...serviceBase, number: '01', icon: 'stethoscope' });
 const serviceUpdatedBlock = await renderSocialCard({ ...serviceBase, number: '07', icon: 'monitor', title: 'Imagerie médicale' });
+const serviceCmsIcon = await renderSocialCard({ ...serviceBase, number: '01', icon: 'users' });
 assert.notDeepEqual(serviceDefaultNumber, serviceUpdatedBlock, 'the service card updates its number, icon, and text');
+assert.notDeepEqual(serviceDefaultNumber, serviceCmsIcon, 'a service icon saved in the CMS is rendered on the service card');
 const productBase = { kind: 'product', format: 'square', title: 'Échographe portable', summary: 'Imagerie médicale portable.', brand: 'Solution SARI', theme: { style: 'carte-produit' } };
 const productWithoutPrice = await renderSocialCard(productBase);
 const productWithQuote = await renderSocialCard({ ...productBase, priceLabel: 'Sur devis' });
-const productWithPrice = await renderSocialCard({ ...productBase, price: '2 450 €', priceLabel: 'Sur devis' });
+const productWithPrice = await renderSocialCard({ ...productBase, price: formatSocialProductPrice('2 450 €'), priceLabel: 'Sur devis' });
 assert.notDeepEqual(productWithoutPrice, productWithQuote, 'a configurable quote label appears when the product has no price');
 assert.notDeepEqual(productWithQuote, productWithPrice, 'an actual product price takes priority over the quote label');
 
@@ -208,4 +214,4 @@ const postResponse = await POST(new Request('https://cms.example/api/social-card
 assert.equal(postResponse.status, 200);
 const optionsResponse = await OPTIONS(new Request('https://cms.example/api/social-card', { method: 'OPTIONS', headers: { origin: 'https://third-party.example' } }));
 assert.equal(optionsResponse.status, 204);
-console.log('Social card tests passed: 25 type/format combinations, 6 reference templates across 5 network dimensions, editable service numbers/icons/text, configurable product price labels, edge-to-edge output, optional QR, and API GET/POST/CORS.');
+console.log('Social card tests passed: 25 type/format combinations, 6 reference templates across 5 network dimensions, editable service numbers/icons/text, CMS icon defaults and icon picker rendering, DZD product prices, configurable price labels, edge-to-edge output, optional QR, and API GET/POST/CORS.');
