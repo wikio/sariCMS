@@ -87,6 +87,16 @@ for (const [style, kind, extra] of referenceStyles) {
     assert.deepEqual([result.width, result.height], [width, height], `${style}/${format} adapts exactly to the social output size`);
   }
 }
+const serviceBase = { kind: 'service', format: 'square', title: 'Diagnostic & Imagerie', summary: 'Équipements médicaux de haute précision.', brand: 'Solution SARI', theme: { style: 'carte-service' } };
+const serviceDefaultNumber = await renderSocialCard({ ...serviceBase, number: '01', icon: 'stethoscope' });
+const serviceUpdatedBlock = await renderSocialCard({ ...serviceBase, number: '07', icon: 'monitor', title: 'Imagerie médicale' });
+assert.notDeepEqual(serviceDefaultNumber, serviceUpdatedBlock, 'the service card updates its number, icon, and text');
+const productBase = { kind: 'product', format: 'square', title: 'Échographe portable', summary: 'Imagerie médicale portable.', brand: 'Solution SARI', theme: { style: 'carte-produit' } };
+const productWithoutPrice = await renderSocialCard(productBase);
+const productWithQuote = await renderSocialCard({ ...productBase, priceLabel: 'Sur devis' });
+const productWithPrice = await renderSocialCard({ ...productBase, price: '2 450 €', priceLabel: 'Sur devis' });
+assert.notDeepEqual(productWithoutPrice, productWithQuote, 'a configurable quote label appears when the product has no price');
+assert.notDeepEqual(productWithQuote, productWithPrice, 'an actual product price takes priority over the quote label');
 
 const formats = ['square', 'portrait', 'landscape', 'widescreen', 'story'];
 const kinds = ['article', 'event', 'product', 'announcement', 'job'];
@@ -153,6 +163,21 @@ assert.equal(editorialResponse.status, 200, 'the editorial social card is availa
 assert.equal(editorialResponse.headers.get('x-image-width'), '1200');
 assert.equal(editorialResponse.headers.get('x-image-height'), '630');
 assert.ok(Buffer.from(await editorialResponse.arrayBuffer()).subarray(0, 8).equals(pngSignature));
+const serviceControlUrl = new URL('https://cms.example/api/social-card');
+serviceControlUrl.searchParams.set('style', 'carte-service');
+serviceControlUrl.searchParams.set('kind', 'service');
+serviceControlUrl.searchParams.set('icon', 'monitor');
+serviceControlUrl.searchParams.set('number', '07');
+serviceControlUrl.searchParams.set('title', 'Imagerie médicale');
+const serviceControlResponse = await GET(new Request(serviceControlUrl));
+assert.equal(serviceControlResponse.status, 200, 'custom service number and icon are accepted by the image API');
+const productControlUrl = new URL('https://cms.example/api/social-card');
+productControlUrl.searchParams.set('style', 'carte-produit');
+productControlUrl.searchParams.set('kind', 'product');
+productControlUrl.searchParams.set('title', 'Échographe portable');
+productControlUrl.searchParams.set('priceLabel', 'Sur devis');
+const productControlResponse = await GET(new Request(productControlUrl));
+assert.equal(productControlResponse.status, 200, 'custom product price labels are accepted by the image API');
 const compositionUrl = new URL('https://cms.example/api/social-card');
 compositionUrl.searchParams.set('style', 'sans-photo-blocs');
 compositionUrl.searchParams.set('kind', 'announcement');
@@ -183,4 +208,4 @@ const postResponse = await POST(new Request('https://cms.example/api/social-card
 assert.equal(postResponse.status, 200);
 const optionsResponse = await OPTIONS(new Request('https://cms.example/api/social-card', { method: 'OPTIONS', headers: { origin: 'https://third-party.example' } }));
 assert.equal(optionsResponse.status, 204);
-console.log('Social card tests passed: 25 type/format combinations, 6 reference templates across 5 network dimensions, edge-to-edge output, brand signature, optional QR, themes, icons, wrapping, and API GET/POST/CORS.');
+console.log('Social card tests passed: 25 type/format combinations, 6 reference templates across 5 network dimensions, editable service numbers/icons/text, configurable product price labels, edge-to-edge output, optional QR, and API GET/POST/CORS.');

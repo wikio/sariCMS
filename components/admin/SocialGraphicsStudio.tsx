@@ -136,6 +136,7 @@ const SOCIAL_THEMES: Record<string, typeof DEFAULT_COLORS> = {
   'sans-photo-blocs': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
   'sans-photo-minimal': { bg: '#0B0D10', bg2: '#0F9F6E', accent: '#EAB616', textColor: '#FFFFFF' },
 };
+const SOCIAL_ICON_CHOICES = ['stethoscope', 'heart-pulse', 'activity', 'package', 'monitor', 'wrench', 'syringe', 'scan', 'truck', 'plus'];
 const COMPOSITION_THEMES = [
   ['carte-editoriale', 'Article · image pleine largeur et signature de marque'],
   ['couverture-immersive', 'Couverture immersive · bandeau de marque et photo'],
@@ -230,6 +231,8 @@ export default function SocialGraphicsStudio() {
   const [customTitle, setCustomTitle] = useState('');
   const [customSubject, setCustomSubject] = useState('');
   const [customIcon, setCustomIcon] = useState('');
+  const [customNumber, setCustomNumber] = useState('');
+  const [customPriceLabel, setCustomPriceLabel] = useState('');
   const [customSummary, setCustomSummary] = useState('');
   const [customImage, setCustomImage] = useState('');
   const [previewVersion, setPreviewVersion] = useState(0);
@@ -337,7 +340,12 @@ export default function SocialGraphicsStudio() {
         : '');
       if (includeQr && targetUrl) params.set('url', targetUrl);
       if (customIcon.trim() || previewItem.icon) params.set('icon', customIcon.trim() || String(previewItem.icon));
-      if ('price' in previewItem && previewItem.price != null) params.set('price', String(previewItem.price));
+      if (theme === 'carte-service' && customNumber.trim()) params.set('number', customNumber.trim());
+      if (source === 'products') {
+        const productPrice = previewItem.price == null ? '' : String(previewItem.price).trim();
+        if (productPrice) params.set('price', productPrice);
+        if (customPriceLabel.trim()) params.set('priceLabel', customPriceLabel.trim());
+      }
       const image = customImage.trim() || sourceImage;
       if (image && composition.image !== false) params.set('imageUrl', image);
       if (showLogo && (customLogo.trim() || brand.logo)) params.set('logoUrl', customLogo.trim() || String(brand.logo));
@@ -360,7 +368,7 @@ export default function SocialGraphicsStudio() {
     if (!showLogo) params.set('logo', 'none');
     else if (customLogo.trim()) params.set('logo', customLogo.trim());
     return `/api/v1/public/graphics/social/${encodeURIComponent(source)}/${encodeURIComponent(itemKey(previewItem))}?${params.toString()}`;
-  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customSummary, customImage, sourceImage, brand]);
+  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customNumber, customPriceLabel, customSummary, customImage, sourceImage, brand]);
 
   const imageEndpoint = useMemo(() => {
     if (tab === 'qr') return `/api/v1/public/graphics/qr?${new URLSearchParams({ data: qrData, size: qrSize, color: codeColor, background: codeBg, margin: '2' })}`;
@@ -543,13 +551,15 @@ export default function SocialGraphicsStudio() {
                 <label className="space-y-1 text-sm"><span className="flex justify-between font-semibold"><span>Taille du nom</span><span>{Math.round(Number(brandScale) * 100)}%</span></span><input className="w-full" type="range" min="0.5" max="2" step="0.05" value={brandScale} onChange={(event) => setBrandScale(event.target.value)} /></label>
               </div>
             </div>
-            <details className="rounded-lg border border-[var(--ad-line)] p-3">
-              <summary className="cursor-pointer text-sm font-bold">Sujet, chapô, image ou logo personnalisés</summary>
+            <details className="rounded-lg border border-[var(--ad-line)] p-3" open={theme === 'carte-service' || theme === 'carte-produit'}>
+              <summary className="cursor-pointer text-sm font-bold">Textes, numéro, icône, prix ou image personnalisés</summary>
               <div className="mt-3 grid gap-3">
                 <label className="space-y-1 text-sm"><span>Titre de remplacement</span><input className="ad-input w-full" maxLength={180} value={customTitle} onChange={(e) => setCustomTitle(e.target.value)} /></label>
-                {['articles', 'announcements', 'tips'].includes(source) && <label className="space-y-1 text-sm"><span>Sujet / catégorie (badge)</span><input className="ad-input w-full" maxLength={72} placeholder={String(previewItem?.sujet || previewItem?.category || previewItem?.classification || '')} value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} /></label>}
-                <label className="space-y-1 text-sm"><span>Chapô / résumé</span><textarea className="ad-input w-full" rows={2} maxLength={500} value={customSummary} onChange={(e) => setCustomSummary(e.target.value)} /></label>
-                {['services', 'solutions', 'products'].includes(source) && <label className="space-y-1 text-sm"><span>Icône Lucide (nom de l’icône de la fiche)</span><input className="ad-input w-full" placeholder={previewItem?.icon || 'stethoscope'} value={customIcon} onChange={(e) => setCustomIcon(e.target.value)} /></label>}
+                {['articles', 'announcements', 'tips', 'events', 'products', 'services', 'solutions'].includes(source) && <label className="space-y-1 text-sm"><span>Sujet / catégorie (badge)</span><input className="ad-input w-full" maxLength={72} placeholder={String(previewItem?.sujet || previewItem?.category || previewItem?.classification || '')} value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} /></label>}
+                <label className="space-y-1 text-sm"><span>Chapô / résumé / texte du bloc</span><textarea className="ad-input w-full" rows={2} maxLength={500} value={customSummary} onChange={(e) => setCustomSummary(e.target.value)} /></label>
+                {theme === 'carte-service' && <label className="space-y-1 text-sm"><span>Numéro affiché sur la carte</span><input className="ad-input w-full" maxLength={12} placeholder="01" value={customNumber} onChange={(e) => setCustomNumber(e.target.value)} /></label>}
+                {['services', 'solutions', 'products'].includes(source) && <label className="space-y-1 text-sm"><span>Icône (nom Lucide — modifiable)</span><input className="ad-input w-full" list="social-icon-options" placeholder={previewItem?.icon || 'stethoscope'} value={customIcon} onChange={(e) => setCustomIcon(e.target.value)} /><datalist id="social-icon-options">{SOCIAL_ICON_CHOICES.map((name) => <option key={name} value={name} />)}</datalist><span className="text-xs opacity-70">Choisissez une suggestion ou saisissez un autre nom d’icône.</span></label>}
+                {source === 'products' && <label className="space-y-1 text-sm"><span>Libellé de prix de remplacement (ex. « Sur devis »; vide = aucun badge)</span><input className="ad-input w-full" maxLength={48} placeholder={previewItem?.price != null ? String(previewItem.price) : 'Sur devis'} value={customPriceLabel} onChange={(e) => setCustomPriceLabel(e.target.value)} /><span className="text-xs opacity-70">Le prix du produit est prioritaire; ce libellé ne s’affiche qu’en l’absence de prix.</span></label>}
                 <label className="space-y-1 text-sm"><span>Image GED de remplacement (/uploads/...)</span><input className="ad-input w-full" placeholder="/uploads/news/visuel.jpg" value={customImage} onChange={(e) => setCustomImage(e.target.value)} /></label>
               </div>
             </details>
