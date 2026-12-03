@@ -13,7 +13,7 @@ import {
   Users, UserCog, FileCheck, Sliders, ExternalLink, LogOut,
   Shield, Search, ChevronDown, ChevronLeft, Palette, BarChart3, ScrollText,
   Tags, UserPlus, UserRound, MessageSquareText, Eye,
-  LayoutTemplate, MailPlus, Mail, FileUp,
+  LayoutTemplate, MailPlus, Mail, FileUp, Download, Database,
 } from 'lucide-react';
 
 import { useAdminBrand } from '@/components/admin/BrandContext';
@@ -146,6 +146,7 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
   }, [pathname, locale, isLoginPage, loading, router, user]);
 
   const closeMobile = () => setMobileOpen(false);
+  const isSuperAdmin = user?.type === 'admin' && (user.role === 'super-admin' || user.permissions?.includes('*'));
   const menu: Item[] = useMemo(() => [
     { type: 'divider', label: t('menu.pilotageSection') },
     { id: 'dashboard', icon: LayoutDashboard, label: t('menu.dashboard'), href: `/${locale}/admin/dashboard` },
@@ -173,7 +174,14 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
     { id: 'testimonials', icon: MessageCircle, label: t('menu.testimonials'), href: `/${locale}/admin/testimonials` },
     { id: 'partners', icon: Handshake, label: t('menu.partners'), href: `/${locale}/admin/partners` },
     { id: 'pages', icon: FileText, label: t('menu.pages'), href: `/${locale}/admin/pages` },
-    { id: 'bulk-import', icon: FileUp, label: t('bulkImport.title'), href: `/${locale}/admin/import` },
+    {
+      id: 'content-management', type: 'group', icon: Sliders, label: t('menu.contentManagement'),
+      children: [
+        { id: 'bulk-import', label: t('menu.bulkImport'), href: `/${locale}/admin/import` },
+        { id: 'bulk-export', label: t('menu.bulkExport'), href: `/${locale}/admin/export` },
+        ...(isSuperAdmin ? [{ id: 'content-maintenance', label: t('menu.contentMaintenance'), href: `/${locale}/admin/content-maintenance` }] : []),
+      ],
+    },
     { type: 'divider', label: t('menu.siteSection') },
     { id: 'home', icon: LayoutTemplate, label: t('menu.home'), href: `/${locale}/admin/home` },
     { id: 'menu', icon: MenuIcon, label: t('menu.menuNav'), href: `/${locale}/admin/menus` },
@@ -230,7 +238,7 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
       ],
     },
     { id: 'profile', icon: UserRound, label: t('menu.profile'), href: `/${locale}/admin/profile` },
-  ], [locale, t]);
+  ], [locale, t, isSuperAdmin]);
 
   const active = pathname.includes('/admin/profile') ? 'profile'
     : pathname.includes('/admin/search') ? 'search'

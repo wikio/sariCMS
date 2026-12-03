@@ -60,5 +60,9 @@
   "commerceSettings": "Commerce",
   "eventRegistrations": "Event Registrations",
   "mediaStudio": "Media studio",
-  "socialGraphics": "Social graphics"
+  "socialGraphics": "Social graphics",
+  "contentManagement": "Content management",
+  "bulkImport": "Bulk import",
+  "bulkExport": "Bulk export",
+  "contentMaintenance": "ID maintenance"
 }

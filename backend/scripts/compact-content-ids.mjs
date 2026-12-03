@@ -12,7 +12,8 @@
  *   npm run db:repair-translation-parent-ids                 # aperçu des liens à réparer
  *   npm run db:repair-translation-parent-ids -- --apply      # appliquer les parentId validés
  *   npm run db:compact-content-ids                            # audit + mapping proposé
- *   npm run db:compact-content-ids -- --apply --confirm-renumber --acknowledge-external-ids
+ *   npm run db:compact-content-ids -- --tables=news_articles,events --apply --confirm-renumber --acknowledge-external-ids
+ *   --tables accepte les noms de tables de TARGETS; sans option, toutes les tables sont traitées.
  *
  * Tables compactées : careers, authors, events, hero_slides, news_articles,
  * pages, partners, products, services, solutions et testimonials.
@@ -32,7 +33,7 @@ const ROOT = path.resolve(HERE, '../..');
 const APPLY = process.argv.includes('--apply');
 const CONFIRMED = process.argv.includes('--confirm-renumber');
 const ACK_EXTERNAL = process.argv.includes('--acknowledge-external-ids');
-const TARGETS = [
+const ALL_TARGETS = [
   'careers',
   'authors',
   'events',
@@ -45,6 +46,15 @@ const TARGETS = [
   'solutions',
   'testimonials',
 ];
+const requestedTablesArg = process.argv.find((arg) => arg.startsWith('--tables='));
+const requestedTables = requestedTablesArg
+  ? requestedTablesArg.slice('--tables='.length).split(',').map((table) => table.trim()).filter(Boolean)
+  : ALL_TARGETS;
+const unknownTables = requestedTables.filter((table) => !ALL_TARGETS.includes(table));
+if (!requestedTables.length || unknownTables.length) {
+  throw new Error(`Liste --tables invalide${unknownTables.length ? `: ${unknownTables.join(', ')}` : ''}.`);
+}
+const TARGETS = [...new Set(requestedTables)];
 const KNOWN_ID_REFERENCES = [
   { table: 'news_articles', column: 'authorId', parent: 'authors' },
   { table: 'job_applications', column: 'careerId', parent: 'careers' },

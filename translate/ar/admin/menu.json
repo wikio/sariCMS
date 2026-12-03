@@ -60,5 +60,9 @@
   "commerceSettings": "التجارة",
   "eventRegistrations": "مشاركات الفعاليات",
   "mediaStudio": "استوديو الوسائط",
-  "socialGraphics": "الرسوم الاجتماعية"
+  "socialGraphics": "الرسوم الاجتماعية",
+  "contentManagement": "إدارة المحتوى",
+  "bulkImport": "استيراد جماعي",
+  "bulkExport": "تصدير جماعي",
+  "contentMaintenance": "صيانة المعرّفات"
 }

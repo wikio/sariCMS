@@ -10,7 +10,8 @@
  *
  * Usage depuis backend/ :
  *   npm run db:repair-translation-parent-ids       # aperçu sans écriture
- *   npm run db:repair-translation-parent-ids -- --apply
+ *   npm run db:repair-translation-parent-ids -- --tables=news_articles,events --apply
+ *   --tables accepte les noms de tables de ALL_TABLES; sans option, toutes sont traitées.
  *
  * Les id primaires ne sont jamais modifiés. Ils sont des clés techniques et
  * peuvent être référencés ailleurs; les URL publiques utilisent parentId à la
@@ -20,7 +21,9 @@
 import { looksLikeMysql, readDatabaseUrl } from './db-url.mjs';
 
 const APPLY = process.argv.includes('--apply');
-const TABLES = [
+const ALL_TABLES = [
+  'pages',
+  'hero_slides',
   'news_articles',
   'events',
   'products',
@@ -31,6 +34,15 @@ const TABLES = [
   'testimonials',
   'authors',
 ];
+const requestedTablesArg = process.argv.find((arg) => arg.startsWith('--tables='));
+const requestedTables = requestedTablesArg
+  ? requestedTablesArg.slice('--tables='.length).split(',').map((table) => table.trim()).filter(Boolean)
+  : ALL_TABLES;
+const unknownTables = requestedTables.filter((table) => !ALL_TABLES.includes(table));
+if (!requestedTables.length || unknownTables.length) {
+  throw new Error(`Liste --tables invalide${unknownTables.length ? `: ${unknownTables.join(', ')}` : ''}.`);
+}
+const TABLES = [...new Set(requestedTables)];
 
 function truthy(value) {
   return value === true || value === 1 || value === '1';
