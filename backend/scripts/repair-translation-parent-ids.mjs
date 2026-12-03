@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Répare parentId pour les traductions enregistrées en base.
+ * Répare parentId pour les traductions enregistrées en base et normalise les
+ * legacyId reconnus de forme module-ID vers l'ID de la fiche de référence.
  *
  * Par défaut, le script est en lecture seule. Il regroupe les lignes par
  * legacyId, trouve la fiche par défaut (isDefault, sinon locale=fr), puis
@@ -19,6 +20,7 @@
  * renumérotation.
  */
 import { looksLikeMysql, readDatabaseUrl } from './db-url.mjs';
+import { normalizeModuleLegacyId } from './content-legacy-id.mjs';
 
 const APPLY = process.argv.includes('--apply');
 const ALL_TABLES = [
@@ -122,11 +124,13 @@ async function main() {
           continue;
         }
         const root = roots[0];
+        const correctedLegacyId = normalizeModuleLegacyId(table, legacyId, root.id);
         for (const row of group) {
           const expectedParent = String(row.id) === String(root.id) ? null : Number(root.id);
           const currentParent = row.parentId == null ? null : Number(row.parentId);
-          if (currentParent !== expectedParent) {
-            plans.push({ table, id: Number(row.id), parentId: expectedParent, legacyId });
+          const legacyIdChanged = correctedLegacyId !== legacyId;
+          if (currentParent !== expectedParent || legacyIdChanged) {
+            plans.push({ table, id: Number(row.id), parentId: expectedParent, legacyId: correctedLegacyId, legacyIdChanged });
           }
         }
       }
@@ -145,7 +149,8 @@ async function main() {
       );
     }
 
-    console.log(`\n${APPLY ? 'Réparation' : 'Aperçu'}: ${plans.length} parentId à corriger; ${skipped} groupe(s) ambigu(s) ignoré(s).`);
+    const legacyIdChanges = plans.filter((plan) => plan.legacyIdChanged).length;
+    console.log(`\n${APPLY ? 'Réparation' : 'Aperçu'}: ${plans.length} ligne(s) parentId/legacyId à corriger; ${legacyIdChanges} legacyId à mettre au format module-parentId; ${skipped} groupe(s) ambigu(s) ignoré(s).`);
     if (!APPLY) {
       console.log('Aucune écriture effectuée. Relancer avec --apply pour appliquer ces liens.');
       return;
@@ -164,12 +169,15 @@ async function main() {
       for (const [table, tablePlans] of byTable) {
         // Une mise à jour par table évite une transaction interactive expirant
         // après 194+ allers-retours individuels vers un serveur distant.
-        const cases = tablePlans.map(() => 'WHEN ? THEN ?').join(' ');
+        const parentCases = tablePlans.map(() => 'WHEN ? THEN ?').join(' ');
+        const legacyCases = tablePlans.map(() => 'WHEN ? THEN ?').join(' ');
         const ids = tablePlans.map(() => '?').join(', ');
-        const values = tablePlans.flatMap((plan) => [plan.id, plan.parentId]);
+        const parentValues = tablePlans.flatMap((plan) => [plan.id, plan.parentId]);
+        const legacyValues = tablePlans.flatMap((plan) => [plan.id, plan.legacyId]);
         await tx.$executeRawUnsafe(
-          `UPDATE \`${table}\` SET parentId = CASE id ${cases} ELSE parentId END WHERE id IN (${ids})`,
-          ...values,
+          `UPDATE \`${table}\` SET parentId = CASE id ${parentCases} ELSE parentId END, legacyId = CASE id ${legacyCases} ELSE legacyId END WHERE id IN (${ids})`,
+          ...parentValues,
+          ...legacyValues,
           ...tablePlans.map((plan) => plan.id),
         );
       }

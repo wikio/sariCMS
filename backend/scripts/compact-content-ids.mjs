@@ -18,7 +18,8 @@
  * Tables compactées : careers, authors, events, hero_slides, news_articles,
  * pages, partners, products, services, solutions et testimonials.
  * Dépendances gérées : clés étrangères (dont news_articles.authorId et
- * job_applications.careerId), parentId, audit_logs.resourceId, les sélections
+ * job_applications.careerId), parentId, legacyId explicites de forme module-ID,
+ * audit_logs.resourceId, les sélections
  * JSON de home_sections, menus.items, solutions.productIds, orders.items,
  * quotes.items et les inscriptions d'événements JSON.
  * Un manifeste ancien→nouveau est écrit dans backend/storage/.
@@ -27,6 +28,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { looksLikeMysql, readDatabaseUrl, databaseName } from './db-url.mjs';
+import { normalizeModuleLegacyId } from './content-legacy-id.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
@@ -253,6 +255,7 @@ async function main() {
     const manifests = {};
     const parentOrphans = [];
     const parentLinkIssues = [];
+    const legacyIdPlans = [];
     const plannedRows = new Map();
     const sequenceInfo = [];
 
@@ -324,6 +327,13 @@ async function main() {
           continue;
         }
         const rootId = Number(roots[0].id);
+        const nextRootId = idMaps.get(table)?.get(rootId);
+        const correctedLegacyId = normalizeModuleLegacyId(table, legacyId, nextRootId);
+        if (correctedLegacyId !== legacyId) {
+          for (const row of group) {
+            legacyIdPlans.push({ table, oldId: Number(row.id), newId: idMaps.get(table).get(Number(row.id)), oldLegacyId: legacyId, legacyId: correctedLegacyId });
+          }
+        }
         for (const row of group) {
           const expected = Number(row.id) === rootId ? null : rootId;
           const actual = row.parentId == null ? null : Number(row.parentId);
@@ -465,6 +475,7 @@ async function main() {
       idMaps: manifests,
       brokenParentIds: parentOrphans,
       translationParentIssues: parentLinkIssues,
+      legacyIdsToUpdate: legacyIdPlans,
       sqlForeignKeys: foreignRefs.map((r) => ({
         table: String(r.tableName), column: String(r.columnName), references: String(r.referencedTable),
       })),
@@ -481,7 +492,7 @@ async function main() {
     for (const s of sequenceInfo) {
       console.log(`  ${s.table}: ${s.count} lignes, MAX(id)=${s.maxId}, AUTO_INCREMENT=${s.currentAutoIncrement ?? 'n/a'}, trous=${s.existingGaps}`);
     }
-    console.log(`Dépendances SQL détectées: ${foreignRefs.length}; journaux d'audit à corriger: ${auditPlans.length}; lignes JSON: ${jsonPlans.length}`);
+    console.log(`Dépendances SQL détectées: ${foreignRefs.length}; journaux d'audit à corriger: ${auditPlans.length}; lignes JSON: ${jsonPlans.length}; legacyId module-parentId à mettre à jour: ${legacyIdPlans.length}`);
     console.log(`Inscriptions événement fichier: ${registrationsOriginal === null ? 'aucun fichier trouvé' : registrationsPath}`);
     if (parentLinkIssues.length) console.warn(`! Liens parentId à réparer avant compaction: ${parentLinkIssues.length}`);
 
@@ -613,6 +624,14 @@ async function main() {
             `UPDATE ${ident(table)} c JOIN ${ident('content_id_remap')} m
                ON m.table_name = ? AND m.temp_id = c.${ident('parentId')}
                 SET c.${ident('parentId')} = m.new_id`, table,
+          );
+        }
+
+        for (const plan of legacyIdPlans) {
+          await tx.$executeRawUnsafe(
+            `UPDATE ${ident(plan.table)} SET ${ident('legacyId')} = ? WHERE ${ident('id')} = ?`,
+            plan.legacyId,
+            plan.newId,
           );
         }
 
