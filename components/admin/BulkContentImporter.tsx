@@ -66,6 +66,7 @@ export default function BulkContentImporter() {
     ? validateImportRecords(moduleKey, mappedRows, locale)
     : [], [mappedRows, moduleKey, locale]);
   const invalidCount = records.filter((record) => record.errors.length).length;
+  const warningCount = records.reduce((total, record) => total + record.warnings.length, 0);
   const validCount = records.length - invalidCount;
 
   const reset = () => {
@@ -348,6 +349,7 @@ export default function BulkContentImporter() {
           </p>
           <p className="mt-3 text-xs leading-5 text-gray-500 dark:text-gray-400">{t(`hints.${moduleKey}`)}</p>
           <p className="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400">{t('formatHint')}</p>
+          <p className="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400">{t('dateFormatHint')}</p>
         </aside>
       </section>
 
@@ -361,10 +363,10 @@ export default function BulkContentImporter() {
               </p>
             </div>
             <div className="flex items-center gap-2 text-sm">
-              {invalidCount === 0
+              {invalidCount === 0 && warningCount === 0
                 ? <CircleCheck className="h-5 w-5 text-green-600" />
                 : <CircleAlert className="h-5 w-5 text-amber-600" />}
-              <span>{invalidCount === 0 ? t('allValid') : t('reviewErrors')}</span>
+              <span>{invalidCount > 0 ? t('reviewErrors') : warningCount > 0 ? t('reviewWarnings', { count: warningCount }) : t('allValid')}</span>
             </div>
           </div>
 
@@ -381,9 +383,13 @@ export default function BulkContentImporter() {
                       <td className="whitespace-nowrap px-3 py-2 font-mono">{rowNumber(record)}</td>
                       <td className="max-w-sm px-3 py-2">{label}</td>
                       <td className="px-3 py-2">
-                        {record.errors.length
-                          ? <ul className="list-inside list-disc text-red-600">{record.errors.map((error, i) => <li key={i}>{error}</li>)}</ul>
-                          : <span className="text-green-700 dark:text-green-400">{t('valid')}</span>}
+                        {record.errors.length ? (
+                          <ul className="list-inside list-disc text-red-600">{record.errors.map((error, i) => <li key={i}>{error}</li>)}</ul>
+                        ) : (
+                          <div><span className="text-green-700 dark:text-green-400">{t('valid')}</span>
+                            {record.warnings.map((field) => <p key={field} className="mt-1 text-xs text-amber-700 dark:text-amber-300">{t('dateFallbackWarning', { field })}</p>)}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

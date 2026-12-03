@@ -4486,7 +4486,10 @@
       "lookupError": "Could not check existing records. Import was not started: {message}",
       "missingMatchValues": "Missing comparison value(s): {fields}. Map these columns before importing.",
       "updateAction": "skipped",
-      "updateActionWithUpdates": "updated"
+      "updateActionWithUpdates": "updated",
+      "reviewWarnings": "{count} date warning(s) to review.",
+      "dateFallbackWarning": "Unrecognized date format for “{field}”; a related date or today’s date was used instead.",
+      "dateFormatHint": "Dates: ISO, regional day/month formats, and Excel serial numbers are converted. An unreadable value falls back to a related date or today and is flagged before import."
     }
   },
   "common": {

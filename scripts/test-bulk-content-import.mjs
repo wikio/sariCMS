@@ -6,6 +6,7 @@ import {
   findImportMatch,
   getImportSchema,
   makeImportTemplate,
+  normalizeImportDate,
   parseCsv,
   parseImportFile,
   validateImportRecords,
@@ -37,6 +38,24 @@ assert.equal(findImportMatch({ slug: 'ARTICLE-EXISTANT', locale: 'FR' }, existin
 assert.equal(findImportMatch({ title: 'Article Existant', locale: 'fr' }, existingNews, ['slug', 'locale']).match.id, 7, 'a missing slug is derived from its title for comparison');
 assert.deepEqual(findImportMatch({ locale: 'fr' }, existingNews, ['slug', 'locale']).missingFields, ['slug'], 'missing comparison values are surfaced instead of creating a duplicate');
 assert.equal(findImportMatch({ slug: 'article-existant', locale: 'fr' }, [...existingNews, { id: 8, slug: 'article-existant', locale: 'fr' }], ['slug', 'locale']).ambiguous, true, 'ambiguous matches are not chosen arbitrarily');
+
+assert.equal(normalizeImportDate('2026-11-11'), '2026-11-11T00:00:00.000Z');
+assert.equal(normalizeImportDate('11/11/2026', 'fr'), '2026-11-11T00:00:00.000Z');
+assert.equal(normalizeImportDate('11/12/2026', 'fr'), '2026-12-11T00:00:00.000Z');
+assert.equal(normalizeImportDate('11/12/2026', 'en'), '2026-11-12T00:00:00.000Z');
+assert.equal(normalizeImportDate('47:59,2'), null, 'time-only values are not mistaken for dates');
+assert.equal(normalizeImportDate(1), '1899-12-31T00:00:00.000Z', 'Excel date serials are converted');
+const csvDateRows = parseCsv('title;slug;date;publicationDate\r\nArticle avec date;article-avec-date;47:59,2;2026-11-11');
+const malformedNewsDate = validateImportRecords('news', csvDateRows, 'fr')[0];
+assert.deepEqual(malformedNewsDate.errors, []);
+assert.equal(malformedNewsDate.payload.date, '2026-11-11T00:00:00.000Z', 'an invalid article date falls back to its valid publication date');
+assert.deepEqual(malformedNewsDate.warnings, ['date']);
+const invalidNewsDateFallback = validateImportRecords('news', [{ title: 'Article sans date valide', slug: 'article-sans-date-valide', date: '47:59,2', publicationDate: 'also invalid' }], 'fr')[0];
+assert.deepEqual(invalidNewsDateFallback.errors, []);
+assert.ok(Number.isNaN(Date.parse(invalidNewsDateFallback.payload.date)) === false, 'invalid optional dates receive a safe current-date fallback');
+const localizedEventDate = validateImportRecords('events', [{ title: 'Événement daté', date: '20/09/2026' }], 'fr')[0];
+assert.deepEqual(localizedEventDate.errors, []);
+assert.equal(localizedEventDate.payload.date, '2026-09-20T00:00:00.000Z');
 
 const schemaForMapping = getImportSchema('news');
 const mapping = createDefaultColumnMap(['Titre', 'ID parent', 'Par défaut', 'colonne inutilisée'], schemaForMapping.fields);

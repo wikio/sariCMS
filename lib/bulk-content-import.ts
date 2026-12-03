@@ -34,6 +34,7 @@ export interface ParsedRecord {
   rowNumber: number;
   payload: Record<string, unknown>;
   errors: string[];
+  warnings: string[];
 }
 
 const STATUS = ['draft', 'published', 'archived'];
@@ -46,7 +47,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
       { key: 'locale', maxLength: 8 }, { key: 'category', maxLength: 80 }, { key: 'classification', maxLength: 80 },
       { key: 'sujet', maxLength: 120 }, { key: 'authorName', maxLength: 120 }, { key: 'authorId', type: 'int', min: 1 },
-      { key: 'date', maxLength: 80 }, { key: 'publicationDate', type: 'date' }, { key: 'readTime', maxLength: 20 },
+      { key: 'date', type: 'date' }, { key: 'publicationDate', type: 'date' }, { key: 'readTime', maxLength: 20 },
       { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
       { key: 'tags', type: 'stringArray' }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
@@ -57,7 +58,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     fields: [
       { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
       { key: 'locale', maxLength: 8 }, { key: 'type', maxLength: 80 }, { key: 'category', maxLength: 80 },
-      { key: 'targetAudience', maxLength: 200 }, { key: 'date', maxLength: 80 },
+      { key: 'targetAudience', maxLength: 200 }, { key: 'date', type: 'date' },
       { key: 'startDate', type: 'date' }, { key: 'endDate', type: 'date' }, { key: 'location', maxLength: 200 },
       { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
       { key: 'agenda', type: 'array', nestedRequired: ['title'] }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
@@ -312,7 +313,62 @@ function parseStructured(value: unknown, field: ImportField): unknown {
   return value;
 }
 
-function coerce(value: unknown, field: ImportField): unknown {
+export function normalizeImportDate(value: unknown, locale = 'fr'): string | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    if (value < 1 || value > 2958465) return null;
+    return new Date(Date.UTC(1899, 11, 30) + Math.round(value * 86400000)).toISOString();
+  }
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!raw) return null;
+
+  const isoDate = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoDate) {
+    const [, year, month, day] = isoDate;
+    const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    if (parsed.getUTCFullYear() !== Number(year) || parsed.getUTCMonth() !== Number(month) - 1 || parsed.getUTCDate() !== Number(day)) return null;
+    return parsed.toISOString();
+  }
+
+  const isoDateTime = raw.match(/^(\d{4})-(\d{2})-(\d{2})[Tt ]/);
+  if (isoDateTime) {
+    const [, year, month, day] = isoDateTime;
+    const datePart = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    if (datePart.getUTCFullYear() !== Number(year) || datePart.getUTCMonth() !== Number(month) - 1 || datePart.getUTCDate() !== Number(day)) return null;
+  }
+
+  const localized = raw.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,3}))?)?)?$/);
+  if (localized) {
+    const [, first, second, yearRaw, hour = '0', minute = '0', secondOfMinute = '0', millisecond = '0'] = localized;
+    const a = Number(first);
+    const b = Number(second);
+    const year = Number(yearRaw) < 100 ? (Number(yearRaw) < 50 ? 2000 + Number(yearRaw) : 1900 + Number(yearRaw)) : Number(yearRaw);
+    const monthFirst = a > 12 ? false : b > 12 ? true : locale.toLowerCase().startsWith('en');
+    const month = monthFirst ? a : b;
+    const day = monthFirst ? b : a;
+    const h = Number(hour);
+    const min = Number(minute);
+    const sec = Number(secondOfMinute);
+    const ms = Number(millisecond.padEnd(3, '0'));
+    const parsed = new Date(Date.UTC(year, month - 1, day, h, min, sec, ms));
+    if (month < 1 || month > 12 || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day || h > 23 || min > 59 || sec > 59) return null;
+    return parsed.toISOString();
+  }
+
+  // Excel often exports dates as day serials; a comma may be the decimal mark.
+  if (/^\d+(?:[.,]\d+)?$/.test(raw)) {
+    const serial = Number(raw.replace(',', '.'));
+    if (Number.isFinite(serial) && serial >= 1 && serial <= 2958465) {
+      return new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86400000)).toISOString();
+    }
+  }
+
+  const timestamp = Date.parse(raw);
+  return Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString();
+}
+
+function coerce(value: unknown, field: ImportField, locale = 'fr'): unknown {
   const raw = parseStructured(value, field);
   switch (field.type || 'string') {
     case 'int': {
@@ -345,9 +401,11 @@ function coerce(value: unknown, field: ImportField): unknown {
     case 'media':
       if (typeof raw === 'string' || (Array.isArray(raw) && raw.every((item) => typeof item === 'string'))) return raw;
       throw new Error('doit être une URL ou un tableau JSON d’URLs');
-    case 'date':
-      if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(raw) || Number.isNaN(Date.parse(raw))) throw new Error('doit être une date ISO (YYYY-MM-DD ou date avec heure)');
-      return raw;
+    case 'date': {
+      const normalized = normalizeImportDate(raw, locale);
+      if (!normalized) throw new Error('date invalide ou format non reconnu');
+      return normalized;
+    }
     case 'email':
       if (typeof raw !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)) throw new Error('adresse e-mail invalide');
       return raw;
@@ -366,10 +424,11 @@ export function validateImportRecords(
   const fieldMap = new Map(schema.fields.map((field) => [field.key, field]));
   return input.map((source, index) => {
     const errors: string[] = [];
+    const warnings: string[] = [];
     const payload: Record<string, unknown> = {};
     const rowNumber = index + 2;
     if (!source || typeof source !== 'object' || Array.isArray(source)) {
-      return { rowNumber, payload, errors: ['La fiche doit être un objet.'] };
+      return { rowNumber, payload, errors: ['La fiche doit être un objet.'], warnings };
     }
     for (const key of Object.keys(source)) {
       if (!fieldMap.has(key)) errors.push(`Champ inconnu « ${key} » (noms camelCase requis).`);
@@ -380,8 +439,26 @@ export function validateImportRecords(
         if (field.required) errors.push(`Champ requis « ${field.key} » manquant.`);
         continue;
       }
+      if (field.type === 'date') {
+        const normalizedDate = normalizeImportDate(value, defaultLocale);
+        if (normalizedDate) {
+          payload[field.key] = normalizedDate;
+        } else {
+          const fallbacks: Record<string, string[]> = {
+            date: ['publicationDate', 'startDate'],
+            publicationDate: ['date', 'publishedAt'],
+            startDate: ['date'],
+            endDate: ['startDate', 'date'],
+            publishedAt: ['publicationDate', 'date', 'startDate'],
+          };
+          const fallbackDate = (fallbacks[field.key] || []).map((key) => normalizeImportDate((source as Record<string, unknown>)[key], defaultLocale)).find(Boolean);
+          payload[field.key] = fallbackDate || new Date().toISOString();
+          warnings.push(field.key);
+        }
+        continue;
+      }
       try {
-        const converted = coerce(value, field);
+        const converted = coerce(value, field, defaultLocale);
         if (typeof converted === 'string') {
           if (field.minLength && converted.length < field.minLength) errors.push(`« ${field.key} » doit contenir au moins ${field.minLength} caractères.`);
           if (field.maxLength && converted.length > field.maxLength) errors.push(`« ${field.key} » dépasse ${field.maxLength} caractères.`);
@@ -399,7 +476,7 @@ export function validateImportRecords(
       }
     }
     if (!payload.locale) payload.locale = defaultLocale || 'fr';
-    return { rowNumber, payload, errors };
+    return { rowNumber, payload, errors, warnings };
   });
 }
 

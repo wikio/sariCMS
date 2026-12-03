@@ -54,5 +54,8 @@
   "lookupError": "Impossible de vérifier les fiches existantes. Aucun import n’a été lancé : {message}",
   "missingMatchValues": "Valeur(s) de comparaison manquante(s) : {fields}. Associez ces colonnes avant l’import.",
   "updateAction": "ignorées",
-  "updateActionWithUpdates": "mises à jour"
+  "updateActionWithUpdates": "mises à jour",
+  "reviewWarnings": "{count} avertissement(s) de date à vérifier.",
+  "dateFallbackWarning": "Format de date non reconnu pour « {field} » : date associée ou date du jour utilisée.",
+  "dateFormatHint": "Dates : ISO, JJ/MM/AAAA et numéros de série Excel sont convertis. Une valeur illisible est remplacée par une date associée ou par la date du jour et signalée avant import."
 }
