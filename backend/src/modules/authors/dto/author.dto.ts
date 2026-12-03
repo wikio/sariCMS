@@ -12,6 +12,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
 /**
  * Le formulaire d'administration poste des chaînes vides pour les champs
@@ -29,7 +30,7 @@ const toBoolean = ({ value }: { value: unknown }) => {
   return value;
 };
 
-export class CreateAuthorDto {
+export class CreateAuthorDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(2)

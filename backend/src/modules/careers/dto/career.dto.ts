@@ -9,8 +9,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
-export class CreateCareerDto {
+export class CreateCareerDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(4)

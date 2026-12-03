@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
 export class SolutionFaqDto {
   @ApiProperty()
@@ -26,7 +27,7 @@ export class SolutionFaqDto {
   a!: string;
 }
 
-export class CreateSolutionDto {
+export class CreateSolutionDto extends TranslationMetadataDto {
   @ApiProperty({ example: 'Diagnostic & Imagerie' })
   @IsString()
   @MinLength(2)

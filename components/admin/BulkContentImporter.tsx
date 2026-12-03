@@ -9,6 +9,8 @@ import {
 import { cmsAdminCreate } from '@/lib/cms-admin';
 import {
   BULK_IMPORT_SCHEMAS,
+  applyImportColumnMap,
+  createDefaultColumnMap,
   getImportSchema,
   makeImportTemplate,
   parseImportFile,
@@ -33,6 +35,11 @@ export default function BulkContentImporter() {
   const fileInput = useRef<HTMLInputElement>(null);
   const stopRef = useRef(false);
   const [moduleKey, setModuleKey] = useState<ImportModule>('news');
+  const [selectedFieldsByModule, setSelectedFieldsByModule] = useState<Record<ImportModule, string[]>>(() => Object.fromEntries(
+    BULK_IMPORT_SCHEMAS.map((item) => [item.key, item.fields.map((field) => field.key)]),
+  ) as Record<ImportModule, string[]>);
+  const [columnMapByModule, setColumnMapByModule] = useState<Partial<Record<ImportModule, Record<string, string>>>>({});
+  const [columnMap, setColumnMap] = useState<Record<string, string>>({});
   const [fileName, setFileName] = useState('');
   const [rawRows, setRawRows] = useState<Record<string, unknown>[] | null>(null);
   const [parseError, setParseError] = useState('');
@@ -41,9 +48,14 @@ export default function BulkContentImporter() {
   const [progress, setProgress] = useState(0);
   const [report, setReport] = useState<ImportReport | null>(null);
   const schema = getImportSchema(moduleKey);
-  const records = useMemo<ParsedRecord[]>(() => rawRows
-    ? validateImportRecords(moduleKey, rawRows, locale)
-    : [], [rawRows, moduleKey, locale]);
+  const selectedFields = selectedFieldsByModule[moduleKey] || schema.fields.map((field) => field.key);
+  const sourceColumns = useMemo(() => rawRows?.[0] ? Object.keys(rawRows[0]) : [], [rawRows]);
+  const mappedRows = useMemo(() => rawRows
+    ? applyImportColumnMap(rawRows, columnMap, selectedFields)
+    : null, [rawRows, columnMap, selectedFields]);
+  const records = useMemo<ParsedRecord[]>(() => mappedRows
+    ? validateImportRecords(moduleKey, mappedRows, locale)
+    : [], [mappedRows, moduleKey, locale]);
   const invalidCount = records.filter((record) => record.errors.length).length;
   const validCount = records.length - invalidCount;
 
@@ -51,6 +63,8 @@ export default function BulkContentImporter() {
     if (running) return;
     setFileName('');
     setRawRows(null);
+    setColumnMap({});
+    setColumnMapByModule({});
     setParseError('');
     setReport(null);
     setSkipInvalid(false);
@@ -73,6 +87,11 @@ export default function BulkContentImporter() {
       const parsed = parseImportFile(await file.text(), file.name);
       if (!parsed.length) throw new Error(t('emptyFile'));
       if (parsed.length > MAX_RECORDS) throw new Error(t('tooManyRecords', { count: MAX_RECORDS }));
+      const currentSchema = getImportSchema(moduleKey);
+      const currentFields = selectedFieldsByModule[moduleKey] || currentSchema.fields.map((field) => field.key);
+      const initialMap = createDefaultColumnMap(Object.keys(parsed[0] || {}), currentSchema.fields.filter((field) => currentFields.includes(field.key)));
+      setColumnMap(initialMap);
+      setColumnMapByModule({ [moduleKey]: initialMap });
       setRawRows(parsed);
     } catch (error) {
       setParseError(error instanceof Error ? error.message : t('parseError'));
@@ -80,7 +99,7 @@ export default function BulkContentImporter() {
   };
 
   const downloadTemplate = (format: 'csv' | 'json') => {
-    const body = makeImportTemplate(schema, format);
+    const body = makeImportTemplate(schema, format, selectedFields);
     const blob = new Blob([format === 'csv' ? `\uFEFF${body}` : body], {
       type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8',
     });
@@ -147,13 +166,52 @@ export default function BulkContentImporter() {
               className="ad-input w-full"
               value={moduleKey}
               disabled={running}
-              onChange={(event) => { setModuleKey(event.target.value as ImportModule); setReport(null); setSkipInvalid(false); }}
+              onChange={(event) => {
+                const nextModule = event.target.value as ImportModule;
+                const nextSchema = getImportSchema(nextModule);
+                setModuleKey(nextModule);
+                const nextFields = selectedFieldsByModule[nextModule] || nextSchema.fields.map((field) => field.key);
+                const nextMap = columnMapByModule[nextModule] || (rawRows?.[0]
+                  ? createDefaultColumnMap(Object.keys(rawRows[0]), nextSchema.fields.filter((field) => nextFields.includes(field.key)))
+                  : {});
+                setColumnMap(nextMap);
+                if (rawRows?.[0] && !columnMapByModule[nextModule]) setColumnMapByModule((current) => ({ ...current, [nextModule]: nextMap }));
+                setReport(null);
+                setSkipInvalid(false);
+              }}
             >
               {BULK_IMPORT_SCHEMAS.map((item) => (
                 <option key={item.key} value={item.key}>{t(`modules.${item.key}`)}</option>
               ))}
             </select>
           </label>
+
+          <details className="rounded-xl border border-gray-200 p-3 dark:border-gray-700" open>
+            <summary className="cursor-pointer text-sm font-bold text-sari-dark dark:text-white">{t('configureColumns')} · {t('selectedColumnCount', { selected: selectedFields.length, total: schema.fields.length })}</summary>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('configureColumnsHint')}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {schema.fields.map((field) => {
+                const checked = selectedFields.includes(field.key);
+                return <label key={field.key} className="inline-flex items-start gap-2 text-xs text-gray-700 dark:text-gray-200">
+                  <input type="checkbox" checked={checked} disabled={running || field.required} onChange={(event) => {
+                    const enabled = event.target.checked;
+                    setSelectedFieldsByModule((current) => ({
+                      ...current,
+                      [moduleKey]: enabled
+                        ? [...(current[moduleKey] || []), field.key]
+                        : (current[moduleKey] || []).filter((key) => key !== field.key),
+                    }));
+                    if (!enabled) {
+                      const nextMap = Object.fromEntries(Object.entries(columnMap).map(([source, target]) => [source, target === field.key ? '' : target]));
+                      setColumnMap(nextMap);
+                      setColumnMapByModule((current) => ({ ...current, [moduleKey]: nextMap }));
+                    }
+                  }} className="mt-0.5" />
+                  <span>{field.key}{field.required ? `* · ${t('requiredField')}` : ''}</span>
+                </label>;
+              })}
+            </div>
+          </details>
 
           <div>
             <span className="mb-2 block text-sm font-bold text-sari-dark dark:text-white">{t('file')}</span>
@@ -176,6 +234,26 @@ export default function BulkContentImporter() {
             {parseError && <p role="alert" className="mt-2 text-sm font-semibold text-red-600">{parseError}</p>}
           </div>
 
+          {rawRows && sourceColumns.length > 0 && <div className="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+            <div><h2 className="text-sm font-bold text-sari-dark dark:text-white">{t('mapColumns')}</h2><p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('mapColumnsHint')}</p></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {sourceColumns.map((header) => <label key={header} className="space-y-1 text-sm">
+                <span className="block truncate font-semibold" title={header}>{header}</span>
+                <select className="ad-input w-full" value={columnMap[header] || ''} disabled={running} onChange={(event) => {
+                  const nextMap = { ...columnMap, [header]: event.target.value };
+                  setColumnMap(nextMap);
+                  setColumnMapByModule((current) => ({ ...current, [moduleKey]: nextMap }));
+                }}>
+                  <option value="">{t('ignoreColumn')}</option>
+                  {schema.fields.filter((field) => selectedFields.includes(field.key)).map((field) => {
+                    const usedByAnother = Object.entries(columnMap).some(([otherHeader, target]) => otherHeader !== header && target === field.key);
+                    return <option key={field.key} value={field.key} disabled={usedByAnother}>{field.key}{field.required ? '*' : ''}</option>;
+                  })}
+                </select>
+              </label>)}
+            </div>
+          </div>}
+
           <div className="flex flex-wrap gap-2">
             <button type="button" className="ad-btn ad-btn-ghost" onClick={() => downloadTemplate('csv')}>
               <FileSpreadsheet className="mr-2 inline h-4 w-4" />{t('downloadCsv')}
@@ -192,7 +270,7 @@ export default function BulkContentImporter() {
             <strong>{t('requiredFields')}:</strong> {schema.fields.filter((field) => field.required).map((field) => field.key).join(', ')}
           </p>
           <p className="mt-2 break-words text-gray-600 dark:text-gray-300">
-            <strong>{t('availableFields')}:</strong> {schema.fields.map((field) => `${field.key}${field.required ? '*' : ''}`).join(', ')}
+            <strong>{t('availableFields')}:</strong> {schema.fields.filter((field) => selectedFields.includes(field.key)).map((field) => `${field.key}${field.required ? '*' : ''}`).join(', ')}
           </p>
           <p className="mt-3 text-xs leading-5 text-gray-500 dark:text-gray-400">{t(`hints.${moduleKey}`)}</p>
           <p className="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400">{t('formatHint')}</p>

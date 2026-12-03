@@ -10,8 +10,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
-export class CreateEventDto {
+export class CreateEventDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(4)

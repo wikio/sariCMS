@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   BULK_IMPORT_SCHEMAS,
+  applyImportColumnMap,
+  createDefaultColumnMap,
+  getImportSchema,
   makeImportTemplate,
   parseCsv,
   parseImportFile,
@@ -16,6 +19,26 @@ for (const schema of BULK_IMPORT_SCHEMAS) {
     assert.deepEqual(checked[0].errors, [], `${schema.key}/${format} template validates`);
   }
 }
+
+const translatedModules = ['news', 'events', 'careers', 'authors', 'testimonials', 'services', 'solutions', 'partners'];
+for (const moduleKey of translatedModules) {
+  const keys = getImportSchema(moduleKey).fields.map((field) => field.key);
+  assert.ok(keys.includes('parentId'), `${moduleKey} exposes its table parentId column`);
+  assert.ok(keys.includes('isDefault'), `${moduleKey} exposes its table isDefault column`);
+}
+assert.ok(!getImportSchema('pages').fields.some((field) => ['parentId', 'isDefault'].includes(field.key)), 'pages do not advertise translation columns absent from their table');
+
+const schemaForMapping = getImportSchema('news');
+const mapping = createDefaultColumnMap(['Titre', 'ID parent', 'Par défaut', 'colonne inutilisée'], schemaForMapping.fields);
+assert.deepEqual(mapping, { Titre: 'title', 'ID parent': 'parentId', 'Par défaut': 'isDefault', 'colonne inutilisée': '' });
+const mappedRows = applyImportColumnMap([{ Titre: 'Article associé', 'ID parent': '42', 'Par défaut': 'false', 'colonne inutilisée': 'à ignorer' }], mapping, ['title', 'parentId', 'isDefault']);
+const mappedArticle = validateImportRecords('news', mappedRows, 'fr')[0];
+assert.deepEqual(mappedArticle.errors, []);
+assert.equal(mappedArticle.payload.parentId, 42);
+assert.equal(mappedArticle.payload.isDefault, false);
+assert.ok(!Object.hasOwn(mappedArticle.payload, 'colonne inutilisée'));
+const selectedTemplate = parseImportFile(makeImportTemplate(schemaForMapping, 'csv', ['title', 'parentId', 'isDefault']), 'selected.csv');
+assert.deepEqual(Object.keys(selectedTemplate[0]), ['title', 'parentId', 'isDefault'], 'templates follow the chosen field columns');
 
 const csvRows = parseCsv('title;tags;fullContent\r\n"Article; médical";"santé|innovation";"Première ligne\nDeuxième ligne"');
 const article = validateImportRecords('news', csvRows, 'fr')[0];

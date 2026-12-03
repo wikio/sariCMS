@@ -47,7 +47,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'sujet', maxLength: 120 }, { key: 'authorName', maxLength: 120 }, { key: 'authorId', type: 'int', min: 1 },
       { key: 'date', maxLength: 80 }, { key: 'publicationDate', type: 'date' }, { key: 'readTime', maxLength: 20 },
       { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
-      { key: 'tags', type: 'stringArray' }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+      { key: 'tags', type: 'stringArray' }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { title: 'Nouvelle technologie médicale', slug: 'nouvelle-technologie-medicale', locale: 'fr', category: 'Innovation', shortDesc: 'Présentation de la nouveauté', fullContent: 'Texte complet…', tags: ['innovation', 'santé'], status: 'draft' },
   },
@@ -59,7 +59,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'targetAudience', maxLength: 200 }, { key: 'date', maxLength: 80 },
       { key: 'startDate', type: 'date' }, { key: 'endDate', type: 'date' }, { key: 'location', maxLength: 200 },
       { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
-      { key: 'agenda', type: 'array', nestedRequired: ['title'] }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+      { key: 'agenda', type: 'array', nestedRequired: ['title'] }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { title: 'Journée portes ouvertes', slug: 'journee-portes-ouvertes', locale: 'fr', startDate: '2026-09-20T09:00:00Z', endDate: '2026-09-20T17:00:00Z', location: 'Montréal', agenda: [{ time: '09:00', title: 'Accueil', description: 'Inscription des participants' }], status: 'draft' },
   },
@@ -88,7 +88,8 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'experience', maxLength: 120 }, { key: 'workflow', type: 'stringArray' },
       { key: 'benefits', type: 'stringArray' }, { key: 'contact', maxLength: 160 },
       { key: 'applyAuth', values: ['required', 'optional', 'inherit'] },
-      { key: 'legacyId', maxLength: 120 }, { key: 'status', values: [...STATUS, 'closed'] },
+      { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 },
+      { key: 'isDefault', type: 'boolean' }, { key: 'status', values: [...STATUS, 'closed'] },
     ],
     sample: { title: 'Technicien biomédical', slug: 'technicien-biomedical', locale: 'fr', type: 'CDI', location: 'Québec', mission: 'Installer et entretenir les équipements médicaux.', objectifs: ['Installation', 'Maintenance'], prerequis: ['Diplôme pertinent'], status: 'draft' },
   },
@@ -100,6 +101,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'photo', maxLength: 500 }, { key: 'slug', maxLength: 180 }, { key: 'locale', maxLength: 8 },
       { key: 'isFallback', type: 'boolean' }, { key: 'sortOrder', type: 'int' },
       { key: 'status', values: ['draft', 'published'] }, { key: 'legacyId', maxLength: 120 },
+      { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' },
     ],
     sample: { name: 'Dr. Nadia Martin', role: 'Cardiologue', bio: 'Spécialiste en santé cardiovasculaire.', email: 'nadia@example.com', locale: 'fr', isFallback: false, status: 'published' },
   },
@@ -109,7 +111,8 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'name', required: true, minLength: 2, maxLength: 120 }, { key: 'text', required: true, minLength: 4, maxLength: 2000 },
       { key: 'role', maxLength: 120 }, { key: 'clinic', maxLength: 160 }, { key: 'image', maxLength: 500 },
       { key: 'rating', type: 'int', min: 1, max: 5 }, { key: 'locale', maxLength: 8 },
-      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 },
+      { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { name: 'Marie L.', text: 'Service professionnel et accompagnement remarquable.', role: 'Directrice', clinic: 'Clinique du Centre', rating: 5, locale: 'fr', status: 'published' },
   },
@@ -120,7 +123,8 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'locale', maxLength: 8 }, { key: 'icon', maxLength: 80 }, { key: 'color', maxLength: 80 },
       { key: 'image', maxLength: 500 }, { key: 'shortDesc', maxLength: 500 }, { key: 'fullDesc' },
       { key: 'features', type: 'stringArray' }, { key: 'faq', type: 'array', nestedRequired: ['q', 'a'] },
-      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 },
+      { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { title: 'Installation et maintenance', slug: 'installation-maintenance', locale: 'fr', shortDesc: 'Installation et entretien des équipements.', features: ['Installation', 'Maintenance préventive'], faq: [{ q: 'Quels délais ?', a: 'Selon la région et le type d’équipement.' }], status: 'draft' },
   },
@@ -132,7 +136,8 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'fullDesc' }, { key: 'icon', maxLength: 80 }, { key: 'image', maxLength: 500 },
       { key: 'color', maxLength: 40 }, { key: 'productIds', type: 'stringArray' },
       { key: 'features', type: 'stringArray' }, { key: 'faq', type: 'array', nestedRequired: ['q', 'a'] },
-      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'status', values: STATUS },
+      { key: 'sortOrder', type: 'int', min: 0 }, { key: 'parentId', type: 'int', min: 1 },
+      { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { title: 'Diagnostic et imagerie', slug: 'diagnostic-imagerie', locale: 'fr', legacyId: 'solution-001', shortDesc: 'Solutions d’imagerie médicale.', productIds: [12, 18], features: ['Imagerie', 'Diagnostic'], status: 'draft' },
   },
@@ -141,7 +146,8 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     fields: [
       { key: 'name', required: true, minLength: 2, maxLength: 160 }, { key: 'locale', maxLength: 8 },
       { key: 'slug', required: true, minLength: 1, maxLength: 191 }, { key: 'logo', maxLength: 500 }, { key: 'category', maxLength: 80 },
-      { key: 'website', maxLength: 300 }, { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 }, { key: 'status', values: STATUS },
+      { key: 'website', maxLength: 300 }, { key: 'sortOrder', type: 'int', min: 0 }, { key: 'legacyId', maxLength: 120 },
+      { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { name: 'MediTech', slug: 'meditech', locale: 'fr', category: 'Équipement médical', website: 'https://example.com', logo: 'https://example.com/logo.png', status: 'published' },
   },
@@ -151,6 +157,42 @@ export function getImportSchema(key: string): ImportModuleSchema {
   const schema = BULK_IMPORT_SCHEMAS.find((item) => item.key === key);
   if (!schema) throw new Error(`Module d’import inconnu: ${key}`);
   return schema;
+}
+
+function normalizeColumnName(value: string): string {
+  const normalized = value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const aliases: Record<string, string> = {
+    titre: 'title', nom: 'name', descriptioncourte: 'shortdesc', descriptioncomplete: 'fullcontent',
+    identifiantparent: 'parentid', idparent: 'parentid', parent: 'parentid', pardefaut: 'isdefault',
+  };
+  return aliases[normalized] || normalized;
+}
+
+export function createDefaultColumnMap(headers: string[], fields: ImportField[]): Record<string, string> {
+  const byNormalizedName = new Map(fields.map((field) => [normalizeColumnName(field.key), field.key]));
+  const assigned = new Set<string>();
+  return Object.fromEntries(headers.map((header) => {
+    const candidate = byNormalizedName.get(normalizeColumnName(header)) || '';
+    const target = candidate && !assigned.has(candidate) ? candidate : '';
+    if (target) assigned.add(target);
+    return [header, target];
+  }));
+}
+
+export function applyImportColumnMap(
+  rows: Record<string, unknown>[],
+  columnMap: Record<string, string>,
+  enabledFields?: string[],
+): Record<string, unknown>[] {
+  const enabled = enabledFields ? new Set(enabledFields) : null;
+  return rows.map((row) => {
+    const mapped: Record<string, unknown> = {};
+    for (const [source, target] of Object.entries(columnMap)) {
+      if (!target || (enabled && !enabled.has(target)) || !Object.hasOwn(row, source)) continue;
+      mapped[target] = row[source];
+    }
+    return mapped;
+  });
 }
 
 function detectDelimiter(firstLine: string): string {
@@ -330,8 +372,13 @@ function csvCell(value: unknown): string {
   return /[",\r\n;]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
 }
 
-export function makeImportTemplate(schema: ImportModuleSchema, format: 'csv' | 'json'): string {
-  if (format === 'json') return JSON.stringify([schema.sample], null, 2);
-  const keys = schema.fields.map((field) => field.key);
-  return [keys.map(csvCell).join(';'), keys.map((key) => csvCell(schema.sample[key])).join(';')].join('\r\n');
+export function makeImportTemplate(
+  schema: ImportModuleSchema,
+  format: 'csv' | 'json',
+  selectedFields: string[] = schema.fields.map((field) => field.key),
+): string {
+  const keys = schema.fields.map((field) => field.key).filter((key) => selectedFields.includes(key));
+  const sample = Object.fromEntries(keys.map((key) => [key, schema.sample[key] ?? '']));
+  if (format === 'json') return JSON.stringify([sample], null, 2);
+  return [keys.map(csvCell).join(';'), keys.map((key) => csvCell(sample[key])).join(';')].join('\r\n');
 }

@@ -6,6 +6,8 @@ export interface ServiceFaq {
 }
 
 export interface ServiceEntity extends BaseEntity {
+  parentId?: number | null;
+  isDefault?: boolean;
   locale: string;
   slug: string;
   title: string;
