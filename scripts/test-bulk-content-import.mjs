@@ -3,6 +3,7 @@ import {
   BULK_IMPORT_SCHEMAS,
   applyImportColumnMap,
   createDefaultColumnMap,
+  findImportMatch,
   getImportSchema,
   makeImportTemplate,
   parseCsv,
@@ -27,6 +28,15 @@ for (const moduleKey of translatedModules) {
   assert.ok(keys.includes('isDefault'), `${moduleKey} exposes its table isDefault column`);
 }
 assert.ok(!getImportSchema('pages').fields.some((field) => ['parentId', 'isDefault'].includes(field.key)), 'pages do not advertise translation columns absent from their table');
+for (const schema of BULK_IMPORT_SCHEMAS) {
+  assert.ok(schema.matchFields.length > 0, `${schema.key} has default comparison fields`);
+  assert.ok(schema.matchFields.every((key) => schema.fields.some((field) => field.key === key)), `${schema.key} comparison fields belong to its schema`);
+}
+const existingNews = [{ id: 7, slug: 'article-existant', title: 'Article existant', locale: 'fr' }];
+assert.equal(findImportMatch({ slug: 'ARTICLE-EXISTANT', locale: 'FR' }, existingNews, ['slug', 'locale']).match.id, 7, 'comparison ignores letter case');
+assert.equal(findImportMatch({ title: 'Article Existant', locale: 'fr' }, existingNews, ['slug', 'locale']).match.id, 7, 'a missing slug is derived from its title for comparison');
+assert.deepEqual(findImportMatch({ locale: 'fr' }, existingNews, ['slug', 'locale']).missingFields, ['slug'], 'missing comparison values are surfaced instead of creating a duplicate');
+assert.equal(findImportMatch({ slug: 'article-existant', locale: 'fr' }, [...existingNews, { id: 8, slug: 'article-existant', locale: 'fr' }], ['slug', 'locale']).ambiguous, true, 'ambiguous matches are not chosen arbitrarily');
 
 const schemaForMapping = getImportSchema('news');
 const mapping = createDefaultColumnMap(['Titre', 'ID parent', 'Par défaut', 'colonne inutilisée'], schemaForMapping.fields);

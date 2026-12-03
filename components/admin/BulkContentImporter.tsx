@@ -6,11 +6,12 @@ import {
   CircleAlert, CircleCheck, FileJson, FileSpreadsheet, FileUp,
   LoaderCircle, Pause, RefreshCw,
 } from 'lucide-react';
-import { cmsAdminCreate } from '@/lib/cms-admin';
+import { cmsAdminCreate, cmsAdminList, cmsAdminUpdate } from '@/lib/cms-admin';
 import {
   BULK_IMPORT_SCHEMAS,
   applyImportColumnMap,
   createDefaultColumnMap,
+  findImportMatch,
   getImportSchema,
   makeImportTemplate,
   parseImportFile,
@@ -21,7 +22,8 @@ import {
 
 type ImportReport = {
   created: number;
-  failed: Array<{ row: number; message: string }>;
+  updated: number;
+  failed: Array<{ row?: number; message: string }>;
   skipped: number;
   stopped: boolean;
 };
@@ -39,6 +41,10 @@ export default function BulkContentImporter() {
     BULK_IMPORT_SCHEMAS.map((item) => [item.key, item.fields.map((field) => field.key)]),
   ) as Record<ImportModule, string[]>);
   const [columnMapByModule, setColumnMapByModule] = useState<Partial<Record<ImportModule, Record<string, string>>>>({});
+  const [matchFieldsByModule, setMatchFieldsByModule] = useState<Record<ImportModule, string[]>>(() => Object.fromEntries(
+    BULK_IMPORT_SCHEMAS.map((item) => [item.key, item.matchFields]),
+  ) as Record<ImportModule, string[]>);
+  const [updateExistingByModule, setUpdateExistingByModule] = useState<Partial<Record<ImportModule, boolean>>>({});
   const [columnMap, setColumnMap] = useState<Record<string, string>>({});
   const [fileName, setFileName] = useState('');
   const [rawRows, setRawRows] = useState<Record<string, unknown>[] | null>(null);
@@ -49,7 +55,10 @@ export default function BulkContentImporter() {
   const [report, setReport] = useState<ImportReport | null>(null);
   const schema = getImportSchema(moduleKey);
   const selectedFields = selectedFieldsByModule[moduleKey] || schema.fields.map((field) => field.key);
+  const matchFields = matchFieldsByModule[moduleKey] || schema.matchFields;
+  const updateExisting = updateExistingByModule[moduleKey] ?? false;
   const sourceColumns = useMemo(() => rawRows?.[0] ? Object.keys(rawRows[0]) : [], [rawRows]);
+  const allMappedRows = useMemo(() => rawRows ? applyImportColumnMap(rawRows, columnMap) : null, [rawRows, columnMap]);
   const mappedRows = useMemo(() => rawRows
     ? applyImportColumnMap(rawRows, columnMap, selectedFields)
     : null, [rawRows, columnMap, selectedFields]);
@@ -88,8 +97,7 @@ export default function BulkContentImporter() {
       if (!parsed.length) throw new Error(t('emptyFile'));
       if (parsed.length > MAX_RECORDS) throw new Error(t('tooManyRecords', { count: MAX_RECORDS }));
       const currentSchema = getImportSchema(moduleKey);
-      const currentFields = selectedFieldsByModule[moduleKey] || currentSchema.fields.map((field) => field.key);
-      const initialMap = createDefaultColumnMap(Object.keys(parsed[0] || {}), currentSchema.fields.filter((field) => currentFields.includes(field.key)));
+      const initialMap = createDefaultColumnMap(Object.keys(parsed[0] || {}), currentSchema.fields);
       setColumnMap(initialMap);
       setColumnMapByModule({ [moduleKey]: initialMap });
       setRawRows(parsed);
@@ -112,8 +120,12 @@ export default function BulkContentImporter() {
   };
 
   const startImport = async () => {
-    if (!rawRows || !validCount || (invalidCount > 0 && !skipInvalid)) return;
-    const message = t('confirmImport', { count: validCount, module: t(`modules.${moduleKey}`) });
+    if (!rawRows || !validCount || matchFields.length === 0 || (invalidCount > 0 && !skipInvalid)) return;
+    const message = t('confirmImport', {
+      count: validCount,
+      module: t(`modules.${moduleKey}`),
+      action: updateExisting ? t('updateActionWithUpdates') : t('updateAction'),
+    });
     if (!window.confirm(message)) return;
     stopRef.current = false;
     setRunning(true);
@@ -121,15 +133,55 @@ export default function BulkContentImporter() {
     setReport(null);
     const failed: ImportReport['failed'] = [];
     let created = 0;
+    let updated = 0;
+    let skippedExisting = 0;
     let attempted = 0;
     const toImport = records.filter((record) => record.errors.length === 0);
     try {
+      const existing: Record<string, unknown>[] = [];
+      for (let page = 1; page <= 500; page += 1) {
+        const chunk = await cmsAdminList<Record<string, unknown>>(schema.resource, { page, limit: 100 });
+        existing.push(...chunk);
+        if (chunk.length < 100) break;
+        if (page === 500) throw new Error(t('tooManyExistingRecords'));
+      }
       for (const record of toImport) {
         if (stopRef.current) break;
         attempted += 1;
         try {
-          await cmsAdminCreate(schema.resource, record.payload);
-          created += 1;
+          const compareRow = allMappedRows?.[record.rowNumber - 2] || {};
+          const compareCandidate = { ...record.payload, ...compareRow };
+          for (const field of matchFields) {
+            if (!Object.hasOwn(compareRow, field)) delete compareCandidate[field];
+          }
+          const result = findImportMatch(compareCandidate, existing, matchFields);
+          if (result.missingFields.length) {
+            failed.push({ row: fileName.toLowerCase().endsWith('.csv') ? record.rowNumber : record.rowNumber - 1, message: t('missingMatchValues', { fields: result.missingFields.join(', ') }) });
+          } else if (result.ambiguous) {
+            failed.push({ row: fileName.toLowerCase().endsWith('.csv') ? record.rowNumber : record.rowNumber - 1, message: t('ambiguousMatch') });
+          } else if (result.match) {
+            if (!updateExisting) {
+              skippedExisting += 1;
+            } else if (result.match.id === undefined || result.match.id === null) {
+              failed.push({ row: fileName.toLowerCase().endsWith('.csv') ? record.rowNumber : record.rowNumber - 1, message: t('matchedRecordMissingId') });
+            } else {
+              const updatedItem = await cmsAdminUpdate<Record<string, unknown>>(schema.resource, String(result.match.id), record.payload);
+              const existingIndex = existing.indexOf(result.match);
+              if (existingIndex >= 0) existing[existingIndex] = {
+                ...result.match,
+                ...record.payload,
+                ...(updatedItem && typeof updatedItem === 'object' ? updatedItem : {}),
+              };
+              updated += 1;
+            }
+          } else {
+            const createdItem = await cmsAdminCreate<Record<string, unknown>>(schema.resource, record.payload);
+            existing.push({
+              ...record.payload,
+              ...(createdItem && typeof createdItem === 'object' ? createdItem : {}),
+            });
+            created += 1;
+          }
         } catch (error) {
           failed.push({
             row: fileName.toLowerCase().endsWith('.csv') ? record.rowNumber : record.rowNumber - 1,
@@ -138,10 +190,14 @@ export default function BulkContentImporter() {
         }
         setProgress(attempted);
       }
+    } catch (error) {
+      failed.push({
+        message: t('lookupError', { message: error instanceof Error ? error.message : t('unknownError') }),
+      });
     } finally {
       const stopped = stopRef.current && attempted < toImport.length;
       const notAttempted = stopped ? toImport.length - attempted : 0;
-      setReport({ created, failed, skipped: invalidCount + notAttempted, stopped });
+      setReport({ created, updated, failed, skipped: invalidCount + skippedExisting + notAttempted, stopped });
       setRunning(false);
     }
   };
@@ -170,9 +226,8 @@ export default function BulkContentImporter() {
                 const nextModule = event.target.value as ImportModule;
                 const nextSchema = getImportSchema(nextModule);
                 setModuleKey(nextModule);
-                const nextFields = selectedFieldsByModule[nextModule] || nextSchema.fields.map((field) => field.key);
                 const nextMap = columnMapByModule[nextModule] || (rawRows?.[0]
-                  ? createDefaultColumnMap(Object.keys(rawRows[0]), nextSchema.fields.filter((field) => nextFields.includes(field.key)))
+                  ? createDefaultColumnMap(Object.keys(rawRows[0]), nextSchema.fields)
                   : {});
                 setColumnMap(nextMap);
                 if (rawRows?.[0] && !columnMapByModule[nextModule]) setColumnMapByModule((current) => ({ ...current, [nextModule]: nextMap }));
@@ -201,16 +256,35 @@ export default function BulkContentImporter() {
                         ? [...(current[moduleKey] || []), field.key]
                         : (current[moduleKey] || []).filter((key) => key !== field.key),
                     }));
-                    if (!enabled) {
-                      const nextMap = Object.fromEntries(Object.entries(columnMap).map(([source, target]) => [source, target === field.key ? '' : target]));
-                      setColumnMap(nextMap);
-                      setColumnMapByModule((current) => ({ ...current, [moduleKey]: nextMap }));
-                    }
                   }} className="mt-0.5" />
                   <span>{field.key}{field.required ? `* · ${t('requiredField')}` : ''}</span>
                 </label>;
               })}
             </div>
+          </details>
+
+          <details className="rounded-xl border border-gray-200 p-3 dark:border-gray-700" open>
+            <summary className="cursor-pointer text-sm font-bold text-sari-dark dark:text-white">{t('existingRecords')}</summary>
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t('comparisonFieldsHint')}</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {schema.fields.map((field) => <label key={`match-${field.key}`} className="inline-flex items-start gap-2 text-xs text-gray-700 dark:text-gray-200">
+                <input type="checkbox" checked={matchFields.includes(field.key)} disabled={running} onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setMatchFieldsByModule((current) => ({
+                    ...current,
+                    [moduleKey]: enabled
+                      ? [...(current[moduleKey] || schema.matchFields), field.key]
+                      : (current[moduleKey] || schema.matchFields).filter((key) => key !== field.key),
+                  }));
+                }} className="mt-0.5" />
+                <span>{field.key}{!selectedFields.includes(field.key) ? ` · ${t('matchOnlyField')}` : ''}</span>
+              </label>)}
+            </div>
+            {matchFields.length === 0 && <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{t('matchFieldRequired')}</p>}
+            <label className="mt-4 flex cursor-pointer items-start gap-2 border-t border-gray-200 pt-3 text-sm dark:border-gray-700">
+              <input type="checkbox" checked={updateExisting} disabled={running} onChange={(event) => setUpdateExistingByModule((current) => ({ ...current, [moduleKey]: event.target.checked }))} className="mt-1" />
+              <span><strong>{t('updateExisting')}</strong><span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">{t('updateExistingHint')}</span></span>
+            </label>
           </details>
 
           <div>
@@ -245,7 +319,7 @@ export default function BulkContentImporter() {
                   setColumnMapByModule((current) => ({ ...current, [moduleKey]: nextMap }));
                 }}>
                   <option value="">{t('ignoreColumn')}</option>
-                  {schema.fields.filter((field) => selectedFields.includes(field.key)).map((field) => {
+                  {schema.fields.map((field) => {
                     const usedByAnother = Object.entries(columnMap).some(([otherHeader, target]) => otherHeader !== header && target === field.key);
                     return <option key={field.key} value={field.key} disabled={usedByAnother}>{field.key}{field.required ? '*' : ''}</option>;
                   })}
@@ -344,7 +418,7 @@ export default function BulkContentImporter() {
             <button
               type="button"
               className="ad-btn ad-btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={running || validCount === 0 || (invalidCount > 0 && !skipInvalid)}
+              disabled={running || validCount === 0 || matchFields.length === 0 || (invalidCount > 0 && !skipInvalid)}
               onClick={() => void startImport()}
             >
               {running ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
@@ -359,13 +433,13 @@ export default function BulkContentImporter() {
         <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-[#171717]" aria-live="polite">
           <h2 className="text-lg font-bold text-sari-dark dark:text-white">{t('resultTitle')}</h2>
           <p className="mt-2 text-sm text-gray-700 dark:text-gray-200">
-            {t('resultSummary', { created: report.created, failed: report.failed.length, skipped: report.skipped })}
+            {t('resultSummary', { created: report.created, updated: report.updated, failed: report.failed.length, skipped: report.skipped })}
             {report.stopped ? ` ${t('stoppedNotice')}` : ''}
           </p>
           {report.failed.length > 0 && (
             <div className="mt-4 max-h-72 space-y-2 overflow-y-auto rounded-lg bg-red-50 p-3 text-sm dark:bg-red-950/30">
               {report.failed.map((item, index) => (
-                <p key={`${item.row}-${index}`}><strong>{t('row')} {item.row}:</strong> {item.message}</p>
+                <p key={`${item.row ?? 'lookup'}-${index}`}>{item.row !== undefined && <><strong>{t('row')} {item.row}:</strong> </>}{item.message}</p>
               ))}
             </div>
           )}

@@ -4411,7 +4411,7 @@
     "bulkImport": {
       "eyebrow": "Content tools",
       "title": "Bulk import",
-      "intro": "Import content records from a CSV or JSON file. Each row is checked before submission, then created using the selected module’s rules. Existing records are never replaced or modified.",
+      "intro": "Import content records from CSV or JSON. Each row is validated before submission. Configure comparison keys and choose per module whether existing records should be skipped or updated.",
       "module": "Target module",
       "file": "File to import",
       "downloadCsv": "CSV template",
@@ -4443,14 +4443,14 @@
       "showingFirst": "Showing the first {shown} of {total} records.",
       "skipInvalid": "Import valid records and explicitly skip rows with errors.",
       "validationBlocked": "Import is blocked until invalid rows are fixed or explicitly skipped.",
-      "confirmImport": "Create {count} record(s) in “{module}”? Existing records will not be changed.",
-      "importButton": "Create {count} record(s)",
+      "confirmImport": "Import {count} record(s) into “{module}”? Matching records will be {action}.",
+      "importButton": "Import {count} record(s)",
       "importing": "Importing…",
       "stop": "Stop after the current record",
       "progress": "Saving {current} / {total}",
       "resultTitle": "Import result",
-      "resultSummary": "{created} created, {failed} server error(s), {skipped} row(s) not imported.",
-      "stoppedNotice": "Import stopped; records already created remain saved.",
+      "resultSummary": "{created} created, {updated} updated, {failed} server error(s), {skipped} skipped row(s).",
+      "stoppedNotice": "Import stopped; records already created or updated remain saved.",
       "unknownError": "Unknown error",
       "modules": {
         "news": "Articles",
@@ -4473,7 +4473,20 @@
         "services": "features is a text list; faq is a JSON array of objects with q and a fields.",
         "solutions": "productIds must contain IDs of existing products; faq is a JSON array of objects with q and a fields.",
         "partners": "logo and website accept media URLs or paths; sortOrder is a non-negative integer."
-      }
+      },
+      "existingRecords": "Handling existing records",
+      "comparisonFieldsHint": "All chosen field values are compared together (AND). Matching records will be skipped or updated according to the option below. Values must be present in the file; comparison fields can be used only for matching.",
+      "matchOnlyField": "comparison only",
+      "matchFieldRequired": "Choose at least one comparison field to prevent duplicates.",
+      "updateExisting": "Update matching records",
+      "updateExistingHint": "Off by default: matches are skipped. When enabled, imported fields replace the same fields on matching records.",
+      "tooManyExistingRecords": "The lookup exceeded the safety limit of 50,000 records. Reduce the data set or contact an administrator.",
+      "ambiguousMatch": "Multiple existing records share these comparison values; none was changed.",
+      "matchedRecordMissingId": "The matching record has no usable ID; it was not changed.",
+      "lookupError": "Could not check existing records. Import was not started: {message}",
+      "missingMatchValues": "Missing comparison value(s): {fields}. Map these columns before importing.",
+      "updateAction": "skipped",
+      "updateActionWithUpdates": "updated"
     }
   },
   "common": {

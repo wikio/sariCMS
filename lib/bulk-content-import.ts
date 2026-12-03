@@ -25,6 +25,7 @@ export interface ImportModuleSchema {
   key: ImportModule;
   resource: string;
   label: string;
+  matchFields: string[];
   requiredNote?: string;
   fields: ImportField[];
   sample: Record<string, unknown>;
@@ -40,7 +41,7 @@ const SLUG = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 
 export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
   {
-    key: 'news', resource: 'news', label: 'Articles',
+    key: 'news', resource: 'news', matchFields: ['slug', 'locale'], label: 'Articles',
     fields: [
       { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
       { key: 'locale', maxLength: 8 }, { key: 'category', maxLength: 80 }, { key: 'classification', maxLength: 80 },
@@ -52,7 +53,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { title: 'Nouvelle technologie médicale', slug: 'nouvelle-technologie-medicale', locale: 'fr', category: 'Innovation', shortDesc: 'Présentation de la nouveauté', fullContent: 'Texte complet…', tags: ['innovation', 'santé'], status: 'draft' },
   },
   {
-    key: 'events', resource: 'events', label: 'Événements',
+    key: 'events', resource: 'events', matchFields: ['slug', 'locale'], label: 'Événements',
     fields: [
       { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
       { key: 'locale', maxLength: 8 }, { key: 'type', maxLength: 80 }, { key: 'category', maxLength: 80 },
@@ -64,7 +65,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { title: 'Journée portes ouvertes', slug: 'journee-portes-ouvertes', locale: 'fr', startDate: '2026-09-20T09:00:00Z', endDate: '2026-09-20T17:00:00Z', location: 'Montréal', agenda: [{ time: '09:00', title: 'Accueil', description: 'Inscription des participants' }], status: 'draft' },
   },
   {
-    key: 'pages', resource: 'pages', label: 'Pages',
+    key: 'pages', resource: 'pages', matchFields: ['slug', 'locale'], label: 'Pages',
     fields: [
       { key: 'slug', required: true, maxLength: 160 }, { key: 'locale', maxLength: 8 },
       { key: 'kind', required: true, values: ['legal', 'about', 'generic'] },
@@ -78,7 +79,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { slug: 'a-propos', locale: 'fr', kind: 'about', subtype: 'simple', title: 'À propos de SARI', subtitle: 'Notre entreprise', content: 'Présentation…', features: ['Expertise', 'Accompagnement'], status: 'draft' },
   },
   {
-    key: 'careers', resource: 'careers', label: 'Offres d’emploi',
+    key: 'careers', resource: 'careers', matchFields: ['slug', 'locale'], label: 'Offres d’emploi',
     fields: [
       { key: 'title', required: true, minLength: 4, maxLength: 220 }, { key: 'slug', maxLength: 180 },
       { key: 'locale', maxLength: 8 }, { key: 'type', maxLength: 40 }, { key: 'location', maxLength: 160 },
@@ -94,7 +95,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { title: 'Technicien biomédical', slug: 'technicien-biomedical', locale: 'fr', type: 'CDI', location: 'Québec', mission: 'Installer et entretenir les équipements médicaux.', objectifs: ['Installation', 'Maintenance'], prerequis: ['Diplôme pertinent'], status: 'draft' },
   },
   {
-    key: 'authors', resource: 'authors', label: 'Auteurs',
+    key: 'authors', resource: 'authors', matchFields: ['slug', 'locale'], label: 'Auteurs',
     fields: [
       { key: 'name', required: true, minLength: 2, maxLength: 160 }, { key: 'role', maxLength: 180 },
       { key: 'bio', maxLength: 2000 }, { key: 'email', type: 'email', maxLength: 180 },
@@ -106,7 +107,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { name: 'Dr. Nadia Martin', role: 'Cardiologue', bio: 'Spécialiste en santé cardiovasculaire.', email: 'nadia@example.com', locale: 'fr', isFallback: false, status: 'published' },
   },
   {
-    key: 'testimonials', resource: 'testimonials', label: 'Témoignages',
+    key: 'testimonials', resource: 'testimonials', matchFields: ['name', 'locale'], label: 'Témoignages',
     fields: [
       { key: 'name', required: true, minLength: 2, maxLength: 120 }, { key: 'text', required: true, minLength: 4, maxLength: 2000 },
       { key: 'role', maxLength: 120 }, { key: 'clinic', maxLength: 160 }, { key: 'image', maxLength: 500 },
@@ -117,7 +118,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { name: 'Marie L.', text: 'Service professionnel et accompagnement remarquable.', role: 'Directrice', clinic: 'Clinique du Centre', rating: 5, locale: 'fr', status: 'published' },
   },
   {
-    key: 'services', resource: 'services', label: 'Services',
+    key: 'services', resource: 'services', matchFields: ['slug', 'locale'], label: 'Services',
     fields: [
       { key: 'title', required: true, minLength: 2, maxLength: 200 }, { key: 'slug', maxLength: 180 },
       { key: 'locale', maxLength: 8 }, { key: 'icon', maxLength: 80 }, { key: 'color', maxLength: 80 },
@@ -129,7 +130,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { title: 'Installation et maintenance', slug: 'installation-maintenance', locale: 'fr', shortDesc: 'Installation et entretien des équipements.', features: ['Installation', 'Maintenance préventive'], faq: [{ q: 'Quels délais ?', a: 'Selon la région et le type d’équipement.' }], status: 'draft' },
   },
   {
-    key: 'solutions', resource: 'solutions', label: 'Solutions',
+    key: 'solutions', resource: 'solutions', matchFields: ['slug', 'locale'], label: 'Solutions',
     fields: [
       { key: 'title', required: true, minLength: 2, maxLength: 200 }, { key: 'slug', maxLength: 80 },
       { key: 'locale', maxLength: 8 }, { key: 'legacyId', maxLength: 64 }, { key: 'shortDesc', maxLength: 500 },
@@ -142,7 +143,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
     sample: { title: 'Diagnostic et imagerie', slug: 'diagnostic-imagerie', locale: 'fr', legacyId: 'solution-001', shortDesc: 'Solutions d’imagerie médicale.', productIds: [12, 18], features: ['Imagerie', 'Diagnostic'], status: 'draft' },
   },
   {
-    key: 'partners', resource: 'partners', label: 'Partenaires',
+    key: 'partners', resource: 'partners', matchFields: ['slug', 'locale'], label: 'Partenaires',
     fields: [
       { key: 'name', required: true, minLength: 2, maxLength: 160 }, { key: 'locale', maxLength: 8 },
       { key: 'slug', required: true, minLength: 1, maxLength: 191 }, { key: 'logo', maxLength: 500 }, { key: 'category', maxLength: 80 },
@@ -177,6 +178,41 @@ export function createDefaultColumnMap(headers: string[], fields: ImportField[])
     if (target) assigned.add(target);
     return [header, target];
   }));
+}
+
+export function findImportMatch<T extends Record<string, unknown>>(
+  candidate: Record<string, unknown>,
+  existing: T[],
+  matchFields: string[],
+): { match?: T; ambiguous: boolean; missingFields: string[] } {
+  if (matchFields.length === 0) return { ambiguous: false, missingFields: [] };
+  const keyValues = matchFields.map((field) => normalizeMatchValue(matchFieldValue(candidate, field)));
+  const missingFields = matchFields.filter((_, index) => keyValues[index] === null);
+  if (missingFields.length) return { ambiguous: false, missingFields };
+  const matches = existing.filter((item) => matchFields.every((field, index) => normalizeMatchValue(matchFieldValue(item, field)) === keyValues[index]));
+  return matches.length === 1
+    ? { match: matches[0], ambiguous: false, missingFields: [] }
+    : { ambiguous: matches.length > 1, missingFields: [] };
+}
+
+function matchFieldValue(record: Record<string, unknown>, field: string): unknown {
+  const value = record[field];
+  if (field !== 'slug' || (typeof value === 'string' && value.trim())) return value;
+  const label = record.title ?? record.name;
+  if (typeof label !== 'string' || !label.trim()) return value;
+  const hasLatin = /[a-zA-Z]/.test(label);
+  const base = hasLatin ? label.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : label;
+  return base.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+}
+
+function normalizeMatchValue(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLocaleLowerCase();
+    return normalized || null;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return JSON.stringify(value);
 }
 
 export function applyImportColumnMap(

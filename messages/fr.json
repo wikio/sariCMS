@@ -4411,7 +4411,7 @@
     "bulkImport": {
       "eyebrow": "Outils de contenu",
       "title": "Importation en lot",
-      "intro": "Importez des fiches de contenu depuis un fichier CSV ou JSON. Chaque ligne est vérifiée avant l’envoi, puis créée via les règles du module correspondant. L’import ne remplace ni ne modifie aucune fiche existante.",
+      "intro": "Importez des fiches de contenu depuis un fichier CSV ou JSON. Chaque ligne est vérifiée avant l’envoi. Configurez les clés de comparaison et choisissez, pour chaque module, d’ignorer ou de mettre à jour les fiches existantes.",
       "module": "Module cible",
       "file": "Fichier à importer",
       "downloadCsv": "Modèle CSV",
@@ -4443,14 +4443,14 @@
       "showingFirst": "Affichage des {shown} premières fiches sur {total}.",
       "skipInvalid": "Importer les fiches valides et ignorer explicitement les lignes en erreur.",
       "validationBlocked": "L’import est bloqué tant que des lignes invalides ne sont pas corrigées ou explicitement ignorées.",
-      "confirmImport": "Créer {count} fiche(s) dans « {module} » ? Les fiches existantes ne seront pas modifiées.",
-      "importButton": "Créer {count} fiche(s)",
+      "confirmImport": "Importer {count} fiche(s) dans « {module} » ? Les correspondances seront {action}.",
+      "importButton": "Importer {count} fiche(s)",
       "importing": "Import en cours…",
       "stop": "Arrêter après la fiche en cours",
       "progress": "Enregistrement {current} / {total}",
       "resultTitle": "Résultat de l’import",
-      "resultSummary": "{created} créée(s), {failed} échec(s) côté serveur, {skipped} ligne(s) non importée(s).",
-      "stoppedNotice": "L’import a été arrêté; les fiches déjà créées restent enregistrées.",
+      "resultSummary": "{created} créée(s), {updated} mise(s) à jour, {failed} échec(s), {skipped} ligne(s) ignorée(s).",
+      "stoppedNotice": "L’import a été arrêté; les fiches créées ou mises à jour restent enregistrées.",
       "unknownError": "Erreur inconnue",
       "modules": {
         "news": "Articles",
@@ -4473,7 +4473,20 @@
         "services": "features est une liste de textes; faq est un tableau JSON d’objets avec les champs q et a.",
         "solutions": "productIds contient des identifiants de produits déjà existants; faq est un tableau JSON d’objets avec les champs q et a.",
         "partners": "logo et website sont des URLs ou chemins de média; sortOrder est un entier positif ou nul."
-      }
+      },
+      "existingRecords": "Gestion des fiches existantes",
+      "comparisonFieldsHint": "Les valeurs de tous les champs choisis sont comparées ensemble (ET). Une fiche correspondante sera ignorée ou mise à jour selon l’option ci-dessous. Les valeurs doivent être présentes dans le fichier; les champs choisis peuvent servir uniquement à la comparaison.",
+      "matchOnlyField": "comparaison seulement",
+      "matchFieldRequired": "Choisissez au moins un champ de comparaison pour éviter les doublons.",
+      "updateExisting": "Mettre à jour les fiches correspondantes",
+      "updateExistingHint": "Désactivé par défaut : les correspondances seront ignorées. Activé : les champs importés remplaceront les mêmes champs des fiches trouvées.",
+      "tooManyExistingRecords": "La recherche dépasse la limite de sécurité (50 000 fiches). Réduisez le volume ou contactez l’administrateur.",
+      "ambiguousMatch": "Plusieurs fiches existantes ont les mêmes valeurs de comparaison; aucune n’a été modifiée.",
+      "matchedRecordMissingId": "La fiche correspondante n’a pas d’identifiant exploitable; aucune modification n’a été faite.",
+      "lookupError": "Impossible de vérifier les fiches existantes. Aucun import n’a été lancé : {message}",
+      "missingMatchValues": "Valeur(s) de comparaison manquante(s) : {fields}. Associez ces colonnes avant l’import.",
+      "updateAction": "ignorées",
+      "updateActionWithUpdates": "mises à jour"
     }
   },
   "common": {
