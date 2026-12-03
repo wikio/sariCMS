@@ -12,6 +12,7 @@ import { DATE_FORMAT_PRESETS, formatDateRangeWith, previewFormat, type Supported
 import { SOCIAL_STYLE_PRESETS } from '@/config/socialTemplates.js';
 import { entityUrl } from '@/lib/entity-url';
 import { formatSocialProductPrice } from '@/lib/social-price.js';
+import { buildQrPayload, QR_PAYLOAD_TYPES } from '@/lib/qr-payload.js';
 
 type SourceKind = 'articles' | 'events' | 'products' | 'services' | 'solutions' | 'pages' | 'announcements' | 'tips';
 type ContentItem = { id?: string | number; parentId?: string | number; slug?: string; locale?: string; legacyId?: string | number; title?: string; name?: string; authorName?: string; shortDesc?: string; chapo?: string; sujet?: string; category?: string; classification?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; icon?: unknown; iconName?: unknown; color?: string; price?: string | number; startDate?: string; endDate?: string; date?: string; publicationDate?: string; publishedAt?: string; createdAt?: string; location?: string; venue?: string };
@@ -255,7 +256,22 @@ export default function SocialGraphicsStudio() {
   const [copyDone, setCopyDone] = useState(false);
   const [sendingToCanvas, setSendingToCanvas] = useState(false);
   const [studioError, setStudioError] = useState('');
-  const [qrData, setQrData] = useState('https://');
+  const [qrType, setQrType] = useState('url');
+  const [qrData, setQrData] = useState('');
+  const [qrName, setQrName] = useState('');
+  const [qrOrganization, setQrOrganization] = useState('');
+  const [qrTitle, setQrTitle] = useState('');
+  const [qrPhone, setQrPhone] = useState('');
+  const [qrEmail, setQrEmail] = useState('');
+  const [qrWebsite, setQrWebsite] = useState('');
+  const [qrAddress, setQrAddress] = useState('');
+  const [qrNote, setQrNote] = useState('');
+  const [qrSubject, setQrSubject] = useState('');
+  const [qrMessage, setQrMessage] = useState('');
+  const [qrSsid, setQrSsid] = useState('');
+  const [qrPassword, setQrPassword] = useState('');
+  const [qrSecurity, setQrSecurity] = useState('WPA');
+  const [qrHidden, setQrHidden] = useState(false);
   const [codeData, setCodeData] = useState('SARI-2026');
   const [codeType, setCodeType] = useState('code128');
   const [codeColor, setCodeColor] = useState('#172554');
@@ -394,11 +410,18 @@ export default function SocialGraphicsStudio() {
     return `/api/v1/public/graphics/social/${encodeURIComponent(source)}/${encodeURIComponent(itemKey(previewItem))}?${params.toString()}`;
   }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, customLogo, customTitle, customSubject, customIcon, customNumber, customPriceLabel, customSummary, customImage, sourceImage, brand]);
 
+  const qrPayload = useMemo(() => buildQrPayload(qrType, {
+    url: qrData, text: qrData, name: qrName, organization: qrOrganization, title: qrTitle,
+    phone: qrPhone, email: qrEmail, website: qrWebsite, address: qrAddress, note: qrNote,
+    subject: qrSubject, message: qrMessage, ssid: qrSsid, password: qrPassword,
+    security: qrSecurity, hidden: qrHidden,
+  }), [qrType, qrData, qrName, qrOrganization, qrTitle, qrPhone, qrEmail, qrWebsite, qrAddress, qrNote, qrSubject, qrMessage, qrSsid, qrPassword, qrSecurity, qrHidden]);
+
   const imageEndpoint = useMemo(() => {
-    if (tab === 'qr') return `/api/v1/public/graphics/qr?${new URLSearchParams({ data: qrData, size: qrSize, color: codeColor, background: codeBg, margin: '2' })}`;
+    if (tab === 'qr') return qrPayload ? `/api/v1/public/graphics/qr?${new URLSearchParams({ data: qrPayload, size: qrSize, color: codeColor, background: codeBg, margin: '2' })}` : '';
     if (tab === 'barcode') return `/api/v1/public/graphics/barcode?${new URLSearchParams({ data: codeData, type: codeType, color: codeColor, background: codeBg })}`;
     return socialUrl;
-  }, [tab, qrData, qrSize, codeColor, codeBg, codeData, codeType, socialUrl]);
+  }, [tab, qrPayload, qrSize, codeColor, codeBg, codeData, codeType, socialUrl]);
   const absolute = imageEndpoint && typeof window !== 'undefined' ? new URL(imageEndpoint, window.location.origin).toString() : imageEndpoint;
   const imageUrl = imageEndpoint ? `${imageEndpoint}${imageEndpoint.includes('?') ? '&' : '?'}_preview=${previewVersion}` : '';
 
@@ -468,7 +491,7 @@ export default function SocialGraphicsStudio() {
 
       <nav className="flex flex-wrap gap-2" aria-label="Type de génération">
         <button className={`ad-btn ${tab === 'social' ? 'ad-btn-primary' : 'ad-btn-ghost'}`} onClick={() => setTab('social')}><ImageIcon className="h-4 w-4" /> Visuel social</button>
-        <button className={`ad-btn ${tab === 'qr' ? 'ad-btn-primary' : 'ad-btn-ghost'}`} onClick={() => setTab('qr')}><QrCode className="h-4 w-4" /> Code QR</button>
+        <button className={`ad-btn ${tab === 'qr' ? 'ad-btn-primary' : 'ad-btn-ghost'}`} onClick={() => setTab('qr')}><QrCode className="h-4 w-4" /> Codes QR</button>
         <button className={`ad-btn ${tab === 'barcode' ? 'ad-btn-primary' : 'ad-btn-ghost'}`} onClick={() => setTab('barcode')}><Barcode className="h-4 w-4" /> Code-barres</button>
       </nav>
 
@@ -588,10 +611,30 @@ export default function SocialGraphicsStudio() {
               </div>
             </details>
           </> : <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-sm"><span className="font-semibold">{tab === 'qr' ? 'Texte ou URL à encoder' : 'Donnée à encoder'}</span><input className="ad-input w-full" value={tab === 'qr' ? qrData : codeData} onChange={(e) => tab === 'qr' ? setQrData(e.target.value) : setCodeData(e.target.value)} maxLength={2048} /></label>
-              {tab === 'qr' ? <label className="space-y-1 text-sm"><span className="font-semibold">Taille (px)</span><select className="ad-select w-full" value={qrSize} onChange={(e) => setQrSize(e.target.value)}>{['256', '512', '768', '1024'].map((x) => <option key={x}>{x}</option>)}</select></label> : <label className="space-y-1 text-sm"><span className="font-semibold">Type</span><select className="ad-select w-full" value={codeType} onChange={(e) => setCodeType(e.target.value)}>{BARCODE_TYPES.map((x) => <option key={x} value={x}>{x.toUpperCase()}</option>)}</select></label>}
-            </div>
+            {tab === 'qr' ? <div className="space-y-3 rounded-xl border border-[var(--ad-line)] p-3">
+              <label className="block space-y-1 text-sm"><span className="font-semibold">Type de code QR</span><select className="ad-select w-full" value={qrType} onChange={(event) => setQrType(event.target.value)}>{QR_PAYLOAD_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}</select></label>
+              {qrType === 'url' && <label className="block space-y-1 text-sm"><span className="font-semibold">Adresse du site / URL</span><input className="ad-input w-full" type="url" placeholder="https://exemple.dz" value={qrData} maxLength={1500} onChange={(event) => setQrData(event.target.value)} /></label>}
+              {qrType === 'vcard' && <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1 text-sm"><span>Nom complet</span><input className="ad-input w-full" autoComplete="name" maxLength={120} value={qrName} onChange={(event) => setQrName(event.target.value)} /></label>
+                <label className="space-y-1 text-sm"><span>Organisation</span><input className="ad-input w-full" autoComplete="organization" maxLength={120} value={qrOrganization} onChange={(event) => setQrOrganization(event.target.value)} /></label>
+                <label className="space-y-1 text-sm"><span>Fonction</span><input className="ad-input w-full" maxLength={100} value={qrTitle} onChange={(event) => setQrTitle(event.target.value)} /></label>
+                <label className="space-y-1 text-sm"><span>Téléphone</span><input className="ad-input w-full" type="tel" autoComplete="tel" maxLength={40} value={qrPhone} onChange={(event) => setQrPhone(event.target.value)} /></label>
+                <label className="space-y-1 text-sm"><span>E-mail</span><input className="ad-input w-full" type="email" autoComplete="email" maxLength={160} value={qrEmail} onChange={(event) => setQrEmail(event.target.value)} /></label>
+                <label className="space-y-1 text-sm"><span>Site web</span><input className="ad-input w-full" type="url" placeholder="https://exemple.dz" maxLength={300} value={qrWebsite} onChange={(event) => setQrWebsite(event.target.value)} /></label>
+                <label className="space-y-1 text-sm sm:col-span-2"><span>Adresse</span><input className="ad-input w-full" autoComplete="street-address" maxLength={200} value={qrAddress} onChange={(event) => setQrAddress(event.target.value)} /></label>
+                <label className="space-y-1 text-sm sm:col-span-2"><span>Note</span><textarea className="ad-input w-full" rows={2} maxLength={250} value={qrNote} onChange={(event) => setQrNote(event.target.value)} /></label>
+              </div>}
+              {qrType === 'email' && <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Adresse e-mail</span><input className="ad-input w-full" type="email" placeholder="contact@exemple.dz" value={qrEmail} maxLength={160} onChange={(event) => setQrEmail(event.target.value)} /></label><label className="space-y-1 text-sm"><span>Objet</span><input className="ad-input w-full" maxLength={120} value={qrSubject} onChange={(event) => setQrSubject(event.target.value)} /></label><label className="space-y-1 text-sm sm:col-span-2"><span>Message prérempli (facultatif)</span><textarea className="ad-input w-full" rows={2} maxLength={400} value={qrMessage} onChange={(event) => setQrMessage(event.target.value)} /></label></div>}
+              {qrType === 'phone' && <label className="block space-y-1 text-sm"><span className="font-semibold">Numéro de téléphone</span><input className="ad-input w-full" type="tel" placeholder="+213..." value={qrPhone} maxLength={40} onChange={(event) => setQrPhone(event.target.value)} /></label>}
+              {qrType === 'sms' && <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Numéro de téléphone</span><input className="ad-input w-full" type="tel" placeholder="+213..." value={qrPhone} maxLength={40} onChange={(event) => setQrPhone(event.target.value)} /></label><label className="space-y-1 text-sm sm:col-span-2"><span>Message prérempli</span><textarea className="ad-input w-full" rows={3} maxLength={400} value={qrMessage} onChange={(event) => setQrMessage(event.target.value)} /></label></div>}
+              {qrType === 'wifi' && <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Nom du réseau (SSID)</span><input className="ad-input w-full" autoComplete="off" maxLength={100} value={qrSsid} onChange={(event) => setQrSsid(event.target.value)} /></label><label className="space-y-1 text-sm"><span>Sécurité</span><select className="ad-select w-full" value={qrSecurity} onChange={(event) => setQrSecurity(event.target.value)}><option value="WPA">WPA / WPA2</option><option value="WEP">WEP</option><option value="nopass">Réseau ouvert · sans mot de passe</option></select></label>{qrSecurity !== 'nopass' && <label className="space-y-1 text-sm"><span>Mot de passe Wi-Fi</span><input className="ad-input w-full" type="password" autoComplete="new-password" maxLength={100} value={qrPassword} onChange={(event) => setQrPassword(event.target.value)} /></label>}<label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={qrHidden} onChange={(event) => setQrHidden(event.target.checked)} /> Réseau masqué</label></div>}
+              {qrType === 'text' && <label className="block space-y-1 text-sm"><span className="font-semibold">Texte à encoder</span><textarea className="ad-input w-full" rows={4} maxLength={1500} placeholder="Saisissez le texte à partager" value={qrData} onChange={(event) => setQrData(event.target.value)} /></label>}
+              <label className="block max-w-xs space-y-1 text-sm"><span className="font-semibold">Taille de l’image (px)</span><select className="ad-select w-full" value={qrSize} onChange={(e) => setQrSize(e.target.value)}>{['256', '512', '768', '1024'].map((x) => <option key={x}>{x}</option>)}</select></label>
+              {!qrPayload && <p aria-live="polite" className="text-xs opacity-70">Renseignez les champs du type choisi pour générer le code (limite : 2 048 caractères encodés).</p>}
+            </div> : <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-sm"><span className="font-semibold">Donnée à encoder</span><input className="ad-input w-full" value={codeData} onChange={(e) => setCodeData(e.target.value)} maxLength={2048} /></label>
+              <label className="space-y-1 text-sm"><span className="font-semibold">Type</span><select className="ad-select w-full" value={codeType} onChange={(e) => setCodeType(e.target.value)}>{BARCODE_TYPES.map((x) => <option key={x} value={x}>{x.toUpperCase()}</option>)}</select></label>
+            </div>}
             <div className="grid gap-2 sm:grid-cols-2">{simpleColorField('Couleur du code', codeColor, setCodeColor)}{simpleColorField('Fond', codeBg, setCodeBg)}</div>
           </>}
           <div className="flex flex-wrap gap-2 border-t border-[var(--ad-line)] pt-3">

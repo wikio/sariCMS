@@ -4,11 +4,21 @@ import { convertThemeConfig, parseColor } from '../config/socialTheme.js';
 import { renderQrCode, renderSocialCard, renderSocialIcons, renderLogo, wrapText } from '../lib/canvasRenderer.js';
 import { GET, POST, OPTIONS } from '../app/api/social-card/route.js';
 import { formatSocialProductPrice } from '../lib/social-price.js';
+import { buildQrPayload } from '../lib/qr-payload.js';
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 assert.equal(formatSocialProductPrice('2 450 € HT'), '2 450 DA HT', 'the social product card always uses Algerian dinars');
 assert.equal(formatSocialProductPrice('125000'), '125000 DA', 'a numeric price without a symbol receives the Algerian dinar symbol');
 assert.equal(formatSocialProductPrice('Sur devis'), 'Sur devis', 'quote labels remain untouched');
+assert.equal(buildQrPayload('url', { url: 'exemple.dz/contact' }), 'https://exemple.dz/contact');
+assert.equal(buildQrPayload('vcard', { name: 'Ada Lovelace', organization: 'SARI', phone: '+213 555', email: 'ada@example.dz', website: 'https://example.dz' }), ['BEGIN:VCARD', 'VERSION:3.0', 'FN:Ada Lovelace', 'N:Ada Lovelace;;;;', 'ORG:SARI', 'TEL;TYPE=CELL:+213 555', 'EMAIL;TYPE=INTERNET:ada@example.dz', 'URL:https://example.dz', 'END:VCARD'].join('\r\n'));
+assert.equal(buildQrPayload('email', { email: 'hello@example.dz', subject: 'Bonjour', message: 'Un message' }), 'mailto:hello@example.dz?subject=Bonjour&body=Un+message');
+assert.equal(buildQrPayload('phone', { phone: '+213555123' }), 'tel:+213555123');
+assert.equal(buildQrPayload('sms', { phone: '+213555123', message: 'Bonjour' }), 'SMSTO:+213555123:Bonjour');
+assert.equal(buildQrPayload('wifi', { ssid: 'SARI;Guest', password: 'secret:123', security: 'WPA', hidden: true }), 'WIFI:T:WPA;S:SARI\\;Guest;P:secret\\:123;H:true;;');
+assert.equal(buildQrPayload('text', { text: 'Texte à partager' }), 'Texte à partager');
+assert.equal(buildQrPayload('vcard', {}), '', 'an empty vCard has no QR payload');
+assert.equal(buildQrPayload('text', { text: 'x'.repeat(2049) }), '', 'QR payloads over the API size limit are refused');
 assert.equal(parseColor('rgb(15, 159, 110)', '#000'), 'rgba(15, 159, 110, 1)');
 assert.equal(parseColor('#abc', '#000'), 'rgba(170, 187, 204, 1)');
 const lightTheme = convertThemeConfig({ mode: 'light', background: '#FFFFFF', foreground: '#FFFFFF' });
@@ -152,6 +162,8 @@ for (const style of ['sans-photo-blocs', 'sans-photo-minimal']) {
 const utilityCanvas = createCanvas(320, 160);
 const ctx = utilityCanvas.getContext('2d');
 assert.equal(renderQrCode(ctx, 'https://example.com', { x: 0, y: 0, width: 120, height: 120 }), true);
+assert.equal(renderQrCode(ctx, buildQrPayload('vcard', { name: 'Ada Lovelace', email: 'ada@example.dz' }), { x: 130, y: 0, width: 120, height: 120 }), true, 'a vCard payload can be encoded as a QR matrix');
+assert.equal(renderQrCode(ctx, buildQrPayload('wifi', { ssid: 'SARI Guest', security: 'nopass' }), { x: 0, y: 0, width: 120, height: 120 }), true, 'a Wi-Fi payload can be encoded as a QR matrix');
 await renderLogo(ctx, null, { x: 130, y: 0, width: 48, height: 48 });
 renderSocialIcons(ctx, ['facebook', 'x'], { x: 0, y: 125, width: 80, height: 30 });
 ctx.font = '16px sans-serif';
@@ -224,4 +236,4 @@ const postResponse = await POST(new Request('https://cms.example/api/social-card
 assert.equal(postResponse.status, 200);
 const optionsResponse = await OPTIONS(new Request('https://cms.example/api/social-card', { method: 'OPTIONS', headers: { origin: 'https://third-party.example' } }));
 assert.equal(optionsResponse.status, 204);
-console.log('Social card tests passed: 25 type/format combinations, 6 reference templates across 5 network dimensions, editable service numbers/icons/text, CMS icon defaults and icon picker rendering, DZD product prices, configurable price labels, edge-to-edge output, optional QR, and API GET/POST/CORS.');
+console.log('Social card tests passed: 25 type/format combinations, 6 reference templates, editable service cards, DZD product prices, vCard/URL/e-mail/phone/SMS/Wi-Fi/text QR payloads, edge-to-edge output, and API GET/POST/CORS.');
