@@ -355,7 +355,8 @@ export default function SocialGraphicsStudio() {
         ? new URL(entityUrl(renderLocale, routeBySource[source], previewItem), window.location.origin).toString()
         : '');
       if (includeQr && targetUrl) params.set('url', targetUrl);
-      if (customIcon !== '__none__') {
+      if (customIcon === '__none__') params.set('icon', 'none');
+      else {
         const selectedIcon = customIcon.trim() || contentIcon(previewItem);
         if (selectedIcon) params.set('icon', selectedIcon);
       }
@@ -379,7 +380,8 @@ export default function SocialGraphicsStudio() {
     if (formattedDate) params.set('date', formattedDate);
     if (customImage.trim()) params.set('image', customImage.trim());
     else if (sourceImage) params.set('image', sourceImage);
-    if (customIcon !== '__none__') {
+    if (customIcon === '__none__') params.set('icon', 'none');
+    else {
       const selectedIcon = customIcon.trim() || contentIcon(previewItem);
       if (selectedIcon) params.set('icon', selectedIcon);
     }
@@ -524,6 +526,7 @@ export default function SocialGraphicsStudio() {
               <label className="space-y-1 text-sm"><span className="flex justify-between font-semibold"><span>Taille des textes</span><span>{Math.round(Number(titleScale) * 100)}%</span></span><input className="w-full" type="range" min="0.65" max="1.6" step="0.05" value={titleScale} onChange={(e) => setTitleScale(e.target.value)} /></label>
               <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={gridBackground} onChange={(e) => setGridBackground(e.target.checked)} /> Fond en grille, placement sur la grille</label>
             </div>
+            {theme === 'carte-service' && <label className="block space-y-1 rounded-lg border border-[var(--ad-line)] p-3 text-sm"><span className="font-semibold">Icône du modèle service</span><select className="ad-select w-full" value={customIcon} onChange={(event) => setCustomIcon(event.target.value)}><option value="">Utiliser l’icône de la fiche{contentIcon(previewItem) ? ` · ${contentIcon(previewItem)}` : ' · stethoscope par défaut'}</option><option value="__none__">Aucune icône</option>{SOCIAL_ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select><span className="text-xs opacity-70">Ce sélecteur est visible directement avec le modèle. L’icône sélectionnée est dessinée dans le PNG sans carré de fond.</span></label>}
             <div className="grid gap-2 sm:grid-cols-2">{colorField('Fond principal', 'bg')}{colorField('Dégradé', 'bg2')}{colorField('Accent du site', 'accent')}{colorField('Texte', 'textColor')}</div>
             <details className="rounded-lg border border-[var(--ad-line)] p-3">
               <summary className="cursor-pointer text-sm font-bold">Effets, transparence, cadres et bordures</summary>
@@ -580,7 +583,6 @@ export default function SocialGraphicsStudio() {
                 {['articles', 'announcements', 'tips', 'events', 'products', 'services', 'solutions'].includes(source) && <label className="space-y-1 text-sm"><span>Sujet / catégorie (badge)</span><input className="ad-input w-full" maxLength={72} placeholder={String(previewItem?.sujet || previewItem?.category || previewItem?.classification || '')} value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} /></label>}
                 <label className="space-y-1 text-sm"><span>Chapô / résumé / texte du bloc</span><textarea className="ad-input w-full" rows={2} maxLength={500} value={customSummary} onChange={(e) => setCustomSummary(e.target.value)} /></label>
                 {theme === 'carte-service' && <label className="space-y-1 text-sm"><span>Numéro affiché sur la carte</span><input className="ad-input w-full" maxLength={12} placeholder="01" value={customNumber} onChange={(e) => setCustomNumber(e.target.value)} /></label>}
-                {['services', 'solutions', 'products'].includes(source) && <label className="space-y-1 text-sm"><span>Icône de la carte</span><select className="ad-input w-full" value={customIcon} onChange={(event) => setCustomIcon(event.target.value)}><option value="">Icône de la fiche{contentIcon(previewItem) ? ` · ${contentIcon(previewItem)}` : ' · aucune'}</option><option value="__none__">Aucune icône</option>{SOCIAL_ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select><span className="text-xs opacity-70">L’icône enregistrée sur la fiche est utilisée par défaut. Choisissez une icône pour la remplacer.</span></label>}
                 {source === 'products' && <label className="space-y-1 text-sm"><span>Libellé de prix de remplacement (ex. « Sur devis »; vide = aucun badge)</span><input className="ad-input w-full" maxLength={48} placeholder={previewItem?.price != null ? String(previewItem.price) : 'Sur devis'} value={customPriceLabel} onChange={(e) => setCustomPriceLabel(e.target.value)} /><span className="text-xs opacity-70">Le prix du produit est prioritaire; ce libellé ne s’affiche qu’en l’absence de prix.</span></label>}
                 <label className="space-y-1 text-sm"><span>Image GED de remplacement (/uploads/...)</span><input className="ad-input w-full" placeholder="/uploads/news/visuel.jpg" value={customImage} onChange={(e) => setCustomImage(e.target.value)} /></label>
               </div>

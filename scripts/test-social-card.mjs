@@ -97,6 +97,16 @@ const serviceUpdatedBlock = await renderSocialCard({ ...serviceBase, number: '07
 const serviceCmsIcon = await renderSocialCard({ ...serviceBase, number: '01', icon: 'users' });
 assert.notDeepEqual(serviceDefaultNumber, serviceUpdatedBlock, 'the service card updates its number, icon, and text');
 assert.notDeepEqual(serviceDefaultNumber, serviceCmsIcon, 'a service icon saved in the CMS is rendered on the service card');
+const serviceIconImage = await loadImage(serviceCmsIcon);
+const serviceIconCanvas = createCanvas(1080, 1080);
+const serviceIconContext = serviceIconCanvas.getContext('2d');
+serviceIconContext.drawImage(serviceIconImage, 0, 0);
+const iconTileCorner = serviceIconContext.getImageData(75, 135, 1, 1).data;
+assert.ok(iconTileCorner[0] > 245 && iconTileCorner[1] > 245 && iconTileCorner[2] > 245, 'the icon is not rendered as a blue square tile');
+const iconRegion = serviceIconContext.getImageData(70, 130, 156, 156).data;
+let visibleIconPixels = 0;
+for (let i = 0; i < iconRegion.length; i += 4) if (iconRegion[i + 2] > iconRegion[i] + 35 && iconRegion[i + 3] > 240) visibleIconPixels += 1;
+assert.ok(visibleIconPixels > 250, 'the selected service icon has visible colored strokes in the exported PNG');
 const productBase = { kind: 'product', format: 'square', title: 'Échographe portable', summary: 'Imagerie médicale portable.', brand: 'Solution SARI', theme: { style: 'carte-produit' } };
 const productWithoutPrice = await renderSocialCard(productBase);
 const productWithQuote = await renderSocialCard({ ...productBase, priceLabel: 'Sur devis' });
