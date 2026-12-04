@@ -168,6 +168,42 @@ function labelFor(locale, moduleKey, key) {
   );
 }
 
+console.log('\n— Colonnes et tri de publication —');
+{
+  const requestedModules = ['news', 'events', 'services', 'solutions'];
+  check('le tri publication est limité aux quatre modules demandés',
+    requestedModules.every((key) => listSrc.includes(`'${key}'`))
+      && /PUBLICATION_SORT_MODULES = new Set\(\['news', 'events', 'services', 'solutions'\]\)/.test(listSrc));
+  check('la vue Liste affiche les colonnes ID et date de publication',
+    /showPublicationColumns && <th onClick=\{\(\) => onSort\('id'\)\}/.test(listSrc)
+      && /showPublicationColumns && <th onClick=\{\(\) => onSort\('publicationDate'\)\}/.test(listSrc)
+      && /DateText value=\{publicationDateOf\(row\)\}/.test(listSrc));
+  check('les filtres proposent un tri par date ou ID',
+    /sortPublicationNewest/.test(listSrc) && /sortPublicationOldest/.test(listSrc)
+      && /sortIdDescending/.test(listSrc) && /sortIdAscending/.test(listSrc));
+  const apiModules = {
+    news: readFileSync(resolve(ROOT, 'backend/src/modules/news/news.service.ts'), 'utf8'),
+    events: readFileSync(resolve(ROOT, 'backend/src/modules/events/events.service.ts'), 'utf8'),
+    services: readFileSync(resolve(ROOT, 'backend/src/modules/services/services.service.ts'), 'utf8'),
+    solutions: readFileSync(resolve(ROOT, 'backend/src/modules/solutions/solutions.service.ts'), 'utf8'),
+  };
+  const dateFields = { news: 'publicationDate', events: 'publishedAt', services: 'createdAt', solutions: 'createdAt' };
+  const missingDateFields = Object.entries(dateFields)
+    .filter(([key, field]) => !new RegExp(`listFields: \\[[^\\]]*'${field}'`).test(apiModules[key]))
+    .map(([key, field]) => `${key}.${field}`);
+  check('les API exposent une date pour les quatre modules', missingDateFields.length === 0,
+    missingDateFields.length ? missingDateFields.join(', ') : 'publicationDate, publishedAt ou createdAt');
+  const missingLabels = [];
+  for (const l of LOCALES) {
+    const common = messages[l]?.admin?.common || {};
+    for (const key of ['id', 'publicationDate', 'sortBy', 'sortDefault', 'sortPublicationNewest', 'sortPublicationOldest', 'sortIdDescending', 'sortIdAscending']) {
+      if (!common[key]) missingLabels.push(`${l}.admin.common.${key}`);
+    }
+  }
+  check('colonnes et options de tri sont traduites en fr/en/ar', missingLabels.length === 0,
+    missingLabels.length ? missingLabels.join(', ') : '3 langues');
+}
+
 console.log(
   failures === 0
     ? '\n✅ Tous les contrôles passent.\n'

@@ -12,6 +12,7 @@ import {
   FileText, Mail
 } from 'lucide-react';
 import { getCareers } from '@/lib/data';
+import { entityUrl } from '@/lib/entity-url';
 import { matchesEntity } from '@/lib/ids';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApplications } from '@/contexts/ApplicationsContext';
@@ -376,7 +377,7 @@ export default function JobDetailPage() {
             {(prevJob || nextJob) && (
               <div className="grid md:grid-cols-2 gap-6">
                 {prevJob ? (
-                  <Link href={`/${locale}/emplois/${prevJob.id}`} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group rounded-xl">
+                  <Link href={entityUrl(locale, 'jobs', prevJob)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group rounded-xl">
                     <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
                       <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
                       {t('prevJob')}
@@ -385,7 +386,7 @@ export default function JobDetailPage() {
                   </Link>
                 ) : <div></div>}
                 {nextJob ? (
-                  <Link href={`/${locale}/emplois/${nextJob.id}`} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group text-right rounded-xl">
+                  <Link href={entityUrl(locale, 'jobs', nextJob)} className="bg-white dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 p-6 hover:border-sari-blue transition-all group text-right rounded-xl">
                     <div className="flex items-center justify-end gap-2 text-sm text-gray-500 mb-2">
                       {t('nextJob')}
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

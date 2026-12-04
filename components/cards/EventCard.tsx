@@ -4,7 +4,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Calendar, MapPin, ChevronRight, ChevronLeft } from 'lucide-react';
-import { slugify } from '@/lib/slugify';
+import { entityUrl } from '@/lib/entity-url';
 import { useDateUtils } from '@/lib/use-date-format';
 import type { Event } from '@/types';
 
@@ -19,8 +19,7 @@ export default function EventCard({ event, variant = 'standard' }: EventCardProp
   const t = useTranslations('components.cards.EventCard');
   const isRtl = locale === 'ar';
 
-  // ✅ URL avec slug SEO
-  const eventUrl = `/${locale}/events/${event.id}-${slugify(event.title)}`;
+  const eventUrl = entityUrl(locale, 'events', event);
 
   // Déterminer la couleur du badge selon le type
   const typeColors: Record<string, string> = {

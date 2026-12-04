@@ -76,8 +76,9 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   async create(dto: Partial<T>, actor?: ActorContext): Promise<unknown> {
     await this.assertUniques(dto);
     const now = new Date();
+    const prepared = this.withLegacyId(this.beforeSave(dto, 'create'));
     const payload = {
-      ...this.withLegacyId(this.beforeSave(dto, 'create')),
+      ...(await this.withParentId(prepared)),
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -231,9 +232,16 @@ export abstract class BaseCrudService<T extends BaseEntity> {
     const head = key.split('-')[0];
     const numeric = /^\d+$/.test(key) ? key : /^\d+$/.test(head) ? head : '';
     if (numeric) {
+      // Les URLs de traduction portent l'ID de la fiche par défaut. Chercher
+      // d'abord sa contrepartie dans la langue demandée, repérée par parentId.
+      if (locale && this.repository.knowsField?.('parentId') !== false) {
+        const translated = await this.repository.findOne({ parentId: Number(numeric), locale });
+        if (translated) return translated;
+      }
+
       const byId = await this.repository.findById(Number(numeric));
-      // L'id seul ignore la langue demandée : c'est voulu, il sert de porte
-      // d'entrée quand le slug traduit est inconnu de l'appelant.
+      // Si l'ID correspond à la fiche racine, ou si le slug traduit est absent,
+      // le contrôleur de langue pourra valider ensuite la locale exacte.
       if (byId) return byId;
     }
 
@@ -263,10 +271,10 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   /**
    * Versions linguistiques d'une fiche, reliées par `legacyId`.
    *
-   * C'est ce qui permet au sélecteur de langue de la vitrine de rediriger vers
-   * la bonne fiche : `/fr/news/1-slug-fr` → `/ar/news/3-slug-ar`. Sans cela, on
-   * garderait l'id de la langue d'origine, qui désigne une autre fiche (ou
-   * rien) dans la langue cible.
+   * C'est ce qui permet au sélecteur de langue de retrouver les fiches sœurs
+   * par legacyId. Les URLs gardent l'ID de la fiche par défaut :
+   * `/fr/news/1-slug-fr` → `/ar/news/1-slug-ar`; le `parentId` de chaque
+   * traduction permet à l'API de résoudre cet identifiant dans la bonne langue.
    *
    * Une fiche sans `legacyId` n'a pas de groupe de traductions : elle se
    * renvoie elle-même, ce qui laisse l'appelant retomber sur son repli.
@@ -295,15 +303,16 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   /**
    * Champs toujours exposés, quelle que soit la vue.
    *
-   * `legacyId` relie les versions linguistiques d'une même fiche et `locale`
-   * indique laquelle on tient. Les vues « list » / « card » les filtraient :
+   * `legacyId` relie les versions linguistiques d'une même fiche, `locale`
+   * indique laquelle on tient, et `parentId` fournit l'ID canonique de route.
+   * Les vues « list » / « card » les filtraient :
    * la vitrine recevait donc des listes sans legacyId, et le sélecteur de
    * langue ne pouvait plus rapprocher la fiche FR de son équivalent AR/EN —
    * il retombait sur l'id courant, qui désigne une autre fiche dans la langue
-   * cible. Ces deux clés sont de la plomberie de routage, jamais des données
+   * cible. Ces clés sont de la plomberie de routage, jamais des données
    * sensibles : on les conserve systématiquement.
    */
-  private static readonly ROUTING_FIELDS = ['id', 'legacyId', 'locale', 'slug'];
+  private static readonly ROUTING_FIELDS = ['id', 'legacyId', 'locale', 'slug', 'parentId'];
 
   protected toView(entity: T, view: ViewMode): unknown {
     const clone = this.sanitize(entity);
@@ -355,6 +364,29 @@ export abstract class BaseCrudService<T extends BaseEntity> {
       ...dto,
       legacyId: `${prefix}-${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`,
     };
+  }
+
+  /**
+   * Pour une nouvelle fiche traduite, rattache automatiquement parentId à la
+   * fiche FR du même legacyId. L'ID de ligne reste indépendant; parentId devient
+   * la clé stable utilisée pour fabriquer les URL localisées.
+   */
+  private async withParentId(dto: Partial<T>): Promise<Partial<T>> {
+    const data = dto as Record<string, unknown>;
+    const legacyId = data.legacyId == null ? '' : String(data.legacyId);
+    const locale = String(data.locale ?? 'fr').toLowerCase();
+    if (
+      this.repository.knowsField &&
+      (!this.repository.knowsField('legacyId') ||
+        !this.repository.knowsField('locale') ||
+        !this.repository.knowsField('parentId'))
+    ) {
+      return dto;
+    }
+    if (!legacyId || locale === 'fr' || data.parentId != null) return dto;
+
+    const defaultRecord = await this.repository.findOne({ legacyId, locale: 'fr' });
+    return defaultRecord ? { ...dto, parentId: defaultRecord.id } : dto;
   }
 
   /**

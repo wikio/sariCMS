@@ -31,6 +31,8 @@
     "prisma:maps": "node scripts/generate-schema-maps.mjs",
     "prisma:relations": "node scripts/generate-schema-maps.mjs",
     "db:fix-dates": "node scripts/fix-zero-dates.mjs",
+    "db:repair-translation-parent-ids": "node scripts/repair-translation-parent-ids.mjs",
+    "db:compact-content-ids": "node scripts/compact-content-ids.mjs",
     "db:schema-check": "node scripts/schema-sync.mjs",
     "db:schema-fix": "node scripts/schema-sync.mjs --fix",
     "db:schema-test": "node scripts/test-schema-sync.mjs",
@@ -50,6 +52,7 @@
     "@nestjs/throttler": "^6.3.0",
     "@prisma/client": "^6.5.0",
     "bcryptjs": "^2.4.3",
+    "bwip-js": "^4.11.4",
     "cache-manager": "^5.7.6",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
@@ -65,6 +68,7 @@
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "sharp": "^0.35.5",
     "uuid": "^11.1.0"
   },
   "devDependencies": {

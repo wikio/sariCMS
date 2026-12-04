@@ -4,7 +4,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { BadgeCheck, Clock, ShoppingCart, ChevronRight, Package } from 'lucide-react';
-import { slugify } from '@/lib/slugify';
+import { entityUrl } from '@/lib/entity-url';
 import type { Product } from '@/types';
 import { useCurrency } from '@/lib/use-currency';
 
@@ -36,8 +36,7 @@ export default function ProductCard({
     }
   };
 
-  // ✅ URL avec slug SEO
-  const productUrl = `/${locale}/products/${product.id}-${slugify(product.name)}`;
+  const productUrl = entityUrl(locale, 'products', product);
 
   // === Variante COMPACT ===
   if (variant === 'compact') {

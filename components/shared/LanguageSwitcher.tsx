@@ -61,12 +61,13 @@ export default function LanguageSwitcher() {
   /**
    * Traduit le segment `id-slug` d'une fiche vers la langue cible.
    *
-   * Le point essentiel : chaque langue possède sa propre fiche, avec son propre
-   * id. Conserver l'id d'origine mènerait à une fiche différente (ou à une 404)
-   * dans la langue cible — c'est le défaut que cette fonction corrige.
+   * Chaque langue possède sa propre ligne et son propre id primaire. Le segment
+   * public conserve l'id de la fiche par défaut : le parentId de la traduction.
+   * La fiche sœur est retrouvée via legacyId, puis entityRouteKey construit cette
+   * URL canonique quel que soit le module.
    *
    * 1. Endpoint `/translations` : fiches sœurs reliées par `legacyId` (CMS).
-   * 2. Comparaison des listes des deux langues (legacyId, puis id).
+   * 2. Comparaison des listes des deux langues (legacyId, puis parentId/id).
    * 3. À défaut, traduction du slug stockée dans la fiche i18n.
    * 4. En dernier recours on garde l'ID : la page sait toujours le résoudre.
    */
@@ -87,7 +88,7 @@ export default function LanguageSwitcher() {
         const out = entityRouteKey(sibling);
         console.info(
           `${tag}\n  ✅ étape 1 — endpoint /translations : langues ${JSON.stringify(langs)}` +
-            `\n     id ${id} → ${sibling.id}, segment « ${out} »`,
+            `\n     id ligne ${sibling.id}, parentId ${sibling.parentId ?? '(racine)'} → segment « ${out} »`,
         );
         return out;
       }
@@ -109,6 +110,7 @@ export default function LanguageSwitcher() {
         const source = findByRouteKey(current, segment);
         const match =
           matchTranslation(source, target) ||
+          target.find((item) => String(item.parentId ?? item.id) === id) ||
           target.find((item) => String(item.id) === id);
         if (match) {
           const out = entityRouteKey(match);

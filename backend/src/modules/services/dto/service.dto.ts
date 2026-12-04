@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
 export class ServiceFaqDto {
   @ApiProperty()
@@ -26,7 +27,7 @@ export class ServiceFaqDto {
   a!: string;
 }
 
-export class CreateServiceDto {
+export class CreateServiceDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(2)
@@ -94,6 +95,12 @@ export class CreateServiceDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
 
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived'] })
   @IsOptional()

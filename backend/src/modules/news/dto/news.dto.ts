@@ -12,8 +12,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
-export class CreateNewsDto {
+export class CreateNewsDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(4)
@@ -108,6 +109,12 @@ export class CreateNewsDto {
   @IsArray()
   @IsString({ each: true })
   tags?: string[];
+
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
 
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived'] })
   @IsOptional()

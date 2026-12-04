@@ -14,7 +14,7 @@ export class SolutionsService extends BaseCrudService<SolutionEntity> {
     resource: 'solutions',
     searchFields: ['title', 'shortDesc', 'slug'],
     sortableFields: ['createdAt', 'updatedAt', 'title', 'sortOrder'],
-    listFields: ['id', 'slug', 'title', 'icon', 'color', 'status', 'locale'],
+    listFields: ['id', 'slug', 'title', 'icon', 'color', 'status', 'locale', 'createdAt'],
     cardFields: ['id', 'slug', 'title', 'shortDesc', 'icon', 'image', 'color', 'status'],
   };
 

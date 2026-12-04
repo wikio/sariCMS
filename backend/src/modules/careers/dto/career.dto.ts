@@ -9,8 +9,9 @@ import {
   MinLength,
 } from 'class-validator';
 import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
-export class CreateCareerDto {
+export class CreateCareerDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(4)
@@ -117,6 +118,12 @@ export class CreateCareerDto {
   @IsOptional()
   @IsIn(['required', 'optional', 'inherit'])
   applyAuth?: string;
+
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
 
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived', 'closed'] })
   @IsOptional()

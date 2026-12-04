@@ -21,6 +21,15 @@ import DateText from '@/components/shared/DateText';
 import { useAdminLabels } from '@/lib/admin-labels';
 
 type ViewMode = 'list' | 'cards';
+const PUBLICATION_SORT_MODULES = new Set(['news', 'events', 'services', 'solutions']);
+
+function hasPublicationSort(mod: CmsModule): boolean {
+  return PUBLICATION_SORT_MODULES.has(mod.key);
+}
+
+function publicationDateOf(row: Record<string, unknown>): unknown {
+  return row.publicationDate ?? row.publishedAt ?? row.createdAt ?? null;
+}
 
 export default function CmsList({ mod }: { mod: CmsModule }) {
   const locale = useLocale();
@@ -56,8 +65,8 @@ export default function CmsList({ mod }: { mod: CmsModule }) {
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [advanced, setAdvanced] = useState(false);
   const [view, setView] = useState<ViewMode>(mod.layout === 'docs' ? 'list' : 'cards');
-  const [sortKey, setSortKey] = useState(mod.titleKey);
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [sortKey, setSortKey] = useState(hasPublicationSort(mod) ? 'publicationDate' : mod.titleKey);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>(hasPublicationSort(mod) ? 'desc' : 'asc');
   const [selected, setSelected] = useState<string[]>([]);
   /** Une action groupée est en cours : évite un double envoi. */
   const [busy, setBusy] = useState(false);
@@ -93,13 +102,26 @@ export default function CmsList({ mod }: { mod: CmsModule }) {
       return blob.includes(q.toLowerCase());
     });
     return [...filtered].sort((a, b) => {
-      const av = String(a[sortKey] ?? '');
-      const bv = String(b[sortKey] ?? '');
-      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+      const rawA = sortKey === 'publicationDate' ? publicationDateOf(a) : a[sortKey];
+      const rawB = sortKey === 'publicationDate' ? publicationDateOf(b) : b[sortKey];
+      let comparison = 0;
+      if (sortKey === 'id') {
+        comparison = Number(rawA ?? 0) - Number(rawB ?? 0);
+      } else if (sortKey === 'publicationDate' || sortKey.toLowerCase().includes('date') || sortKey.endsWith('At')) {
+        const dateA = Date.parse(String(rawA ?? ''));
+        const dateB = Date.parse(String(rawB ?? ''));
+        comparison = (Number.isNaN(dateA) ? 0 : dateA) - (Number.isNaN(dateB) ? 0 : dateB);
+      } else {
+        comparison = String(rawA ?? '').localeCompare(String(rawB ?? ''), locale, { numeric: true, sensitivity: 'base' });
+      }
+      return sortDir === 'asc' ? comparison : -comparison;
     });
-  }, [rows, filters, q, mod.searchKeys, sortKey, sortDir]);
+  }, [rows, filters, q, mod.searchKeys, sortKey, sortDir, locale]);
 
-  const canReorder = Boolean(mod.orderField) && !q.trim() && Object.values(filters).every((v) => !v);
+  const canReorder = Boolean(mod.orderField)
+    && !q.trim()
+    && Object.values(filters).every((v) => !v)
+    && !(hasPublicationSort(mod) && (sortKey === 'publicationDate' || sortKey === 'id'));
 
   const remove = async (id: string) => {
     if (!confirm(t("confirmTrash"))) return;
@@ -291,6 +313,32 @@ export default function CmsList({ mod }: { mod: CmsModule }) {
               ))}
             </select>
           ))}
+          {hasPublicationSort(mod) && (
+            <label className="flex items-center gap-2">
+              <span className="sr-only">{t('sortBy')}</span>
+              <select
+                className="ad-select sm:w-56"
+                value={sortKey === 'publicationDate' ? `publication:${sortDir}` : sortKey === 'id' ? `id:${sortDir}` : 'default'}
+                onChange={(event) => {
+                  const [key, direction] = event.target.value.split(':');
+                  if (key === 'publication' || key === 'id') {
+                    setSortKey(key === 'publication' ? 'publicationDate' : 'id');
+                    setSortDir(direction as 'asc' | 'desc');
+                  } else {
+                    setSortKey(mod.orderField || mod.titleKey);
+                    setSortDir('asc');
+                  }
+                }}
+                aria-label={t('sortBy')}
+              >
+                <option value="default">{t('sortDefault')}</option>
+                <option value="publication:desc">{t('sortPublicationNewest')}</option>
+                <option value="publication:asc">{t('sortPublicationOldest')}</option>
+                <option value="id:desc">{t('sortIdDescending')}</option>
+                <option value="id:asc">{t('sortIdAscending')}</option>
+              </select>
+            </label>
+          )}
           <button type="button" className={`ad-btn ${advanced ? 'ad-btn-primary' : 'ad-btn-ghost'}`} onClick={() => setAdvanced((v) => !v)}>
             <Filter className="w-4 h-4" /> {t('filters')}
           </button>
@@ -438,6 +486,7 @@ function ListTable({
   // visible qu'en vue cartes. On lui donne sa propre colonne.
   const badgeKey = mod.badgeKey && mod.badgeKey !== 'status' ? mod.badgeKey : null;
   const badgeLabel = badgeKey ? labels.field(badgeKey, badgeKey) : '';
+  const showPublicationColumns = hasPublicationSort(mod);
   if (rows.length === 0) return <Empty mod={mod} />;
   const toggle = (id: string) => setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   const body = (
@@ -447,7 +496,9 @@ function ListTable({
           <th><input type="checkbox" checked={selected.length === rows.length} onChange={(e) => setSelected(e.target.checked ? rows.map((r) => String(r.id)) : [])} /></th>
           {canReorder && <th className="w-10"></th>}
           {mod.imageKey && <th>{t("visual")}</th>}
+          {showPublicationColumns && <th onClick={() => onSort('id')}>{t('id')} <SortMark active={sortKey === 'id'} dir={sortDir} /></th>}
           <th onClick={() => onSort(mod.titleKey)}>{t("title")} <SortMark active={sortKey === mod.titleKey} dir={sortDir} /></th>
+          {showPublicationColumns && <th onClick={() => onSort('publicationDate')}>{t('publicationDate')} <SortMark active={sortKey === 'publicationDate'} dir={sortDir} /></th>}
           <th onClick={() => onSort(subtitleKey)}>{subtitleLabel} <SortMark active={sortKey === subtitleKey} dir={sortDir} /></th>
           {badgeKey && (
             <th onClick={() => onSort(badgeKey)}>{badgeLabel} <SortMark active={sortKey === badgeKey} dir={sortDir} /></th>
@@ -468,12 +519,18 @@ function ListTable({
                 ) : '—'}
               </td>
             )}
+            {showPublicationColumns && <td className="font-mono text-xs" style={{ color: 'var(--ad-muted)' }}>{String(row.id ?? '—')}</td>}
             <td className="font-bold">
               <span className="inline-flex items-center gap-2">
                 {row.icon ? <IconMark name={String(row.icon)} /> : null}
                 {String(row[mod.titleKey] || '—')}
               </span>
             </td>
+            {showPublicationColumns && (
+              <td className="text-sm whitespace-nowrap" style={{ color: 'var(--ad-muted)' }}>
+                <DateText value={publicationDateOf(row)} fallback="—" />
+              </td>
+            )}
             <td className="text-sm" style={{ color: 'var(--ad-muted)' }}>
               {subtitleIsDate
                 ? <DateText value={row[subtitleKey]} fallback="—" />

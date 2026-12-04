@@ -122,6 +122,7 @@ function mapProduct(row: Record<string, unknown>): Product {
     id: asPublicId(row),
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     name: String(row.name ?? ''),
     category: String(row.category ?? ''),
     price: String(row.price ?? ''),
@@ -157,6 +158,7 @@ function mapNews(row: Record<string, unknown>): News {
     classification: row.classification ? String(row.classification) : undefined,
     slug: row.slug ? String(row.slug) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
   };
 }
 
@@ -179,12 +181,16 @@ function mapEvent(row: Record<string, unknown>): Event {
     agenda,
     slug: row.slug ? String(row.slug) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
   };
 }
 
 function mapCareer(row: Record<string, unknown>): Career {
   return {
     id: asPublicId(row),
+    locale: row.locale ? String(row.locale) : undefined,
+    legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     title: String(row.title ?? ''),
     type: String(row.type ?? ''),
     location: String(row.location ?? ''),
@@ -212,6 +218,7 @@ function mapService(row: Record<string, unknown>): Service {
     // les versions d'une même fiche par leur legacyId.
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     title: String(row.title ?? ''),
     icon: String(row.icon ?? ''),
     color: row.color ? String(row.color) : undefined,
@@ -291,6 +298,7 @@ function mapSolution(row: Record<string, unknown>): SolutionCategory {
     id: asPublicId(row),
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
+    parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
     slug: row.slug ? String(row.slug) : undefined,
     title: String(row.title ?? ''),
     shortDesc: String(row.shortDesc ?? ''),
@@ -847,8 +855,8 @@ export async function getSolutionTranslations(
  *
  * Interroge `/public/{resource}/{key}/translations`, qui relie les fiches par
  * `legacyId`. Le résultat est indexé par langue, sous une forme minimale
- * (`id` / `slug` / `legacyId` / `locale`) suffisante pour reconstruire l'URL —
- * inutile de connaître la forme complète de chaque module.
+ * (`id` / `parentId` / `slug` / `legacyId` / `locale`) suffisante pour reconstruire
+ * l'URL canonique partagée entre langues — inutile de connaître la forme complète de chaque module.
  *
  * Renvoie un objet vide si l'API est indisponible : l'appelant retombe alors
  * sur ses propres données locales.
@@ -856,14 +864,15 @@ export async function getSolutionTranslations(
 export async function getEntityTranslations(
   resource: string,
   key: string,
-): Promise<Record<string, { id: string; slug?: string; legacyId?: string; locale?: string }>> {
+): Promise<Record<string, { id: string; parentId?: string; slug?: string; legacyId?: string; locale?: string }>> {
   const rows = await cmsPublicTranslations<Record<string, unknown>>(resource, key);
-  const out: Record<string, { id: string; slug?: string; legacyId?: string; locale?: string }> = {};
+  const out: Record<string, { id: string; parentId?: string; slug?: string; legacyId?: string; locale?: string }> = {};
   for (const row of rows) {
     const locale = row.locale ? String(row.locale) : '';
     if (!locale) continue;
     out[locale] = {
       id: String(asPublicId(row)),
+      parentId: row.parentId !== null && row.parentId !== undefined ? String(row.parentId) : undefined,
       slug: row.slug ? String(row.slug) : undefined,
       legacyId: row.legacyId ? String(row.legacyId) : undefined,
       locale,
@@ -882,7 +891,7 @@ export async function getEntityTranslations(
 export async function getRoutableList(
   resource: string,
   locale: string,
-): Promise<Array<{ id: string; slug?: string; legacyId?: string; locale?: string; title?: string; name?: string }>> {
+): Promise<Array<{ id: string; parentId?: string; slug?: string; legacyId?: string; locale?: string; title?: string; name?: string }>> {
   const loaders: Record<string, (l: string) => Promise<unknown[]>> = {
     news: getNews,
     events: getEvents,
@@ -899,6 +908,7 @@ export async function getRoutableList(
     const rows = (await loader(locale)) as Array<Record<string, unknown>>;
     return rows.map((row) => ({
       id: String(row.id ?? ''),
+      parentId: row.parentId !== null && row.parentId !== undefined ? String(row.parentId) : undefined,
       slug: row.slug ? String(row.slug) : undefined,
       legacyId: row.legacyId ? String(row.legacyId) : undefined,
       locale: row.locale ? String(row.locale) : undefined,

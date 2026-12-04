@@ -1,0 +1,11 @@
+{
+  "news": "يجب أن يكون authorId رقم معرف مؤلف موجود. استورد المؤلفين أولًا؛ ويجب أن يكون publicationDate بصيغة ISO.",
+  "events": "تقبل startDate وendDate تواريخ ISO. agenda مصفوفة JSON من عناصر تحتوي على title على الأقل.",
+  "pages": "kind إلزامي: legal أو about أو generic. يحدد subtype التخطيط؛ وslides وsections مصفوفتا JSON.",
+  "careers": "تقبل objectifs وprerequis وworkflow وbenefits قوائم نصية؛ وقيمة applyAuth هي required أو optional أو inherit.",
+  "authors": "يقبل isFallback القيمتين true/false. مؤلف افتراضي واحد فقط لكل لغة؛ ويمكن استخدام legacyId لتجميع الترجمات.",
+  "testimonials": "rating عدد صحيح من 1 إلى 5؛ name وtext إلزاميان.",
+  "services": "features قائمة نصية؛ وfaq مصفوفة JSON من عناصر تحوي q وa.",
+  "solutions": "يجب أن تحتوي productIds على معرفات منتجات موجودة؛ وfaq مصفوفة JSON من عناصر تحوي q وa.",
+  "partners": "يقبل logo وwebsite روابط أو مسارات وسائط؛ وsortOrder عدد صحيح غير سالب."
+}

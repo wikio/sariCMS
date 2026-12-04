@@ -14,7 +14,7 @@ export class EventsService extends BaseCrudService<EventEntity> {
     resource: 'events',
     searchFields: ['title', 'location', 'type', 'shortDesc'],
     sortableFields: ['startDate', 'endDate', 'date', 'createdAt', 'updatedAt', 'title'],
-    listFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'location', 'status'],
+    listFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'publishedAt', 'location', 'status'],
     cardFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'location', 'shortDesc', 'image', 'status'],
   };
 

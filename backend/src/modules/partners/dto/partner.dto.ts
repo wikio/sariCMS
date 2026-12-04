@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
-export class CreatePartnerDto {
+export class CreatePartnerDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(2)
@@ -45,6 +46,12 @@ export class CreatePartnerDto {
   @IsInt()
   @Min(0)
   sortOrder?: number;
+
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
 
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived'] })
   @IsOptional()

@@ -116,5 +116,14 @@
   "validated": "Validé",
   "saveError": "Enregistrement impossible",
   "saving": "Enregistrement…",
-  "noResults": "Aucun résultat"
+  "noResults": "Aucun résultat",
+  "select": "Sélectionner",
+  "id": "ID",
+  "publicationDate": "Date de publication",
+  "sortBy": "Trier par",
+  "sortDefault": "Tri par défaut",
+  "sortPublicationNewest": "Publication : plus récente",
+  "sortPublicationOldest": "Publication : plus ancienne",
+  "sortIdDescending": "ID : décroissant",
+  "sortIdAscending": "ID : croissant"
 }

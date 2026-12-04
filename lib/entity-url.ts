@@ -7,14 +7,16 @@
  *   ar → /ar/solutions/3-غرفة-العمليات-المتصلة
  *
  * L'ID en tête rend l'URL résoluble même si le slug change ou n'est pas
- * traduit ; le slug reste lisible. Au changement de langue, on utilise
- * l’id et le slug de la fiche sœur, retrouvée via son `legacyId`.
+ * traduit ; le slug reste lisible. Pour une traduction, cet ID est le
+ * `parentId` de la fiche par défaut; `legacyId` sert à retrouver la fiche sœur.
  */
 
 import { slugify } from '@/lib/slugify';
 
 export interface RoutableEntity {
   id?: unknown;
+  /** ID de la fiche par défaut, partagé dans les URL entre langues. */
+  parentId?: unknown;
   slug?: unknown;
   legacyId?: unknown;
   title?: unknown;
@@ -53,10 +55,16 @@ export function routeSlug(segment: string): string {
   return routeParts(segment).slug;
 }
 
-/** Identifiant public d'une entité, sous forme de chaîne. */
+/** Identifiant primaire de la ligne, sous forme de chaîne. */
 export function entityId(entity: RoutableEntity | null | undefined): string {
   if (!entity) return '';
   return String(entity.id ?? '');
+}
+
+/** ID public de route : parentId pour une traduction, id pour la fiche par défaut. */
+function entityRouteId(entity: RoutableEntity | null | undefined): string {
+  if (!entity) return '';
+  return String(entity.parentId ?? entity.id ?? '');
 }
 
 /** Slug d'une entité (celui stocké, sinon dérivé du titre). */
@@ -71,12 +79,14 @@ export function entitySlug(entity: RoutableEntity | null | undefined): string {
 /**
  * Construit le segment d'URL d'une entité.
  *
- * - ID numérique  → `12-mon-slug` (l'ID préfixe, le slug reste lisible/SEO)
+ * Pour une traduction, l'ID affiché est le parentId de la fiche par défaut;
+ * pour la fiche par défaut, c'est son propre id.
+ * - ID numérique  → `12-mon-slug` (l'ID canonique préfixe l'URL)
  * - ID textuel    → `mon-slug` (les jeux de données JSON utilisent déjà un
  *                   identifiant de type slug, inutile de le dupliquer)
  */
 export function entityRouteKey(entity: RoutableEntity | null | undefined): string {
-  const id = entityId(entity);
+  const id = entityRouteId(entity);
   const slug = entitySlug(entity);
   if (id && /^\d+$/.test(id)) return slug ? `${id}-${slug}` : id;
   return slug || id;
@@ -99,6 +109,12 @@ export function matchTranslation<T extends RoutableEntity>(
       (item) => item.legacyId != null && String(item.legacyId) === legacy,
     );
     if (byLegacy) return byLegacy;
+  }
+
+  const routeId = entityRouteId(source);
+  if (routeId) {
+    const byParent = targetItems.find((item) => entityRouteId(item) === routeId);
+    if (byParent) return byParent;
   }
 
   const id = entityId(source);
@@ -135,22 +151,27 @@ export function findByRouteKey<T extends RoutableEntity>(
   const { raw, id, slug: slugPart } = routeParts(segment);
   if (!raw) return null;
 
-  // 1) ID exact (cas nominal : l'ID préfixe l'URL)
+  // 1) ID canonique partagé : parentId de la traduction, ou id de la fiche par défaut.
+  const byRouteId = items.find((item) => entityRouteId(item) && entityRouteId(item) === id);
+  if (byRouteId && (id === raw || entityRouteKey(byRouteId) === raw)) return byRouteId;
+  if (byRouteId) return byRouteId; // slug périmé, l'ID canonique suffit à résoudre la fiche
+
+  // 2) Anciennes URL avec l'ID propre à la ligne (ex. /en/news/1001-slug).
   const byId = items.find((item) => entityId(item) && entityId(item) === id);
   if (byId && (id === raw || entityRouteKey(byId) === raw)) return byId;
 
-  // 2) Segment complet == slug stocké (URLs historiques sans ID)
+  // 3) Segment complet == slug stocké (URLs historiques sans ID)
   const byFullSlug = items.find((item) => entitySlug(item) === raw);
   if (byFullSlug) return byFullSlug;
   if (byId) return byId; // slug modifié, mais même identifiant
 
-  // 3) Partie texte == slug stocké
+  // 4) Partie texte == slug stocké
   if (slugPart && slugPart !== raw) {
     const bySlug = items.find((item) => entitySlug(item) === slugPart);
     if (bySlug) return bySlug;
   }
 
-  // 4) legacyId (lien entre versions linguistiques)
+  // 5) legacyId (lien entre versions linguistiques)
   const byLegacy = items.find(
     (item) => item.legacyId != null && String(item.legacyId) === id,
   );

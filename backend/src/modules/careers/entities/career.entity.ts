@@ -1,6 +1,8 @@
 import { BaseEntity } from '../../../common/crud/interfaces/repository.interface';
 
 export interface CareerEntity extends BaseEntity {
+  parentId?: number | null;
+  isDefault?: boolean;
   locale: string;
   slug: string;
   title: string;

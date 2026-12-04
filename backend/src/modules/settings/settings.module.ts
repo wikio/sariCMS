@@ -10,10 +10,12 @@ import { PublicPaymentMethodsController } from './public-payment-methods.control
 import { PublicBrandController } from './public-brand.controller';
 import { SettingsDocsService } from './settings-docs.service';
 import { SkuSeqService } from './sku-seq.service';
+import { ContentMaintenanceController } from './content-maintenance.controller';
+import { ContentMaintenanceService } from './content-maintenance.service';
 
 @Module({
-  controllers: [SettingsController, PublicBrandController, PublicPaymentMethodsController, PublicLoginPolicyController],
-  providers: [TrashPurgeTask, LogRetentionTask, MaintenanceSettingsService, BrandSettingsService,
+  controllers: [SettingsController, PublicBrandController, PublicPaymentMethodsController, PublicLoginPolicyController, ContentMaintenanceController],
+  providers: [TrashPurgeTask, LogRetentionTask, MaintenanceSettingsService, BrandSettingsService, ContentMaintenanceService,
     CatalogImportService, SettingsDocsService, SkuSeqService],
   // `SettingsDocsService` et `SkuSeqService` sont exportés parce que le service
   // produits lit le format de référence dans `doc_admin` et réserve ses numéros

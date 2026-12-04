@@ -6,6 +6,8 @@ export interface SolutionFaq {
 }
 
 export interface SolutionEntity extends BaseEntity {
+  parentId?: number | null;
+  isDefault?: boolean;
   locale: string;
   /** Identifiant partagé par les versions FR/EN/AR d'une même solution. */
   legacyId?: string | null;
