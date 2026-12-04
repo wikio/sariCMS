@@ -5,7 +5,8 @@
 -- Source : backend/prisma/schema.prisma
 -- Régénérer : node backend/sql/generate-schema.mjs
 --
--- Import :  mysql -u root -p < backend/sql/schema.mysql.sql
+-- ATTENTION : DROP TABLE sur la base sari_cms. Installation neuve uniquement.
+-- Pour une base existante : sauvegarde puis npm run db:schema-check dans backend/.
 --
 -- Encodage utf8mb4 sur toute la base : indispensable pour l'arabe et pour
 -- les emojis éventuels des contenus éditoriaux.
@@ -290,6 +291,21 @@ CREATE TABLE `contact_messages` (
   PRIMARY KEY (`id`),
   KEY `contact_messages_status_idx` (`status`),
   KEY `contact_messages_deletedAt_idx` (`deletedAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ContactPenalty
+DROP TABLE IF EXISTS `contact_penalties`;
+CREATE TABLE `contact_penalties` (
+  `id`        INT          NOT NULL AUTO_INCREMENT,
+  `userId`    INT          NOT NULL,
+  `reason`    VARCHAR(255) NOT NULL,
+  `points`    INT          NOT NULL,
+  `createdAt` DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt` DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `deletedAt` DATETIME(3)  NULL,
+  PRIMARY KEY (`id`),
+  KEY `contact_penalties_userId_createdAt_idx` (`userId`, `createdAt`),
+  CONSTRAINT `contact_penalties_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Translation

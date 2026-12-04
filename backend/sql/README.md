@@ -1,11 +1,13 @@
 # SARI CMS — Base de données MySQL (contexte algérien)
 
+> **Serveur en production :** suivre le [guide du site complet](../../docs/INSTALLATION-DEPLOIEMENT-PRODUCTION.md). Les jeux de données SQL historiques incluent des comptes de démonstration ; ne pas les importer sur un site réel. Le DDL initial supprime des tables dans `sari_cms` ; ce n’est pas une mise à niveau.
+
 Ce dossier contient le schéma MySQL et les données de démarrage du CMS
 **SARI Système SARL** (distribution d'équipements médicaux, Algérie).
 
 | Fichier                    | Rôle                                                           |
 | -------------------------- | -------------------------------------------------------------- |
-| `schema.mysql.sql`         | Structure : base `sari_cms`, 32 tables, index, clés étrangères — **DEstructeur** (`DROP TABLE`), réservé à une installation neuve |
+| `schema.mysql.sql`         | Structure : base `sari_cms`, 33 tables, index, clés étrangères — **destructeur** (`DROP TABLE`), réservé à une installation neuve |
 | `generate-schema.mjs`      | **Génère** `schema.mysql.sql` depuis `prisma/schema.prisma`     |
 | `seed.mysql.sql`           | Données de démarrage (contexte algérien, FR / EN / AR)         |
 | `generate-seed.mjs`        | Générateur du seed (reproductible, IDs déterministes)          |
@@ -20,6 +22,7 @@ Ce dossier contient le schéma MySQL et les données de démarrage du CMS
 | `test-seed-legal-sql.mjs`  | Vérifie ce seed (rejeu sur SQLite, contenu préservé)             |
 | `migrate-commerce.mysql.sql` | **Migration additive** : tables `orders`, `quotes`, `job_applications` |
 | `migrate-authors.mysql.sql`  | **Migration additive** : table `authors` + `news_articles.authorId`    |
+| [`20261116_contact_penalties/migration.sql`](../prisma/migrations/20261116_contact_penalties/migration.sql) | **Migration additive** : débits de points et remarques Contact par compte |
 | `migrate-payment-records.mysql.sql` | **Migration additive** : table `payment_records` (relevé d'encaissements) |
 | `check-data-sources.mysql.sql` | **Contrôle en lecture seule** : tables présentes, documents de réglages, lignes du relevé, compteurs vus par l'accueil |
 | `migrate-coupons-taxes.mysql.sql` | **Migration additive** : tables `coupons`, `tax_rules` + les 5 champs d'expédition d'`orders` |
@@ -44,7 +47,7 @@ en jouant `schema.mysql.sql` (ou reprise de l'ancien site) et non par `prisma
 migrate`.
 
     cd backend
-    npm run db:schema-check      # l'inventaire des écarts, sans rien écrire
+    npm run db:schema-check      # l’inventaire sans modifier la base ; écrit sql/schema-sync.mysql.sql
     npm run db:schema-fix        # applique les additions
     npm run db:schema-test       # le contrôle du comparateur, sans base
 
@@ -342,7 +345,10 @@ Options : `--truncate` (vide les tables avant l'import), `--out CHEMIN`
 | **Ids en collision** | Les JSON réutilisent l'id 1 en fr, en et ar. Le français conserve ses ids, l'anglais est décalé de +1000, l'arabe de +2000. Les URLs françaises déjà indexées restent valides. |
 | **Lien entre langues** | Les trois versions d'une fiche partagent un `legacyId` (`svc-1`, `news-3`…). C'est lui qui permet au sélecteur de langue de retrouver l'id de la fiche dans la langue cible ; sans lui le site garde l'id courant, qui désigne une autre fiche. |
 | **Dates littérales** | « 15 Janvier 2024 », « 15 يناير 2024 » ou la plage « 15-18 Mars 2024 » deviennent des `DATETIME`. Une plage alimente `startDate` **et** `endDate`. Le libellé d'origine reste affiché par la vitrine. |
+| **Tags des actualités** | Le tableau `tags` du JSON est importé. Sur un doublon, seule une colonne `tags` à `NULL` est complétée : une liste déjà enregistrée dans le CMS, même vide, est conservée. |
 | **Rejouable** | `ON DUPLICATE KEY UPDATE` : réimporter met à jour au lieu d'échouer. |
+
+Pour ajouter des tags sur un site en service, éditez les articles dans le CMS (rubrique **Média → Tags**). Ne rejouez pas la reprise complète pour cela : elle peut écraser d’autres champs.
 
 Volume repris : **350 lignes** sur 11 tables — services (12), solutions (27),
 produits (45), auteurs (42), actualités (45), événements (45), carrières (45),
