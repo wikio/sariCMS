@@ -8,10 +8,10 @@
  * `HomeSectionConfig` selon le `scope` déclaré du champ (textes traduits,
  * réglages, style), ce qui évite un écran par bloc.
  */
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { getLucideIcon } from '@/lib/lucide-icons';
-import GedPicker from '@/components/admin/GedPicker';
+import HomeImageValue from '@/components/admin/home/HomeImageValue';
 import type { HomeField } from '@/lib/home/catalog';
 import type { HomeSectionConfig } from '@/lib/home/config';
 
@@ -176,7 +176,7 @@ export default function HomeFieldControl({ field, config, onChange, disabled }: 
         </div>,
       );
     case 'image':
-      return wrap(<ImageValue value={String(value ?? '')} onChange={set} disabled={disabled} />);
+      return wrap(<HomeImageValue value={String(value ?? '')} onChange={set} disabled={disabled} />);
     case 'html':
       return wrap(
         <textarea
@@ -202,41 +202,6 @@ export default function HomeFieldControl({ field, config, onChange, disabled }: 
         />,
       );
   }
-}
-
-/** Champ image : URL libre + sélection dans la médiathèque, avec aperçu. */
-function ImageValue({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
-  const t = useTranslations('admin.home');
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
-        <input className="ad-input flex-1" value={value} disabled={disabled} placeholder="https://… ou /uploads/…" onChange={(e) => onChange(e.target.value)} />
-        <button type="button" className="ad-btn ad-btn-ghost whitespace-nowrap" disabled={disabled} onClick={() => setOpen(true)}>
-          {t('chooseImage')}
-        </button>
-      </div>
-      {value ? (
-        <div className="flex items-center gap-3">
-          {/* L'aperçu n'a pas vocation à être interactif : une image simple suffit. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={value} alt="" className="w-20 h-14 object-cover rounded-lg border" style={{ borderColor: 'var(--ad-line)' }} />
-          <button type="button" className="text-xs underline" style={{ color: 'var(--ad-muted)' }} onClick={() => onChange('')}>
-            {t('removeImage')}
-          </button>
-        </div>
-      ) : null}
-      {open ? (
-        <GedPicker
-          onClose={() => setOpen(false)}
-          onPick={(url) => {
-            onChange(url);
-            setOpen(false);
-          }}
-        />
-      ) : null}
-    </div>
-  );
 }
 
 export function IconChoice({ name }: { name?: string }) {

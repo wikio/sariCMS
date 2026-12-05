@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, GripVertical, Plus, Trash2 } from 'lucide-react';
 import type { HomeRepeater, HomeRepeaterField } from '@/lib/home/catalog';
 import type { HomeItem, HomeSectionConfig } from '@/lib/home/config';
+import HomeImageValue from '@/components/admin/home/HomeImageValue';
 
 const TEXT_FIELD = 'ad-input w-full';
 
@@ -175,6 +176,12 @@ export default function HomeRepeaterEditor({
                               </option>
                             ))}
                           </select>
+                        ) : field.kind === 'image' ? (
+                          <HomeImageValue
+                            value={String(readItem(item, field.key) ?? '')}
+                            disabled={disabled}
+                            onChange={(value) => update(index, writeItem(item, field.key, value))}
+                          />
                         ) : field.kind === 'color' ? (
                           <div className="flex items-center gap-2">
                             <input
@@ -190,10 +197,6 @@ export default function HomeRepeaterEditor({
                         ) : (
                           <input className={TEXT_FIELD} value={String(readItem(item, field.key) ?? '')} placeholder={field.placeholder} maxLength={field.max} disabled={disabled} onChange={(e) => update(index, writeItem(item, field.key, e.target.value))} />
                         )}
-                        {field.kind === 'image' && readItem(item, field.key) ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={String(readItem(item, field.key))} alt="" className="w-full max-w-[220px] h-24 object-cover rounded-lg border" style={{ borderColor: 'var(--ad-line)' }} />
-                        ) : null}
                       </label>
                     );
                   })}
