@@ -513,6 +513,8 @@ export default function EventDetailPage() {
               {registrationUrl ? (
                 <a
                   href={registrationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="w-full btn-primary text-white py-4 font-semibold shadow-lg flex items-center justify-center gap-2 rounded-lg"
                 >
                   <ExternalLink className="w-5 h-5" />
