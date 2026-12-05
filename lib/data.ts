@@ -174,11 +174,17 @@ function mapEvent(row: Record<string, unknown>): Event {
     title: String(row.title ?? ''),
     type: String(row.type ?? ''),
     date: String(row.date ?? ''),
+    startDate: row.startDate ? String(row.startDate) : undefined,
+    endDate: row.endDate ? String(row.endDate) : undefined,
     location: String(row.location ?? ''),
     shortDesc: String(row.shortDesc ?? ''),
     fullContent: row.fullContent ? String(row.fullContent) : undefined,
     image: String(row.image ?? ''),
     agenda,
+    isSariEvent: row.isSariEvent === undefined || row.isSariEvent === null
+      ? true
+      : row.isSariEvent === true || row.isSariEvent === 1 || row.isSariEvent === '1' || row.isSariEvent === 'true',
+    registrationUrl: row.registrationUrl ? String(row.registrationUrl) : undefined,
     slug: row.slug ? String(row.slug) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
     parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,

@@ -1,0 +1,3 @@
+ALTER TABLE `events`
+  ADD COLUMN `isSariEvent` BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN `registrationUrl` TEXT NULL;

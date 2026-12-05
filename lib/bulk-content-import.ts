@@ -62,9 +62,10 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'targetAudience', maxLength: 200 }, { key: 'date', type: 'date' },
       { key: 'startDate', type: 'date' }, { key: 'endDate', type: 'date' }, { key: 'location', maxLength: 200 },
       { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
+      { key: 'isSariEvent', type: 'boolean' }, { key: 'registrationUrl', maxLength: 2048 },
       { key: 'agenda', type: 'array', nestedRequired: ['title'], allowStringEntries: true }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
-    sample: { title: 'Journée portes ouvertes', slug: 'journee-portes-ouvertes', locale: 'fr', startDate: '2026-09-20T09:00:00Z', endDate: '2026-09-20T17:00:00Z', location: 'Montréal', agenda: [{ time: '09:00', title: 'Accueil', description: 'Inscription des participants' }], status: 'draft' },
+    sample: { title: 'Journée portes ouvertes', slug: 'journee-portes-ouvertes', locale: 'fr', startDate: '2026-09-20T09:00:00Z', endDate: '2026-09-20T17:00:00Z', location: 'Montréal', isSariEvent: true, registrationUrl: '', agenda: [{ time: '09:00', title: 'Accueil', description: 'Inscription des participants' }], status: 'draft' },
   },
   {
     key: 'pages', resource: 'pages', matchFields: ['slug', 'locale'], label: 'Pages',

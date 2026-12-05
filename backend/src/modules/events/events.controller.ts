@@ -31,10 +31,9 @@ export class EventsController extends BaseCrudController<EventEntity> {
   @Patch(':id')
   override update(
     @Param('id', new ParseIntPipe()) id: number,
-    @Body() body: any,
+    @Body() body: UpdateEventDto,
     @Actor() actor: ActorContext,
   ) {
-    console.log('[EventsController.update] Raw body received:', JSON.stringify(body, null, 2));
     return this.service.update(id, body as Partial<EventEntity>, actor);
   }
 }

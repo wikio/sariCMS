@@ -197,6 +197,8 @@ export interface Event {
   fullContent?: string;
   image: string;
   agenda?: string[];
+  isSariEvent?: boolean;
+  registrationUrl?: string;
 }
 
 export interface Author {

@@ -14,8 +14,8 @@ export class EventsService extends BaseCrudService<EventEntity> {
     resource: 'events',
     searchFields: ['title', 'location', 'type', 'shortDesc'],
     sortableFields: ['startDate', 'endDate', 'date', 'createdAt', 'updatedAt', 'title'],
-    listFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'publishedAt', 'location', 'status'],
-    cardFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'location', 'shortDesc', 'image', 'status'],
+    listFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'publishedAt', 'location', 'isSariEvent', 'registrationUrl', 'status'],
+    cardFields: ['id', 'slug', 'title', 'type', 'startDate', 'endDate', 'date', 'location', 'shortDesc', 'image', 'isSariEvent', 'registrationUrl', 'status'],
   };
 
   constructor(
@@ -33,6 +33,7 @@ export class EventsService extends BaseCrudService<EventEntity> {
     if (op === 'create') {
       out.locale = out.locale || 'fr';
       out.status = out.status || 'draft';
+      out.isSariEvent = out.isSariEvent ?? true;
     }
     
     // Synchroniser date et startDate

@@ -21,6 +21,8 @@ export interface EventEntity extends BaseEntity {
   fullContent?: string | null;
   image?: string | null;
   agenda?: AgendaItem[] | string[] | unknown;
+  isSariEvent?: boolean;
+  registrationUrl?: string | null;
   status: string;
   publishedAt?: Date | string | null;
   legacyId?: string | null;

@@ -316,6 +316,8 @@ export const PRISMA_MODEL_FIELDS: Record<string, readonly string[]> = {
     'fullContent',
     'image',
     'agenda',
+    'isSariEvent',
+    'registrationUrl',
     'status',
     'publishedAt',
     'legacyId',

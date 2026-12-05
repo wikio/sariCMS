@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { 
   Calendar, MapPin, Tag, Users, Clock, Check, UserPlus, 
-  CheckCircle, ChevronLeft, ChevronRight, Bell, Shield, AlertCircle, Loader2
+  CheckCircle, ChevronLeft, ChevronRight, Bell, Shield, AlertCircle, Loader2, ExternalLink
 } from 'lucide-react';
 import { getEvents } from '@/lib/data';
 import { entityUrl } from '@/lib/entity-url';
@@ -21,6 +21,16 @@ import ImageWithFallback from '@/components/ui/ImageWithFallback';
 import LanguageIndicator from '@/components/ui/LanguageIndicator';
 import ServerCaptcha from '@/components/ServerCaptcha';
 import { useAuth, frontToken } from '@/contexts/AuthContext';
+
+function safeRegistrationUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -128,7 +138,7 @@ export default function EventDetailPage() {
 
   const handleRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!event) return;
+    if (!event || event.isSariEvent === false || safeRegistrationUrl(event.registrationUrl)) return;
     setRegError('');
     setRegErrorKind('error');
 
@@ -250,6 +260,8 @@ export default function EventDetailPage() {
     'Interne': 'bg-gray-500',
   };
   const typeColor = typeColors[event.type] || 'bg-sari-blue';
+  const registrationUrl = safeRegistrationUrl(event.registrationUrl);
+  const internalRegistration = event.isSariEvent !== false;
 
   const relatedEvents = allEvents.filter((e) => e.id !== event.id && e.type === event.type).slice(0, 3);
   const currentIndex = allEvents.findIndex((e) => e.id === event.id);
@@ -493,10 +505,24 @@ export default function EventDetailPage() {
               <h3 className="text-2xl font-bold text-sari-dark dark:text-white mb-4 text-center">
                 {t('participateTitle')}
               </h3>
-              <p className="text-gray-600 dark:text-gray-400 text-sm text-center mb-6">
-                {event.type === 'Webinar' ? t('webinarNote') : t('limitedNote')}
-              </p>
-              {!showRegistrationForm && !registrationSubmitted ? (
+              {(registrationUrl || internalRegistration) && (
+                <p className="text-gray-600 dark:text-gray-400 text-sm text-center mb-6">
+                  {event.type === 'Webinar' ? t('webinarNote') : t('limitedNote')}
+                </p>
+              )}
+              {registrationUrl ? (
+                <a
+                  href={registrationUrl}
+                  className="w-full btn-primary text-white py-4 font-semibold shadow-lg flex items-center justify-center gap-2 rounded-lg"
+                >
+                  <ExternalLink className="w-5 h-5" />
+                  {t('registerBtn')}
+                </a>
+              ) : !internalRegistration ? (
+                <p className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-black/20 p-4 text-center text-sm text-gray-600 dark:text-gray-300">
+                  {t('externalRegistrationUnavailable')}
+                </p>
+              ) : !showRegistrationForm && !registrationSubmitted ? (
                 <button
                   type="button"
                   onClick={() => {

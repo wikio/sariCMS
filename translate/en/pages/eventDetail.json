@@ -25,6 +25,7 @@
   "webinarNote": "Free registration but mandatory",
   "limitedNote": "Limited spots, book now!",
   "registerBtn": "Register now",
+  "externalRegistrationUnavailable": "Registration is handled by the event organizer. Please check their information for details.",
   "successTitle": "Registration successful!",
   "successDesc": "A confirmation email has been sent to you.",
   "name": "Full name",

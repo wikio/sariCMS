@@ -237,7 +237,7 @@ export const CMS_MODULES: CmsModule[] = [
     icon: Calendar, layout: 'timeline', titleKey: 'title', imageKey: 'image', subtitleKey: 'startDate', badgeKey: 'type',
     searchKeys: ['title', 'location', 'type', 'category'],
     filterKeys: [{ key: 'status', label: 'Statut', options: STATUS.map((s) => s.value) }, { key: 'type', label: 'Type' }, { key: 'category', label: 'Catégorie' }],
-    defaults: { title: 'Nouvel événement', status: 'draft', locale: 'fr', agenda: [] },
+    defaults: { title: 'Nouvel événement', status: 'draft', locale: 'fr', agenda: [], isSariEvent: true },
     fields: [
       { key: 'title', label: 'Titre', kind: 'text', required: true, placeholder: 'Ex. Salon médical Alger', maxLength: 140, group: 'Événement', i18n: true },
       { key: 'slug', label: 'Slug', kind: 'slug', slugFrom: 'title', group: 'Événement' , i18n: true },
@@ -245,6 +245,8 @@ export const CMS_MODULES: CmsModule[] = [
       { key: 'status', label: 'Statut', kind: 'radio', options: STATUS, group: 'Événement' },
       { key: 'type', label: 'Type', kind: 'select', taxonomy: 'events.type', options: EVENT_TYPES, hint: 'Ajoutez un type si besoin.', group: 'Événement' },
       { key: 'category', label: 'Catégorie', kind: 'select', taxonomy: 'events.category', hint: 'Catégorie de l\'événement (ex: Médical, Technologie, Formation). Gérée dans Taxonomies.', group: 'Événement' },
+      { key: 'isSariEvent', label: 'Organisé par SARI Système', kind: 'toggle', hint: 'Si désactivé et sans lien d’inscription, aucun formulaire interne ne sera proposé.', group: 'Inscription' },
+      { key: 'registrationUrl', label: 'Lien d’inscription', kind: 'url', wide: true, placeholder: 'https://…', hint: 'Si renseigné, le bouton « Participer » redirige vers cette adresse. Sans lien, un formulaire interne est proposé uniquement pour les événements SARI.', group: 'Inscription' },
       { key: 'targetAudience', label: 'Public cible', kind: 'text', placeholder: 'Ex: Professionnels de santé, Étudiants, Grand public...', hint: 'Décrivez le public visé par cet événement.', group: 'Événement', i18n: true },
       { key: 'startDate', label: 'Date de début', kind: 'datetime', required: true, hint: 'Date et heure de début de l\'événement.', group: 'Dates' },
       { key: 'endDate', label: 'Date de fin', kind: 'datetime', hint: 'Date et heure de fin (optionnel). Laissez vide si événement sur une seule journée.', group: 'Dates' },

@@ -436,6 +436,8 @@ model EventItem {
   fullContent String?   @db.Text
   image       String?
   agenda      Json?
+  isSariEvent Boolean   @default(true)
+  registrationUrl String? @db.Text
   status      String    @default("draft")
   publishedAt DateTime?
   legacyId    String?

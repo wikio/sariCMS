@@ -46,7 +46,7 @@ export const WRITABLE_FIELDS: Record<string, string[]> = {
   authors: ['name', 'slug', 'locale', 'role', 'bio', 'email', 'photo', 'isFallback', 'sortOrder', 'status', 'legacyId', 'parentId', 'isDefault'],
   events: [
     'title', 'slug', 'locale', 'type', 'category', 'targetAudience', 'date', 'startDate', 'endDate', 'location',
-    'shortDesc', 'fullContent', 'image', 'agenda', 'status', 'legacyId', 'parentId', 'isDefault',
+    'shortDesc', 'fullContent', 'image', 'agenda', 'isSariEvent', 'registrationUrl', 'status', 'legacyId', 'parentId', 'isDefault',
   ],
   testimonials: ['name', 'locale', 'role', 'clinic', 'text', 'image', 'rating', 'sortOrder', 'status', 'legacyId', 'parentId', 'isDefault'],
   partners: ['name', 'locale', 'slug', 'logo', 'category', 'website', 'sortOrder', 'status', 'legacyId', 'parentId', 'isDefault'],
@@ -77,7 +77,7 @@ const DEFAULTS: Record<string, Record<string, unknown>> = {
   careers: { title: 'Nouvelle offre', status: 'draft', type: 'CDI' },
   news: { title: 'Nouvel article', status: 'draft' },
   authors: { name: 'Nouvel auteur', status: 'published' },
-  events: { title: 'Nouvel événement', status: 'draft' },
+  events: { title: 'Nouvel événement', status: 'draft', isSariEvent: true },
   testimonials: { name: 'Nouveau témoignage', text: 'Avis client', rating: 5, status: 'published' },
   partners: { name: 'Nouveau partenaire', status: 'published' },
   solutions: { title: 'Nouvelle solution', slug: `solution-${Date.now()}`, status: 'draft' },

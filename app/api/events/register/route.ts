@@ -12,7 +12,7 @@
  * 6. Enregistrement atomique dans `data/event-registrations.json`.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { cmsFetch } from '@/lib/cms';
+import { cmsFetch, cmsPublicOne } from '@/lib/cms';
 import { forwardedIp } from '@/lib/server/cms-or';
 import { rateLimited, verifyCaptcha } from '@/lib/event-captcha';
 import {
@@ -105,6 +105,26 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
+
+  // Ne pas accepter d'inscription interne pour un événement externe ou un
+  // événement muni d'un lien : le CMS reste l'autorité sur ce mode.
+  const eventForRegistration = await cmsPublicOne<Record<string, unknown>>(
+    'events',
+    eventSlug || eventId,
+    locale,
+  );
+  if (
+    eventForRegistration &&
+    (eventForRegistration.isSariEvent === false ||
+      eventForRegistration.isSariEvent === 'false' ||
+      (typeof eventForRegistration.registrationUrl === 'string' && eventForRegistration.registrationUrl.trim()))
+  ) {
+    return NextResponse.json(
+      { ok: false, code: 'EXTERNAL_REGISTRATION', error: 'L’inscription doit être effectuée via le lien de l’événement.' },
+      { status: 409 },
+    );
+  }
+
   if (parsed.fullName.length < 2) {
     return NextResponse.json(
       { ok: false, code: 'NAME_REQUIRED', error: 'Veuillez renseigner votre nom complet.' },

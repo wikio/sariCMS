@@ -22,8 +22,11 @@ describe('EventsService', () => {
         { time: '09:00', title: 'Accueil' },
         { time: '10:00', title: 'Démo' },
       ],
+      registrationUrl: 'https://example.com/inscription',
     } as Partial<EventEntity>)) as EventEntity;
     expect(created.slug).toBe('journee-portes-ouvertes');
+    expect(created.isSariEvent).toBe(true);
+    expect(created.registrationUrl).toBe('https://example.com/inscription');
     expect(Array.isArray(created.agenda)).toBe(true);
     expect((created.agenda as { title: string }[])[1].title).toBe('Démo');
   });

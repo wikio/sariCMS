@@ -50,6 +50,38 @@ npm run dev
 
 Ouvrir <http://localhost:5000/fr> et <http://localhost:5000/fr/admin>. L’accueil doit rester invité. `curl -fsS http://localhost:5000/api/v1/health` passe par Next ; `curl -fsS http://127.0.0.1:3001/api/v1/health` interroge Nest directement. Sans SMTP le courrier est enregistré sur disque, **pas livré**. Le pilote JSON ne requiert pas de client Prisma généré à l’exécution ; l’installation des dépendances Prisma peut néanmoins tenter de télécharger ses moteurs. Ce test ne valide pas MySQL.
 
+### Développement du parcours d’inscription des événements
+
+Le formulaire interne est réservé aux événements SARI sans lien d’inscription. Dès qu’un lien est renseigné, le frontend y redirige; si l’organisateur est externe et qu’aucun lien n’existe, la page affiche un message sans ouvrir le formulaire.
+
+```bash
+# Terminal 1 — API NestJS
+cd sariCMS/backend
+npm ci
+npm run start:dev
+
+# Terminal 2 — depuis la racine du dépôt
+cd sariCMS
+npm ci
+npm run dev
+```
+
+Pour contrôler les changements avant livraison :
+
+```bash
+# Frontend (racine du dépôt)
+npm run intl:check
+npm run bulk-import:test
+npm run build -- --webpack
+
+# Backend (depuis backend/)
+npm run prisma:generate
+npm run build
+npm test -- --runInBand events.service.spec.ts
+```
+
+Dans l’admin → Événements, utiliser **Organisé par SARI Système** et **Lien d’inscription**. Pour un événement externe, désactiver le premier réglage; ajouter le lien si l’organisateur fournit une page d’inscription. Pour un événement SARI, laisser le réglage activé : sans lien, le formulaire interne s’affiche; avec lien, le bouton redirige vers celui-ci.
+
 ## 2. Préparer le serveur, le réseau et la version
 
 - Créer les enregistrements DNS A et, uniquement si IPv6 fonctionne, AAAA. Garder MySQL et les deux ports Node sur la boucle locale. Au pare-feu de l’hébergeur et de l’OS, ouvrir uniquement HTTP/HTTPS et votre accès SSH administré ; vérifier l’accès SSH **avant** d’activer le filtrage.
@@ -328,6 +360,28 @@ sudo journalctl -u saricms-api -u saricms-web -n 80 --no-pager
 2. Créer une **nouvelle** release au §2. Exécuter les installations, builds et contrôles du §4 avec les bonnes URL. Régénérer le client Prisma depuis **cette** release et son verrou. Ne pas faire un `npm update` implicite, rejouer le seed, `prisma migrate dev/reset` ou `db push --accept-data-loss`.
 3. Base existante : lier `backend/.env` à la configuration de la cible. Dans `backend/`, lancer `npm run db:schema-check`. Il lit `information_schema` et écrit **`sql/schema-sync.mysql.sql`** pour cette base. Un code 1 peut indiquer des additions nécessaires **ou une erreur de connexion** : lire le diagnostic. Relire le SQL produit ; les types différents, index, contraintes, backfills et transformations métier demandent une décision DBA. Ne pas considérer ce contrôle comme une migration exhaustive. Les migrations Prisma du dépôt ne constituent pas un historique initial complet pour une base créée par le DDL : ne pas lancer `migrate deploy` à l’aveugle.
 4. Pendant la fenêtre de maintenance, geler les écritures et tâches (`sudo systemctl stop saricms-web saricms-api`), prendre la sauvegarde cohérente finale. Appliquer **uniquement le SQL additif revu** sur la bonne base avec un compte DDL dédié, puis recontrôler. Par exemple `mysql -u OPERATEUR_DDL -p sari_cms < sql/schema-sync.mysql.sql` depuis `backend/` ; `npm run db:schema-fix` applique les additions directement et nécessite les droits DDL. **Ne jamais importer `schema.mysql.sql` en mise à jour.**
+
+   Pour les seuls champs d’inscription des événements livrés avec cette version, le script ciblé `backend/sql/migrate-event-registration.mysql.sql` est aussi fourni. Il est additif et rejouable : il ajoute `isSariEvent` (valeur par défaut `TRUE`, préservant le formulaire des fiches existantes) et `registrationUrl` seulement si elles manquent. Après sauvegarde, exécuter **soit ce script, soit le SQL additif produit par `db:schema-check`** — pas besoin des deux. Depuis la racine de la release :
+
+   ```bash
+   mysql -u OPERATEUR_DDL -p sari_cms < backend/sql/migrate-event-registration.mysql.sql
+   cd backend
+   npm run prisma:generate
+   npm run build
+   npm test -- --runInBand events.service.spec.ts
+   npm run db:schema-check
+   ```
+
+   Revenir à la racine de la release pour les contrôles et le build frontend :
+
+   ```bash
+   cd ..
+   npm run intl:check
+   npm run bulk-import:test
+   NEXT_PUBLIC_CMS_API_URL=/api/v1 CMS_API_INTERNAL_URL=http://127.0.0.1:3001/api/v1 npm run build -- --webpack
+   ```
+
+   Après la bascule, vérifier les champs dans Administration → Événements et tester ces trois cas : SARI avec formulaire interne (SARI activé, URL vide), SARI avec URL, externe avec URL. Pour un externe sans URL, confirmer que le formulaire n’apparaît pas. **Ne pas exécuter `prisma migrate dev`, `prisma db push` ni le DDL de création initiale sur une base de production.**
 5. Réconcilier les nouveautés livrées et l’état partagé. Comparer les valeurs versionnées **ancien SHA → nouveau SHA** et les modifications effectivement en ligne. Fusionner en zone de travail les nouvelles clés `messages/*` avec les traductions opérateur, puis `npm run intl:sync && npm run intl:check` **sur cette copie**. Reporter les fichiers validés dans `shared/messages` et `shared/translate`. Revoir de même les nouvelles données d’amorçage/gabarits. Ne pas écraser `shared/data`, les médias, `smtp.json` ou les textes par les valeurs par défaut d’une release. Les JSON de repli importés par le code peuvent être incorporés au build : une modification sur disque ne remplace pas nécessairement cette copie dans `.next`. Préférer le CMS pour le contenu publié. Ne pas compiler le `data/` privé.
 6. Relier les dossiers partagés et basculer `current` avec le second bloc du §6. Adapter les unités/vhost **si modifiés** (`systemctl daemon-reload`, `nginx -t`). Redémarrer l’API, vérifier son état, puis le web. Rejouer la recette §8 avant de rouvrir. Conserver la release et la sauvegarde précédentes.
 

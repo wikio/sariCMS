@@ -1,10 +1,13 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   MinLength,
@@ -100,6 +103,19 @@ export class CreateEventDto extends TranslationMetadataDto {
   @IsOptional()
   @IsArray()
   agenda?: unknown[];
+
+  @ApiPropertyOptional({ description: 'Événement organisé par SARI Système', default: true })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value === 'true' : value))
+  @IsBoolean()
+  isSariEvent?: boolean;
+
+  @ApiPropertyOptional({ description: 'URL d’inscription externe (si renseignée, le bouton redirige vers cette URL)' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && !value.trim() ? null : typeof value === 'string' ? value.trim() : value))
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @MaxLength(2048)
+  registrationUrl?: string | null;
 
   @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
   @IsOptional()

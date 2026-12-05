@@ -5707,6 +5707,7 @@
       "webinarNote": "Inscription gratuite mais obligatoire",
       "limitedNote": "Places limitées, réservez vite !",
       "registerBtn": "S'inscrire maintenant",
+      "externalRegistrationUnavailable": "L’inscription à cet événement est gérée par son organisateur. Veuillez consulter ses informations pour connaître les modalités.",
       "successTitle": "Inscription réussie !",
       "successDesc": "Un email de confirmation vous a été envoyé.",
       "name": "Nom complet",
