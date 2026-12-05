@@ -80,7 +80,7 @@ npm run build
 npm test -- --runInBand events.service.spec.ts
 ```
 
-Dans l’admin → Événements, utiliser **Organisé par SARI Système** et **Lien d’inscription**. Pour un événement externe, désactiver le premier réglage; ajouter le lien si l’organisateur fournit une page d’inscription. Pour un événement SARI, laisser le réglage activé : sans lien, le formulaire interne s’affiche; avec lien, le bouton redirige vers celui-ci.
+Dans l’admin → Événements, utiliser **Organisé par SARI Système** et **Lien d’inscription**. Pour un événement externe, désactiver le premier réglage; ajouter le lien si l’organisateur fournit une page d’inscription. Pour un événement SARI, laisser le réglage activé : sans lien, le formulaire interne s’affiche; avec lien, le bouton redirige vers celui-ci. Les deux colonnes `isSariEvent` et `registrationUrl` sont également disponibles dans l’import et l’export en lot du module **Événements** (Import/Export en lot dans l’administration); l’export et l’import partagent le même schéma de champs.
 
 ## 2. Préparer le serveur, le réseau et la version
 

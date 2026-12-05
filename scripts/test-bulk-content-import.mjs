@@ -56,6 +56,18 @@ assert.ok(Number.isNaN(Date.parse(invalidNewsDateFallback.payload.date)) === fal
 const localizedEventDate = validateImportRecords('events', [{ title: 'Événement daté', date: '20/09/2026' }], 'fr')[0];
 assert.deepEqual(localizedEventDate.errors, []);
 assert.equal(localizedEventDate.payload.date, '2026-09-20T00:00:00.000Z');
+const eventImportFields = getImportSchema('events').fields.map((field) => field.key);
+assert.ok(eventImportFields.includes('isSariEvent') && eventImportFields.includes('registrationUrl'), 'event bulk import exposes organizer and registration URL columns');
+const eventWithRegistration = validateImportRecords('events', [{
+  title: 'Salon médical international',
+  slug: 'salon-medical-international',
+  startDate: '2026-09-20',
+  isSariEvent: 'false',
+  registrationUrl: 'https://example.com/register',
+}], 'fr')[0];
+assert.deepEqual(eventWithRegistration.errors, []);
+assert.equal(eventWithRegistration.payload.isSariEvent, false);
+assert.equal(eventWithRegistration.payload.registrationUrl, 'https://example.com/register');
 
 const schemaForMapping = getImportSchema('news');
 const mapping = createDefaultColumnMap(['Titre', 'ID parent', 'Par défaut', 'colonne inutilisée'], schemaForMapping.fields);
