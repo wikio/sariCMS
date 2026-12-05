@@ -96,10 +96,15 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
         checks: [],
       }));
 
-  // Les éléments image/texte entrent en scène au défilement, comme avant : la
-  // feuille de style masque `.reveal`, `.reveal-left` et `.reveal-right` tant
-  // que `.visible` n'est pas ajouté. Sans cet observateur, la page resterait
-  // correcte (les classes ne sont pas posées) mais entièrement fixe.
+  // Les éléments image/texte entrent en scène au défilement. Le contenu peut
+  // remplacer les valeurs de secours sans changer le nombre (ni parfois les IDs)
+  // des items; inclure les valeurs qui identifient le rendu ré-observe alors les
+  // nouveaux conteneurs, sinon ils restent à opacity: 0 et cachent aussi l'image.
+  const itemIdentity = JSON.stringify(items.map((item, index) => ({
+    id: item.id ?? index,
+    image: item.image,
+    title: item.title,
+  })));
   useEffect(() => {
     const targets = document.querySelectorAll(
       '#home-blocks .reveal, #home-blocks .reveal-left, #home-blocks .reveal-right',
@@ -111,7 +116,7 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
     );
     targets.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [items.length]);
+  }, [items.length, itemIdentity]);
 
   const renderChecks = (checks: string[], withIcon: boolean) => {
     if (!checks.length) return null;
