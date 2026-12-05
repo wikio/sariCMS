@@ -79,6 +79,14 @@ const invalidPage = validateImportRecords('pages', [{ slug: 'page', kind: 'other
 assert.ok(invalidPage.errors.some((error) => error.includes('kind')));
 assert.ok(invalidPage.errors.some((error) => error.includes('title')));
 
+const csvEventAgenda = parseCsv('title;agenda\r\n"Salon médical";"[""10h00: Inauguration"",""14h00: Démo""]"');
+const eventWithStringAgenda = validateImportRecords('events', csvEventAgenda, 'fr')[0];
+assert.deepEqual(eventWithStringAgenda.errors, [], 'event agenda accepts a JSON array of schedule strings from CSV');
+assert.deepEqual(eventWithStringAgenda.payload.agenda, ['10h00: Inauguration', '14h00: Démo']);
+const csvEventAgendaMap = parseCsv('title;agenda\r\n"Salon médical";"[""10h00"": ""Inauguration"",""14h00"": ""Démo""]"');
+const eventWithAgendaMap = validateImportRecords('events', csvEventAgendaMap, 'fr')[0];
+assert.deepEqual(eventWithAgendaMap.errors, [], 'event agenda accepts the requested time-to-description CSV shorthand');
+assert.deepEqual(eventWithAgendaMap.payload.agenda, ['10h00: Inauguration', '14h00: Démo']);
 const eventWithBadAgenda = validateImportRecords('events', [{ title: 'Salon médical', agenda: '[{"time":"09:00"}]' }], 'fr')[0];
 assert.ok(eventWithBadAgenda.errors.some((error) => error.includes('title')));
 

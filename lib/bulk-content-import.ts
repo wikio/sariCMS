@@ -20,6 +20,7 @@ export interface ImportField {
   max?: number;
   values?: string[];
   nestedRequired?: string[];
+  allowStringEntries?: boolean;
 }
 export interface ImportModuleSchema {
   key: ImportModule;
@@ -61,7 +62,7 @@ export const BULK_IMPORT_SCHEMAS: ImportModuleSchema[] = [
       { key: 'targetAudience', maxLength: 200 }, { key: 'date', type: 'date' },
       { key: 'startDate', type: 'date' }, { key: 'endDate', type: 'date' }, { key: 'location', maxLength: 200 },
       { key: 'shortDesc', maxLength: 500 }, { key: 'fullContent' }, { key: 'image', maxLength: 500 },
-      { key: 'agenda', type: 'array', nestedRequired: ['title'] }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
+      { key: 'agenda', type: 'array', nestedRequired: ['title'], allowStringEntries: true }, { key: 'legacyId', maxLength: 120 }, { key: 'parentId', type: 'int', min: 1 }, { key: 'isDefault', type: 'boolean' }, { key: 'status', values: STATUS },
     ],
     sample: { title: 'Journée portes ouvertes', slug: 'journee-portes-ouvertes', locale: 'fr', startDate: '2026-09-20T09:00:00Z', endDate: '2026-09-20T17:00:00Z', location: 'Montréal', agenda: [{ time: '09:00', title: 'Accueil', description: 'Inscription des participants' }], status: 'draft' },
   },
@@ -307,7 +308,25 @@ function parseStructured(value: unknown, field: ImportField): unknown {
   }
   if (field.type === 'array' || (field.type === 'media' && trimmed.startsWith('['))) {
     if (!trimmed) return [];
-    return JSON.parse(trimmed);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (error) {
+      // L'agenda accepte aussi la notation de type dictionnaire souvent utilisée
+      // dans les CSV : ["10h00": "Inauguration"]. Ce n'est pas du JSON valide
+      // (une paire clé/valeur doit être dans un objet), on la lit donc comme tel.
+      if (field.key !== 'agenda' || !trimmed.startsWith('[') || !trimmed.endsWith(']')) throw error;
+      parsed = JSON.parse(`{${trimmed.slice(1, -1)}}`);
+    }
+    if (field.key === 'agenda' && parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return Object.entries(parsed as Record<string, unknown>).map(([time, description]) => {
+        if (typeof description !== 'string' && typeof description !== 'number') {
+          throw new Error(`agenda : la valeur associée à « ${time} » doit être du texte`);
+        }
+        return `${time}: ${String(description)}`;
+      });
+    }
+    return parsed;
   }
   if (field.type === 'media') return trimmed;
   return value;
@@ -389,6 +408,10 @@ function coerce(value: unknown, field: ImportField, locale = 'fr'): unknown {
       if (!Array.isArray(raw)) throw new Error('doit être un tableau JSON');
       if (field.nestedRequired) {
         raw.forEach((entry, i) => {
+          if (field.allowStringEntries && typeof entry === 'string') {
+            if (!entry.trim()) throw new Error(`élément ${i + 1} ne peut pas être vide`);
+            return;
+          }
           if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(`élément ${i + 1} doit être un objet JSON`);
           for (const key of field.nestedRequired!) {
             if (typeof (entry as Record<string, unknown>)[key] !== 'string' || !(entry as Record<string, string>)[key].trim()) {
