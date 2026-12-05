@@ -395,6 +395,7 @@ export interface VerificationCode {
 export interface HeroSlide {
   id: number | string;
   title: string;
+  eyebrow?: string;
   subtitle: string;
   description: string;
   image: string;

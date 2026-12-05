@@ -117,7 +117,7 @@ const optionsCache = new Map<string, { at: number; options: HomeOption[] }>();
 export async function fetchHomeOptions(resource: HomeOptionResource, locale: string): Promise<HomeOption[]> {
   const key = `${resource}:${locale}`;
   const hit = optionsCache.get(key);
-  if (hit && Date.now() - hit.at < 30_000) return hit.options;
+  if (resource !== 'hero' && hit && Date.now() - hit.at < 30_000) return hit.options;
   const res = await fetch(`/api/admin/home/options?resource=${resource}&locale=${encodeURIComponent(locale)}`, {
     headers: headers(),
     credentials: 'same-origin',
@@ -125,7 +125,7 @@ export async function fetchHomeOptions(resource: HomeOptionResource, locale: str
   });
   const payload = await json<{ options?: HomeOption[] }>(res);
   const options = Array.isArray(payload.options) ? payload.options : [];
-  optionsCache.set(key, { at: Date.now(), options });
+  if (resource !== 'hero') optionsCache.set(key, { at: Date.now(), options });
   return options;
 }
 

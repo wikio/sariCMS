@@ -655,6 +655,7 @@ CREATE TABLE `hero_slides` (
   `id`          INT          NOT NULL AUTO_INCREMENT,
   `locale`      VARCHAR(255) NOT NULL DEFAULT 'fr',
   `title`       VARCHAR(255) NOT NULL,
+  `eyebrow`     VARCHAR(120) NULL,
   `subtitle`    VARCHAR(255) NULL,
   `description` TEXT         NULL,
   `image`       VARCHAR(255) NULL,

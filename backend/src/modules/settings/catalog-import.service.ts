@@ -201,6 +201,7 @@ export class CatalogImportService {
       bump('hero', await this.importArray(COLLECTIONS.hero, locale, this.readJson(dir, 'hero.json'), replace, (row) => ({
         locale,
         title: String(row.title ?? 'Slide'),
+        eyebrow: row.eyebrow ?? null,
         subtitle: row.subtitle ?? null,
         description: row.description ?? null,
         image: row.image ?? null,

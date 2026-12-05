@@ -635,6 +635,7 @@ model HeroSlide {
   id    Int      @id @default(autoincrement())
   locale      String    @default("fr")
   title       String
+  eyebrow     String?   @db.VarChar(120)
   subtitle    String?
   description String?   @db.Text
   image       String?

@@ -13,8 +13,8 @@ export class HeroService extends BaseCrudService<HeroEntity> {
     resource: 'hero',
     searchFields: ['title', 'subtitle', 'description', 'cta'],
     sortableFields: ['createdAt', 'updatedAt', 'sortOrder', 'title'],
-    listFields: ['id', 'title', 'subtitle', 'image', 'status', 'locale', 'sortOrder'],
-    cardFields: ['id', 'title', 'subtitle', 'description', 'image', 'cta', 'ctaLink', 'status'],
+    listFields: ['id', 'title', 'eyebrow', 'subtitle', 'image', 'status', 'locale', 'sortOrder'],
+    cardFields: ['id', 'title', 'eyebrow', 'subtitle', 'description', 'image', 'cta', 'ctaLink', 'status'],
   };
 
   constructor(

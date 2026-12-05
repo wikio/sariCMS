@@ -461,6 +461,7 @@ export const PRISMA_MODEL_FIELDS: Record<string, readonly string[]> = {
     'id',
     'locale',
     'title',
+    'eyebrow',
     'subtitle',
     'description',
     'image',

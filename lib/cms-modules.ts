@@ -336,6 +336,7 @@ export const CMS_MODULES: CmsModule[] = [
     defaults: { title: 'Nouveau slide', status: 'draft', locale: 'fr' },
     fields: [
       { key: 'title', label: 'Titre', kind: 'text', required: true, placeholder: 'Titre du slide', maxLength: 80, group: 'Slide' },
+      { key: 'eyebrow', label: 'Sur-titre (au-dessus du titre)', kind: 'text', placeholder: 'Excellence Médicale', maxLength: 120, group: 'Slide' },
       { key: 'locale', label: 'Langue', kind: 'radio', options: LOCALES, group: 'Slide' },
       { key: 'status', label: 'Statut', kind: 'radio', options: STATUS, group: 'Slide' },
       { key: 'subtitle', label: 'Sous-titre', kind: 'text', group: 'Slide' },

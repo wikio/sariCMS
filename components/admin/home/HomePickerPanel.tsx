@@ -18,7 +18,7 @@ import { ArrowDown, ArrowUp, ChevronDown, GripVertical, Plus, Search, Settings2,
 import { fetchHomeOptions } from '@/lib/home/client';
 import type { HomeOption } from '@/lib/home/config';
 import { pickerResources, type HomeField, type HomePicker, type HomePickerResource } from '@/lib/home/catalog';
-import { limitOf, numberSetting, type HomeItem, type HomeSectionConfig } from '@/lib/home/config';
+import { applySelection, limitOf, numberSetting, selectionFor, type HomeItem, type HomeSectionConfig } from '@/lib/home/config';
 import HomeFieldControl from '@/components/admin/home/HomeField';
 import HomeImageValue from '@/components/admin/home/HomeImageValue';
 import { useToast } from '@/components/admin/Toast';
@@ -136,6 +136,12 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
     next.splice(to, 0, item);
     patchSelection({ ids: next });
   };
+
+  const autoPreviewRows = useMemo(() => {
+    const published = (options || []).filter((option) => !option.status || option.status === 'published');
+    const selection = { ...selectionFor(config, picker.defaultLimit), mode: 'auto' as const };
+    return applySelection(published, selection, { titleKey: picker.titleField || 'title' });
+  }, [options, config, picker.defaultLimit, picker.titleField]);
 
   const ordered = ids.map((id) => byId.get(id)).filter(Boolean) as HomeOption[];
   // Une fiche choisie peut avoir été retirée du catalogue depuis : on la liste
@@ -299,10 +305,14 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
                       </div>
                       {picker.overrideFields.map((field) => {
                         const raw = overridesOf(id)[field.key];
+                        const inherited = option
+                          ? (option as unknown as Record<string, unknown>)[field.key]
+                          : undefined;
+                        const displayValue = raw !== undefined ? raw : inherited;
                         const locked = Boolean(disabled) && field.kind !== 'text' && field.kind !== 'textarea';
                         const control =
                           field.kind === 'textarea' ? (
-                            <textarea className="ad-input min-h-[70px]" disabled={locked} value={String(raw ?? '')} placeholder={field.placeholder} onChange={(e) => patchItem(id, field.key, e.target.value)} />
+                            <textarea className="ad-input min-h-[70px]" disabled={locked} value={String(displayValue ?? '')} placeholder={field.placeholder} onChange={(e) => patchItem(id, field.key, e.target.value)} />
                           ) : field.kind === 'toggle' ? (
                             <button
                               type="button"
@@ -314,9 +324,9 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
                               <span className="ad-toggle-label">{raw === false ? t('no') : t('yes')}</span>
                             </button>
                           ) : field.kind === 'image' ? (
-                            <HomeImageValue value={String(raw ?? '')} disabled={locked} onChange={(value) => patchItem(id, field.key, value)} />
+                            <HomeImageValue value={String(displayValue ?? '')} disabled={locked} onChange={(value) => patchItem(id, field.key, value)} />
                           ) : (
-                            <input className="ad-input" disabled={locked} value={String(raw ?? '')} maxLength={field.max} placeholder={field.placeholder} onChange={(e) => patchItem(id, field.key, e.target.value)} />
+                            <input className="ad-input" disabled={locked} value={String(displayValue ?? '')} maxLength={field.max} placeholder={field.placeholder} onChange={(e) => patchItem(id, field.key, e.target.value)} />
                           );
                         return (
                           <label key={field.key} className={`space-y-1 block ${field.wide ? 'col-span-2' : ''}`}>
@@ -347,10 +357,30 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
           ) : null}
         </div>
       ) : (
-        <p className="text-sm ad-card p-3" style={{ color: 'var(--ad-muted)' }}>
-          {t('autoPreview', { count: limitOf(config, picker.defaultLimit) })}
-          {options ? ` · ${options.length} ${t('cardsAvailable')}` : ''}
-        </p>
+        <div className="ad-card p-3 space-y-2">
+          <p className="text-sm" style={{ color: 'var(--ad-muted)' }}>
+            {t('autoPreview', { count: limitOf(config, picker.defaultLimit) })}
+            {options ? ` · ${autoPreviewRows.length} ${t('cardsAvailable')}` : ''}
+          </p>
+          {loading ? <p className="text-xs" style={{ color: 'var(--ad-muted)' }}>{t('loading')}</p> : null}
+          {!loading && autoPreviewRows.length ? (
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {autoPreviewRows.map((option) => (
+                <li key={String(option.id)} className="flex min-w-0 items-center gap-2 rounded-lg border p-2" style={{ borderColor: 'var(--ad-line)' }}>
+                  {option.image ? (
+                    // Aperçu des données Hero qui seront consommées par le slider automatique.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={option.image} alt="" className="h-10 w-14 shrink-0 rounded object-cover" />
+                  ) : <span className="h-10 w-14 shrink-0 rounded" style={{ background: 'var(--ad-line)' }} />}
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold">{option.title}</span>
+                    {option.eyebrow ? <span className="block truncate text-[11px]" style={{ color: 'var(--ad-muted)' }}>{option.eyebrow}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       )}
 
       {dialog ? (

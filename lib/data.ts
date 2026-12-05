@@ -256,6 +256,7 @@ function mapHero(row: Record<string, unknown>): HeroSlide {
   return {
     id: asPublicId(row),
     title: String(row.title ?? ''),
+    eyebrow: String(row.eyebrow ?? ''),
     subtitle: String(row.subtitle ?? ''),
     description: String(row.description ?? ''),
     image: String(row.image ?? ''),

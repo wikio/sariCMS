@@ -40,6 +40,11 @@ export type HomeOptionResource =
 export interface HomeOption {
   id: string;
   title: string;
+  eyebrow?: string;
+  subtitle?: string;
+  description?: string;
+  cta?: string;
+  ctaLink?: string;
   meta?: string;
   image?: string;
   status?: string;

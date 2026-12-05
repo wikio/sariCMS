@@ -15,6 +15,12 @@ export class CreateHeroDto {
   @MaxLength(8)
   locale?: string;
 
+  @ApiPropertyOptional({ description: 'Surtitre affiché au-dessus du titre du slide' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  eyebrow?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

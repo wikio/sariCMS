@@ -76,16 +76,18 @@ export default function HeroSlider({ slides, config, firstOnPage = true }: HeroS
   const topGap = numberSetting(config, 'topGap', 24);
   const badge = txt(config, 'badge', t('excellence'));
   const ctaFallback = txt(config, 'ctaLabel', t('discover'));
+  const selection = selectionFor(config, 4);
+  const useSlideOverrides = selection.mode === 'manual';
 
-  // La sélection du studio (ordre des slides) passe avant l'ordre du module hero,
-  // puis chaque slide reçoit les surcharges enregistrées dans le bloc : un titre
-  // ou un bouton propre à la page d'accueil, sans retoucher la fiche du module.
-  const visible = applySelection(slides, selectionFor(config, 4), { titleKey: 'title' })
-    .map((slide) => ({ slide, patch: overrideFor(config, slide.id) }))
+  // En automatique, les fiches Hero sont la source de vérité; les overrides
+  // individuels ne s'appliquent qu'en sélection manuelle, où ils sont édités.
+  const visible = applySelection(slides, selection, { titleKey: 'title' })
+    .map((slide) => ({ slide, patch: useSlideOverrides ? overrideFor(config, slide.id) : {} }))
     .filter(({ patch }) => patch.enabled !== false && patch.enabled !== 'false')
     .map(({ slide, patch }) => ({
       ...slide,
       title: orOverride(patch, 'title', slide.title),
+      eyebrow: orOverride(patch, 'eyebrow', slide.eyebrow || badge),
       subtitle: orOverride(patch, 'subtitle', slide.subtitle || ''),
       description: orOverride(patch, 'description', slide.description || ''),
       image: orOverride(patch, 'image', slide.image),
@@ -137,9 +139,9 @@ export default function HeroSlider({ slides, config, firstOnPage = true }: HeroS
               }
             >
               <div className="max-w-3xl text-white">
-                {badge ? (
+                {slide.eyebrow ? (
                   <span className="inline-block px-4 py-2 bg-sari-lime/20 border border-sari-lime/30 text-sari-lime font-semibold text-sm uppercase tracking-wider mb-6 animate-fade-in-up">
-                    {badge}
+                    {slide.eyebrow}
                   </span>
                 ) : null}
                 <h1

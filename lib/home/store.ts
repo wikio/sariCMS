@@ -424,8 +424,9 @@ export async function homeOptions(resource: HomeOptionResource, locale: string, 
   const safe = safeLocale(locale);
   if (token) {
     try {
+      const ordering = resource === 'hero' ? '&sortBy=sortOrder&sortOrder=asc' : '';
       const rows = await cmsPagedList<unknown>(
-        `/${resource}?view=block&filter=${encodeURIComponent(JSON.stringify({ locale: safe }))}`, 200,
+        `/${resource}?view=block&filter=${encodeURIComponent(JSON.stringify({ locale: safe }))}${ordering}`, 200,
         { token, timeoutMs: 8000 },
       );
       if (rows.length) return rows.map(shapeOption);
@@ -440,11 +441,16 @@ function shapeOption(row: unknown): HomeOption {
   const r = (row || {}) as Record<string, unknown>;
   const id = String(r.id ?? r.legacyId ?? r.slug ?? '');
   const title = String(r.title ?? r.name ?? r.label ?? r.question ?? id ?? '—');
-  const meta = r.category ?? r.clinic ?? r.location ?? r.cta ?? r.subtitle ?? r.status ?? '';
+  const meta = r.eyebrow ?? r.category ?? r.clinic ?? r.location ?? r.cta ?? r.subtitle ?? r.status ?? '';
   const image = r.image ?? r.logo ?? r.photo ?? '';
   return {
     id,
     title,
+    eyebrow: r.eyebrow ? String(r.eyebrow) : undefined,
+    subtitle: r.subtitle ? String(r.subtitle) : undefined,
+    description: r.description ? String(r.description) : undefined,
+    cta: r.cta ? String(r.cta) : undefined,
+    ctaLink: r.ctaLink ? String(r.ctaLink) : undefined,
     meta: meta ? String(meta) : undefined,
     image: image ? String(image) : undefined,
     status: r.status ? String(r.status) : undefined,

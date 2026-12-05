@@ -2653,7 +2653,8 @@
       },
       "hero": {
         "image": "صورة بملء الشاشة",
-        "description": "النص"
+        "description": "النص",
+        "eyebrow": "عنوان تمهيدي (فوق العنوان)"
       },
       "pages": {
         "content": "محتوى HTML",

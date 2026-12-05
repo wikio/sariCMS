@@ -204,8 +204,9 @@ export const HOME_CATALOG: HomeCatalogEntry[] = [
       overrideLabel: 'Régler ce slide pour la page d’accueil',
       overrideLabelKey: 'tuneSlide',
       overrideFields: [
-        { key: 'title', label: 'Titre du slide', kind: 'text', i18n: true, wide: true, hint: 'Vide = titre de la fiche slide.' },
-        { key: 'subtitle', label: 'Sur-titre', kind: 'text', i18n: true },
+        { key: 'eyebrow', label: 'Sur-titre (au-dessus du titre)', kind: 'text', i18n: true, wide: true, hint: 'Vide = sur-titre de la fiche Hero ou valeur par défaut du bloc.' },
+        { key: 'title', label: 'Titre du slide', kind: 'text', i18n: true, wide: true, hint: 'Vide = titre de la fiche Hero.' },
+        { key: 'subtitle', label: 'Sous-titre (sous le titre)', kind: 'text', i18n: true },
         { key: 'description', label: 'Texte', kind: 'textarea', i18n: true, wide: true },
         { key: 'cta', label: 'Texte du bouton', kind: 'text', i18n: true },
         { key: 'ctaLink', label: 'Lien du bouton', kind: 'text', placeholder: '/solutions' },
@@ -214,7 +215,7 @@ export const HOME_CATALOG: HomeCatalogEntry[] = [
       ],
     },
     fields: [
-      { key: 'badge', label: 'Étiquette au-dessus du titre', kind: 'text', scope: 'texts', i18n: true, max: 60, hint: LANG_NOTE },
+      { key: 'badge', label: 'Sur-titre par défaut (si la fiche Hero n’en a pas)', kind: 'text', scope: 'texts', i18n: true, max: 60, hint: LANG_NOTE },
       { key: 'ctaLabel', label: 'Texte du bouton (par défaut des slides)', kind: 'text', scope: 'texts', i18n: true, max: 60 },
       { key: 'autoplay', label: 'Défilement automatique', kind: 'toggle', scope: 'settings' },
       { key: 'interval', label: 'Durée d’un slide', kind: 'number', scope: 'settings', min: 1500, max: 20000, step: 500, suffix: 'ms', showIf: { key: 'autoplay', equals: true } },

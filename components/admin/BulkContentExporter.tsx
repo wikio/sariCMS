@@ -12,7 +12,7 @@ type ExportSchema = { key: ExportModule; resource: string; fields: ExportField[]
 const EXPORT_SCHEMAS: ExportSchema[] = [
   ...BULK_IMPORT_SCHEMAS,
   { key: 'products', resource: 'products', fields: ['name', 'slug', 'locale', 'category', 'sku', 'price', 'shortDesc', 'fullDesc', 'image', 'gallery', 'inStock', 'stockQty', 'stockFinal', 'currency', 'deliveryTime', 'features', 'specs', 'options', 'catalogPdf', 'status', 'sortOrder'].map((key) => ({ key })) },
-  { key: 'hero', resource: 'hero', fields: ['title', 'locale', 'subtitle', 'description', 'image', 'cta', 'ctaLink', 'sortOrder', 'status'].map((key) => ({ key })) },
+  { key: 'hero', resource: 'hero', fields: ['title', 'locale', 'eyebrow', 'subtitle', 'description', 'image', 'cta', 'ctaLink', 'sortOrder', 'status'].map((key) => ({ key })) },
 ];
 
 type OutputFormat = 'csv' | 'json' | 'xls';
