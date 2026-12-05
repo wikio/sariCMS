@@ -3031,7 +3031,9 @@
       },
       "visitPage": "زيارة الصفحة",
       "chooseSection": "اختر كتلة على اليسار",
-      "blockSettings": "إعدادات الكتلة"
+      "blockSettings": "إعدادات الكتلة",
+      "clearOverrides": "استعادة قيم السجل",
+      "customized": "مخصص"
     },
     "newsletter": {
       "title": "مشتركو النشرة البريدية",

@@ -3031,7 +3031,9 @@
       },
       "visitPage": "Visit page",
       "chooseSection": "Choose a block on the left",
-      "blockSettings": "Block settings"
+      "blockSettings": "Block settings",
+      "clearOverrides": "Use module values",
+      "customized": "Customized"
     },
     "newsletter": {
       "title": "Newsletter subscribers",

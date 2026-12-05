@@ -20,6 +20,7 @@ import type { HomeOption } from '@/lib/home/config';
 import { pickerResources, type HomeField, type HomePicker, type HomePickerResource } from '@/lib/home/catalog';
 import { limitOf, numberSetting, type HomeItem, type HomeSectionConfig } from '@/lib/home/config';
 import HomeFieldControl from '@/components/admin/home/HomeField';
+import HomeImageValue from '@/components/admin/home/HomeImageValue';
 import { useToast } from '@/components/admin/Toast';
 
 interface Props {
@@ -53,6 +54,18 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
    * range dans `items` sous l'identifiant de la fiche, donc la fiche du module
    * n'est pas modifiée — seule la page d'accueil change.
    */
+  const resetOverrides = useCallback((id: string) => {
+    const items: HomeItem[] = Array.isArray(config.items) ? [...config.items] : [];
+    const index = items.findIndex((item) => String(item.id) === id);
+    if (index < 0) return;
+    const next = { ...items[index] };
+    for (const field of picker.overrideFields || []) {
+      if (field.key !== 'enabled') delete next[field.key];
+    }
+    items[index] = next;
+    onChange({ ...config, items });
+  }, [config, onChange, picker.overrideFields]);
+
   const patchItem = useCallback(
     (id: string, key: string, value: unknown) => {
       const items: HomeItem[] = Array.isArray(config.items) ? [...config.items] : [];
@@ -219,7 +232,14 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
           <ul className="space-y-1.5">
             {ids.map((id, index) => {
               const option = byId.get(id);
-              const title = option?.title || `${t('deletedCard')} · ${id}`;
+              const overrides = overridesOf(id);
+              const title = String(overrides.title || option?.title || `${t('deletedCard')} · ${id}`);
+              const image = String(overrides.image || option?.image || '');
+              const customized = (picker.overrideFields || []).some((field) => {
+                if (field.key === 'enabled') return false;
+                const value = overrides[field.key];
+                return value !== undefined && value !== null && String(value).trim() !== '';
+              });
               return (
                 <li
                   key={id}
@@ -236,10 +256,10 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
                 >
                   <GripVertical className="w-3.5 h-3.5 opacity-50 cursor-grab" />
                   <span className="w-5 text-xs tabular-nums text-center opacity-60">{index + 1}</span>
-                  {option?.image ? (
-                    // Aperçu de fiche : contenu dynamique, non optimisé par Next.
+                  {image ? (
+                    // Aperçu effectif : surcharge de page si présente, sinon image de la fiche.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={option.image} alt="" className="w-8 h-8 rounded object-cover" />
+                    <img src={image} alt="" className="w-8 h-8 rounded object-cover" />
                   ) : (
                     <span className="w-8 h-8 rounded" style={{ background: 'var(--ad-line)' }} />
                   )}
@@ -255,6 +275,7 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
                     </button>
                   ) : null}
                   <span className="flex-1 text-sm font-semibold truncate">{title}</span>
+                  {customized ? <span className="ad-chip ad-chip-warn text-[10px]">{t('customized')}</span> : null}
                   {option?.status && option.status !== 'published' ? <span className="ad-chip ad-chip-warn text-[10px]">{option.status}</span> : null}
                   <div className="flex items-center gap-0.5">
                     <button type="button" className="ad-btn-icon" disabled={disabled || index === 0} onClick={() => move(index, index - 1)} aria-label={t('moveUp')}>
@@ -271,7 +292,10 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
                     <div className="w-full md:max-w-[420px] grid grid-cols-2 gap-2 px-2 pb-1 border-t" style={{ borderColor: 'var(--ad-line)' }}>
                       <div className="col-span-2 flex items-center gap-1.5 pt-2 text-[11px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--ad-muted)' }}>
                         <ChevronDown className="w-3.5 h-3.5" />
-                        {picker.overrideLabel || t('tuneCard')}
+                        <span className="flex-1">{picker.overrideLabel || t('tuneCard')}</span>
+                        <button type="button" className="ad-btn ad-btn-ghost normal-case tracking-normal" disabled={disabled} onClick={() => resetOverrides(id)}>
+                          {t('clearOverrides')}
+                        </button>
                       </div>
                       {picker.overrideFields.map((field) => {
                         const raw = overridesOf(id)[field.key];
@@ -290,7 +314,7 @@ export default function HomePickerPanel({ picker, config, locale, onChange, sett
                               <span className="ad-toggle-label">{raw === false ? t('no') : t('yes')}</span>
                             </button>
                           ) : field.kind === 'image' ? (
-                            <input className="ad-input" disabled={locked} value={String(raw ?? '')} placeholder="https://…" onChange={(e) => patchItem(id, field.key, e.target.value)} />
+                            <HomeImageValue value={String(raw ?? '')} disabled={locked} onChange={(value) => patchItem(id, field.key, value)} />
                           ) : (
                             <input className="ad-input" disabled={locked} value={String(raw ?? '')} maxLength={field.max} placeholder={field.placeholder} onChange={(e) => patchItem(id, field.key, e.target.value)} />
                           );

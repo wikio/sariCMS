@@ -3031,7 +3031,9 @@
       },
       "visitPage": "Visiter la page",
       "chooseSection": "Choisissez un bloc à gauche",
-      "blockSettings": "Réglages du bloc"
+      "blockSettings": "Réglages du bloc",
+      "clearOverrides": "Rétablir les valeurs de la fiche",
+      "customized": "Personnalisé"
     },
     "newsletter": {
       "title": "Abonnés à la newsletter",

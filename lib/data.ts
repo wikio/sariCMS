@@ -524,10 +524,13 @@ export async function getMenu(locale: string): Promise<Menu> {
 }
 
 export async function getHero(locale: string): Promise<HeroSlide[]> {
-  return fromCmsOrJson(locale, 'hero', [], async () => {
-    const rows = await cmsPublicList<Record<string, unknown>>('hero', locale);
-    return rows.length ? rows.map(mapHero) : null;
-  });
+  // Le slider est le premier visuel de la vitrine : le relire depuis l'API à
+  // chaque rendu évite de servir une ancienne image ou un ancien titre après
+  // une modification dans le module Hero. `cmsFetch` utilise déjà cache:no-store.
+  // Si l'API ne répond pas (ou n'a aucune fiche publiée), garder le repli JSON.
+  const rows = await cmsPublicList<Record<string, unknown>>('hero', locale);
+  if (rows.length) return rows.map(mapHero);
+  return loadData(locale, 'hero', []);
 }
 
 export async function getProducts(locale: string): Promise<Product[]> {
