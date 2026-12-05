@@ -155,6 +155,7 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
           const radius = config?.style?.radius ?? 16;
           const shadow = config?.style?.shadow !== false;
           const imageHeight = numberSetting(config, 'imageHeight', 400);
+          const imageSrc = itemField(item, 'image') || PLACEHOLDER[index % PLACEHOLDER.length].image;
           const media = (
             <div className={`w-full lg:w-1/2 ${imageOnRight ? 'reveal-right' : 'reveal-left'}`}>
               <div
@@ -165,7 +166,8 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
                     pose ses classes sur son conteneur, qui prend toute la place. */}
                 <div style={{ height: `${imageHeight}px` }}>
                   <ImageWithFallback
-                    src={itemField(item, 'image') || PLACEHOLDER[index % PLACEHOLDER.length].image}
+                    key={imageSrc}
+                    src={imageSrc}
                     alt={itemField(item, 'title') || t('title')}
                     className="w-full h-full"
                   />
