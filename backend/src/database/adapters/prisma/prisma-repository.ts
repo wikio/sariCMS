@@ -373,17 +373,19 @@ export class PrismaRepository<T extends BaseEntity> implements ICrudRepository<T
       code === 'P2022' ||
       /no such table|Unknown column|does(n'?t| not) exist in (this|the) (current )?database/i.test(message);
     if (missing) {
-      const objet = /\bcolumn\b/i.test(message) ? 'une colonne' : 'la table';
+      const column = /\bcolumn\s+[`'\"]([^`'\"]+)[`'\"]/i.exec(message)?.[1];
+      const table = /\btable\s+[`'\"]([^`'\"]+)[`'\"]/i.exec(message)?.[1];
+      const objet = column ? `la colonne « ${column} »` : table ? `la table « ${table} »` : 'une colonne ou une table';
       throw new Error(
         `${this.collection}: le schéma de cette base est plus ancien que le code — ${objet} ` +
-          `attendue est absente. Le rattrapage n'ajoute que ce qui manque : dans backend/, ` +
-          `« npm run db:schema-check » puis « npm run db:schema-fix ». Sans accès Node à la base, ` +
-          `jouez dans votre client SQL le fichier additif du dépôt qui crée cette table — ` +
-          `backend/sql/migrate-payment-records.mysql.sql pour un relevé d'encaissements, ` +
-          `backend/sql/migrate-coupons-taxes.mysql.sql pour coupons et taxes. ` +
-          `Deux pièges : « schema.mysql.sql » commence par des DROP, ne le jouez JAMAIS sur une base ` +
-          `peuplée ; et « prisma migrate deploy » refuse une base reprise hors Prisma, faute d'historique ` +
-          `_prisma_migrations. Le détail technique : ${message.split('\n')[0].slice(0, 200)}`,
+          `attendue est absente. Depuis backend/, exécutez « npm run db:schema-check » pour ` +
+          `identifier les écarts, puis, après sauvegarde et vérification, « npm run db:schema-fix ». ` +
+          `Si vous utilisez un client SQL, jouez uniquement le fichier additif ` +
+          `backend/sql/schema-sync.mysql.sql généré par db:schema-check : il est adapté à cette base ` +
+          `et n'ajoute que les tables ou colonnes manquantes. Ne jouez jamais ` +
+          `backend/sql/schema.mysql.sql sur une base peuplée : il contient des DROP. ` +
+          `N'utilisez pas non plus « prisma migrate deploy » sur une base reprise sans historique ` +
+          `_prisma_migrations. Détail technique : ${message.split('\n')[0].slice(0, 240)}`,
       );
     }
     if (code === 'P2023' || /invalid datetime|out of range for the type/i.test(message)) {

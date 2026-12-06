@@ -91,7 +91,7 @@ describe('PrismaRepository — colonnes de date', () => {
     expect(message).toContain('backend/sql/fix-zero-dates.mysql.sql');
   });
 
-  it('dit quelle migration jouer quand la table est absente de la base', () => {
+  it('oriente vers le rattrapage additif quand la table est absente de la base', () => {
     let message = '';
     try {
       r().explainReadError({
@@ -107,7 +107,8 @@ describe('PrismaRepository — colonnes de date', () => {
     // et pourquoi « prisma migrate deploy » n'est pas la réponse ici.
     expect(message).toContain('payment_records');
     expect(message).toContain('db:schema-fix');
-    expect(message).toContain('migrate-payment-records.mysql.sql');
+    expect(message).toContain('schema-sync.mysql.sql');
+    expect(message).not.toContain('migrate-payment-records.mysql.sql');
     expect(message).toContain('DROP');
     expect(message).toContain('migrate deploy');
     expect(message).not.toContain('at PrismaClient');
@@ -118,14 +119,16 @@ describe('PrismaRepository — colonnes de date', () => {
     try {
       r().explainReadError({
         code: 'P2022',
-        message: 'The column `u830983108_sari_cms.newsletter_subscribers.unsubscribeReason` does not exist in the current database.',
+        message: 'The column `sari_cms.hero_slides.eyebrow` does not exist in the current database.',
       });
     } catch (error) {
       message = (error as Error).message;
     }
     expect(message).toContain('plus ancien');
     expect(message).toContain('db:schema-check');
-    expect(message).toContain('unsubscribeReason');
+    expect(message).toContain('hero_slides.eyebrow');
+    expect(message).toContain('schema-sync.mysql.sql');
+    expect(message).not.toContain('migrate-coupons-taxes.mysql.sql');
   });
 
   it("relaie sans rien changer une erreur qui n'est pas une date", () => {
