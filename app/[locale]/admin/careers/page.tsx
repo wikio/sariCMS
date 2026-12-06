@@ -6,13 +6,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Briefcase, CalendarDays, Copy, Download, Eye, GitCompare, Layers, MapPin,
-  Plus, Users,
+  Plus, Trash2, Users,
 } from 'lucide-react';
 import PixelGridLoader from '@/components/admin/PixelGridLoader';
 import SearchField from '@/components/admin/SearchField';
 import Drawer from '@/components/admin/Drawer';
 import { useToast } from '@/components/admin/Toast';
-import { cmsAdminCreate } from '@/lib/cms-admin';
+import { cmsAdminCreate, cmsAdminDelete, cmsAdminList, cmsAdminUpdate } from '@/lib/cms-admin';
 import { slugify } from '@/lib/slugify';
 import ProcessFlow, { normalizeSteps } from '@/components/admin/ProcessFlow';
 import {
@@ -41,6 +41,8 @@ export default function AdminCareersPage() {
   const [draft, setDraft] = useState('');
   const [consult, setConsult] = useState<Offer | null>(null);
   const [duplicating, setDuplicating] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -107,6 +109,83 @@ export default function AdminCareersPage() {
     }
   };
 
+  const deleteOffer = async (offer: Offer) => {
+    const careerId = Number(offer.id);
+    if (Number.isFinite(careerId)) {
+      // Les candidatures sont placées en corbeille avant l'offre liée.
+      for (let page = 1; page <= 50; page += 1) {
+        const applications = await cmsAdminList<Record<string, unknown>>('applications', {
+          filter: JSON.stringify({ careerId }), page,
+        });
+        if (!applications.length) break;
+        await Promise.all(applications.map((application) => cmsAdminDelete('applications', String(application.id))));
+        if (applications.length < 100) break;
+      }
+    }
+    await cmsAdminDelete('careers', String(offer.id));
+  };
+
+  const removeOffer = async (offer: Offer) => {
+    if (!confirm(tCommon('confirmTrash'))) return;
+    try {
+      await deleteOffer(offer);
+      setOffers((previous) => previous.filter((row) => String(row.id) !== String(offer.id)));
+      setSelected((previous) => previous.filter((id) => id !== String(offer.id)));
+      showToast(tCommon('trashed'), 'success');
+    } catch {
+      showToast(tCommon('error'), 'error');
+    }
+  };
+
+  const runBulk = async (ids: string[], action: (id: string) => Promise<unknown>) => {
+    const results = await Promise.allSettled(ids.map(action));
+    const done = ids.filter((_, index) => results[index].status === 'fulfilled');
+    const firstError = results.find((result) => result.status === 'rejected');
+    return { done, failed: ids.length - done.length, firstError: firstError?.status === 'rejected' ? firstError.reason : null };
+  };
+
+  const bulkDelete = async () => {
+    if (!selected.length || !confirm(tCommon('bulkTrashConfirm', { count: selected.length }))) return;
+    setBulkBusy(true);
+    try {
+      const { done, failed } = await runBulk(selected, async (id) => {
+        const offer = offers.find((row) => String(row.id) === id);
+        if (!offer) throw new Error(`Offre introuvable: ${id}`);
+        await deleteOffer(offer);
+      });
+      if (done.length) {
+        setOffers((previous) => previous.filter((offer) => !done.includes(String(offer.id))));
+        setSelected((previous) => previous.filter((id) => !done.includes(id)));
+      }
+      if (failed) showToast(tCommon('bulkPartial', { done: done.length, failed }), 'error');
+      else showToast(tCommon('bulkTrashed'), 'success');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const bulkUpdateStatus = async (status: 'draft' | 'published' | 'archived') => {
+    if (!selected.length) return;
+    const label = statusLabel(status);
+    if (!confirm(tCommon('bulkStatusConfirm', { count: selected.length, status: label }))) return;
+    setBulkBusy(true);
+    try {
+      const { done, failed } = await runBulk(selected, (id) => cmsAdminUpdate('careers', id, { status }));
+      if (done.length) {
+        setOffers((previous) => previous.map((offer) => done.includes(String(offer.id)) ? { ...offer, status } : offer));
+        setSelected((previous) => previous.filter((id) => !done.includes(id)));
+      }
+      if (failed) showToast(tCommon('bulkPartial', { done: done.length, failed }), 'error');
+      else showToast(tCommon('bulkStatusDone', { count: done.length, status: label }), 'success');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const toggleOffer = (id: string) => setSelected((previous) => previous.includes(id)
+    ? previous.filter((selectedId) => selectedId !== id)
+    : [...previous, id]);
+
   return (
     <div className="space-y-4">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-3 ad-rise">
@@ -134,6 +213,20 @@ export default function AdminCareersPage() {
         <SearchField value={draft} onChange={setDraft} onSubmit={() => setQ(draft)} showSubmit placeholder={t("searchPlaceholder")} />
       </div>
 
+      {selected.length > 0 && (
+        <div className="ad-card p-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-bold">{tCommon('selected', { count: selected.length })}</span>
+          <span className="text-xs uppercase tracking-wider" style={{ color: 'var(--ad-muted)' }}>{tCommon('status')}</span>
+          {(['draft', 'published', 'archived'] as const).map((status) => (
+            <button key={status} type="button" className={`ad-btn ${status === 'published' ? 'ad-btn-primary' : 'ad-btn-ghost'}`} disabled={bulkBusy || selected.every((id) => offers.find((offer) => String(offer.id) === id)?.status === status)} onClick={() => bulkUpdateStatus(status)}>
+              {statusLabel(status)}
+            </button>
+          ))}
+          <button type="button" className="ad-btn ad-btn-danger" disabled={bulkBusy} onClick={bulkDelete}><Trash2 className="w-4 h-4" />{tCommon('trash')}</button>
+          <button type="button" className="ad-btn ad-btn-ghost ms-auto" disabled={bulkBusy} onClick={() => setSelected([])}>{tCommon('clearSelection')}</button>
+        </div>
+      )}
+
       {loading ? (
         <div className="ad-card"><PixelGridLoader label={t("loaderLabel")} /></div>
       ) : (
@@ -141,6 +234,7 @@ export default function AdminCareersPage() {
           <table className="ad-table min-w-[820px]">
             <thead>
               <tr>
+                <th><input type="checkbox" aria-label={tCommon('select')} checked={shown.length > 0 && shown.every((offer) => selected.includes(String(offer.id)))} onChange={(event) => setSelected(event.target.checked ? shown.map((offer) => String(offer.id)) : [])} /></th>
                 <th>{t("offer")}</th><th>{t("location")}</th><th>{t("type")}</th><th>{t("status")}</th><th>{t("candidates")}</th><th className="text-right">{t("actions")}</th>
               </tr>
             </thead>
@@ -149,6 +243,7 @@ export default function AdminCareersPage() {
                 const count = appsFor(o).length;
                 return (
                   <tr key={String(o.id)}>
+                    <td><input type="checkbox" aria-label={String(o.title)} checked={selected.includes(String(o.id))} onChange={() => toggleOffer(String(o.id))} /></td>
                     <td className="font-bold">{String(o.title)}</td>
                     <td className="text-sm" style={{ color: 'var(--ad-muted)' }}><span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{String(o.location || '—')}</span></td>
                     <td>{String(o.type || '—')}</td>
@@ -165,13 +260,14 @@ export default function AdminCareersPage() {
                         <Link href={`/${locale}/admin/applications/compare?offer=${encodeURIComponent(String(o.title))}`} className="ad-btn ad-btn-ghost" title={t("compareCandidates")}><GitCompare className="w-4 h-4" /> {t("compare")}</Link>
                         <button className="ad-btn ad-btn-icon ad-btn-ghost" title={t("exportApplications")} onClick={() => exportFor(o)}><Download className="w-4 h-4" /></button>
                         <Link href={`/${locale}/admin/careers/${o.id}`} className="ad-btn ad-btn-ghost">{t("editBtn")}</Link>
+                        <button type="button" className="ad-btn ad-btn-icon ad-btn-danger" title={tCommon('trash')} onClick={() => removeOffer(o)}><Trash2 className="w-4 h-4" /></button>
                       </div>
                     </td>
                   </tr>
                 );
               })}
               {shown.length === 0 && (
-                <tr><td colSpan={6} className="text-center py-10" style={{ color: 'var(--ad-muted)' }}>{t("noOffers")}</td></tr>
+                <tr><td colSpan={7} className="text-center py-10" style={{ color: 'var(--ad-muted)' }}>{t("noOffers")}</td></tr>
               )}
             </tbody>
           </table>
