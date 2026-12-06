@@ -198,6 +198,9 @@ function mapCareer(row: Record<string, unknown>): Career {
     locale: row.locale ? String(row.locale) : undefined,
     legacyId: row.legacyId ? String(row.legacyId) : undefined,
     parentId: row.parentId !== null && row.parentId !== undefined ? (row.parentId as number | string) : undefined,
+    slug: row.slug ? String(row.slug) : undefined,
+    status: row.status ? String(row.status) : undefined,
+    deletedAt: row.deletedAt ? String(row.deletedAt) : null,
     title: String(row.title ?? ''),
     type: String(row.type ?? ''),
     location: String(row.location ?? ''),
@@ -214,7 +217,6 @@ function mapCareer(row: Record<string, unknown>): Career {
     benefits: Array.isArray(row.benefits) ? (row.benefits as string[]) : undefined,
     contact: row.contact ? String(row.contact) : undefined,
     applyAuth: (row.applyAuth as Career['applyAuth']) || 'inherit',
-    slug: row.slug ? String(row.slug) : undefined,
   };
 }
 
@@ -653,11 +655,25 @@ export async function getEvents(locale: string): Promise<Event[]> {
   });
 }
 
+function isPublicCareer(row: { status?: unknown; deletedAt?: unknown }): boolean {
+  return String(row.status ?? '').trim().toLowerCase() === 'published'
+    && (row.deletedAt === undefined || row.deletedAt === null || row.deletedAt === '');
+}
+
 export async function getCareers(locale: string): Promise<Career[]> {
-  return fromCmsOrJson(locale, 'careers', [], async () => {
+  const cached = cacheGet(`${locale}_careers`);
+  if (cached !== undefined) return cached as Career[];
+
+  try {
+    // L'API publique est autoritaire : une liste vide signifie qu'il n'y a
+    // aucune offre publiée à afficher, pas qu'il faut ressortir le JSON local.
     const rows = await cmsPublicList<Record<string, unknown>>('careers', locale);
-    return rows.length ? rows.map(mapCareer) : null;
-  });
+    return cacheSet(locale, 'careers', rows.filter(isPublicCareer).map(mapCareer));
+  } catch {
+    // Repli hors ligne, soumis aux mêmes règles strictes de publication.
+    const local = await loadData<Career[]>(locale, 'careers', []);
+    return cacheSet(locale, 'careers', local.filter(isPublicCareer));
+  }
 }
 
 export async function getServices(locale: string): Promise<Service[]> {
@@ -999,7 +1015,7 @@ export async function getNewsById(locale: string, id: number | string): Promise<
 
 export async function getCareerById(locale: string, id: number | string): Promise<Career | null> {
   const remote = await cmsPublicOne<Record<string, unknown>>('careers', String(id), locale);
-  if (remote) return mapCareer(remote);
+  if (remote) return isPublicCareer(remote) ? mapCareer(remote) : null;
   const careers = await getCareers(locale);
   return careers.find((c) => matchesEntity(c, id)) || null;
 }

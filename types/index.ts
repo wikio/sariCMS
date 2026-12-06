@@ -260,6 +260,8 @@ export interface Career {
   legacyId?: string;
   parentId?: number | string | null;
   slug?: string;
+  status?: string;
+  deletedAt?: string | null;
   title: string;
   type: string;
   location: string;
