@@ -39,6 +39,7 @@ export type SyncResource = keyof typeof RESOURCES;
 
 /** Correspondance id local (numérique, historique) → id serveur. */
 const idMapKey = (resource: SyncResource) => `sari_sync_ids_${resource}`;
+const pendingDeletesKey = (resource: SyncResource) => `sari_sync_pending_deletes_${resource}`;
 
 function readIdMap(resource: SyncResource): Record<string, string> {
   if (typeof window === 'undefined') return {};
@@ -52,6 +53,19 @@ function readIdMap(resource: SyncResource): Record<string, string> {
 function writeIdMap(resource: SyncResource, map: Record<string, string>) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(idMapKey(resource), JSON.stringify(map));
+}
+
+function readPendingDeletes(resource: SyncResource): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    return JSON.parse(localStorage.getItem(pendingDeletesKey(resource)) || '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+function writePendingDeletes(resource: SyncResource, rows: Record<string, string>) {
+  if (typeof window !== 'undefined') localStorage.setItem(pendingDeletesKey(resource), JSON.stringify(rows));
 }
 
 /** Récupère toutes les pages (l'API plafonne `limit` à 100). */
@@ -163,6 +177,7 @@ function isOnAdminRoute(): boolean {
 
 /** Charge une ressource depuis l'API et remplit le cache local. */
 export async function pull(resource: SyncResource): Promise<Row[]> {
+  await flushPendingDeletes(resource);
   const rows = await fetchAll(resource);
   if (typeof window === 'undefined') return rows;
 
@@ -261,13 +276,43 @@ export async function push(resource: SyncResource, row: Row): Promise<void> {
 
 /** Réplique une suppression. */
 export async function remove(resource: SyncResource, localId: unknown): Promise<void> {
+  const key = String(localId);
+  const serverId = serverIdFor(resource, localId);
   try {
-    const serverId = serverIdFor(resource, localId);
     if (serverId) await cmsAdminFetch(`/${resource}/${serverId}`, { method: 'DELETE' });
-    syncedSnapshots[resource].delete(String(localId));
+    const map = readIdMap(resource);
+    delete map[key];
+    writeIdMap(resource, map);
+    const pending = readPendingDeletes(resource);
+    delete pending[key];
+    writePendingDeletes(resource, pending);
+    syncedSnapshots[resource].delete(key);
   } catch {
-    /* idem */
+    // Keep the server ID across reloads: the next pull retries before reading
+    // the collection, so a transient failure cannot resurrect a deleted row.
+    if (serverId) {
+      const pending = readPendingDeletes(resource);
+      pending[key] = serverId;
+      writePendingDeletes(resource, pending);
+    }
   }
+}
+
+async function flushPendingDeletes(resource: SyncResource): Promise<void> {
+  const pending = readPendingDeletes(resource);
+  for (const [localId, serverId] of Object.entries(pending)) {
+    try {
+      await cmsAdminFetch(`/${resource}/${serverId}`, { method: 'DELETE' });
+      delete pending[localId];
+      const map = readIdMap(resource);
+      delete map[localId];
+      writeIdMap(resource, map);
+      syncedSnapshots[resource].delete(localId);
+    } catch {
+      // Keep it pending and let the collection load proceed in offline mode.
+    }
+  }
+  writePendingDeletes(resource, pending);
 }
 
 /**
@@ -302,6 +347,22 @@ export function pushCollection(
     }
   }
 
+  const currentIds = new Set((rows as Row[]).map((row) => String(row.id)));
+  const removedIds: string[] = [];
+  if (previousJson) {
+    try {
+      const previousRows = JSON.parse(previousJson);
+      if (Array.isArray(previousRows)) {
+        for (const previous of previousRows as Row[]) {
+          const key = String(previous?.id ?? '');
+          if (key && !currentIds.has(key)) removedIds.push(key);
+        }
+      }
+    } catch {
+      // Ignore invalid previous cache; never infer deletions from malformed JSON.
+    }
+  }
+
   const dirty = (rows as Row[]).filter((row) => {
     const key = String(row.id);
     const serverId = serverIdFor(resource, row.id);
@@ -310,11 +371,14 @@ export function pushCollection(
     if (prev === undefined) return true;
     return payloadFingerprint(row) !== prev;
   });
-  if (!dirty.length) return;
+  if (!dirty.length && !removedIds.length) return;
 
   // Exécution différée à concurrence bornée : l'appelant n'attend pas le réseau
   // et on évite d'envoyer une rafale simultanée sur l'API.
   void (async () => {
+    // Les suppressions doivent aussi atteindre l'API, sinon pullAll() restaure
+    // les anciennes lignes depuis la base au prochain chargement.
+    await Promise.all(removedIds.map((id) => remove(resource, id)));
     const CONCURRENCY = 2;
     let index = 0;
     let stop = false;

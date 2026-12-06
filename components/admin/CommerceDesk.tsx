@@ -217,6 +217,14 @@ export default function CommerceDesk({ kind }: { kind: Kind }) {
     }
   }, [kind]);
 
+  useEffect(() => {
+    const refreshFromServer = () => {
+      setRows((kind === 'orders' ? loadOrders() : loadQuotes()) as Row[]);
+    };
+    window.addEventListener('sari-threads-changed', refreshFromServer);
+    return () => window.removeEventListener('sari-threads-changed', refreshFromServer);
+  }, [kind]);
+
   const persist = (next: Row[]) => {
     setRows(next);
     if (kind === 'orders') saveOrders(next as Order[]);

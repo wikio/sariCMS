@@ -51,6 +51,8 @@ export default function PeopleDesk({
   const [editing, setEditing] = useState<Person | null>(null);
   const [saving, setSaving] = useState(false);
   const [messageTo, setMessageTo] = useState<Person | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -103,11 +105,25 @@ export default function PeopleDesk({
     if (!confirm(t("confirmDelete", {singular}))) return;
     try {
       await cmsAdminDelete('users', id);
-      setRows((prev) => prev.filter((r) => r.id !== id));
+      setRows((prev) => prev.filter((r) => String(r.id) !== id));
       showToast(t("deleted"), 'success');
     } catch (err) {
       showToast(err instanceof CmsError ? err.message : tc('error'), 'error');
     }
+  };
+
+  const bulkDelete = async () => {
+    const ids = selected.filter((id) => shown.some((row) => String(row.id) === id));
+    if (!ids.length || !confirm(tc('bulkTrashConfirm', { count: ids.length }))) return;
+    setBulkBusy(true);
+    const results = await Promise.allSettled(ids.map((id) => cmsAdminDelete('users', id)));
+    const deleted = ids.filter((_, index) => results[index].status === 'fulfilled');
+    setRows((prev) => prev.filter((row) => !deleted.includes(String(row.id))));
+    setSelected((prev) => prev.filter((id) => !deleted.includes(id)));
+    const failed = ids.length - deleted.length;
+    if (failed) showToast(tc('bulkPartial', { done: deleted.length, failed }), 'error');
+    else showToast(tc('bulkTrashed'), 'success');
+    setBulkBusy(false);
   };
 
   const nameOf = (p: Person) => [p.firstName, p.lastName].filter(Boolean).join(' ') || p.email || '—';
@@ -131,6 +147,15 @@ export default function PeopleDesk({
         </div>
       </header>
 
+      {type === 'client' && selected.length > 0 && (
+        <div className="ad-card p-3 flex items-center justify-between gap-3 ad-rise">
+          <span className="text-sm font-bold">{tc('selected', { count: selected.length })}</span>
+          <button className="ad-btn ad-btn-danger" disabled={bulkBusy} onClick={bulkDelete}>
+            <Trash2 className="w-4 h-4" /> {tc('trash')}
+          </button>
+        </div>
+      )}
+
       <div className="ad-card p-3 space-y-3 ad-rise">
         <SearchField value={draft} onChange={setDraft} onSubmit={() => setQ(draft)} showSubmit placeholder={t("searchPlaceholder", {singular})} />
         <select className="ad-select sm:w-56" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -146,6 +171,7 @@ export default function PeopleDesk({
           <table className="ad-table min-w-[720px]">
             <thead>
               <tr>
+                {type === 'client' && <th><input type="checkbox" aria-label={tc('select')} checked={shown.length > 0 && shown.every((row) => row.id && selected.includes(String(row.id)))} onChange={(e) => setSelected(e.target.checked ? shown.flatMap((row) => row.id ? [String(row.id)] : []) : [])} /></th>}
                 <th>{t("name")}</th>
                 <th>{t("email")}</th>
                 <th>{type === 'candidate' ? t("position") : t("company")}</th>
@@ -157,6 +183,7 @@ export default function PeopleDesk({
             <tbody>
               {shown.map((p) => (
                 <tr key={String(p.id)}>
+                  {type === 'client' && <td><input type="checkbox" aria-label={nameOf(p)} disabled={!p.id} checked={Boolean(p.id && selected.includes(String(p.id)))} onChange={() => p.id && setSelected((prev) => prev.includes(String(p.id)) ? prev.filter((id) => id !== String(p.id)) : [...prev, String(p.id)])} /></td>}
                   <td className="font-bold">{nameOf(p)}</td>
                   <td className="text-sm" style={{ color: 'var(--ad-muted)' }}>{p.email}</td>
                   <td>{type === 'candidate' ? String(p.position || '—') : String(p.company || '—')}</td>
@@ -169,7 +196,7 @@ export default function PeopleDesk({
                   </td>
                 </tr>
               ))}
-              {shown.length === 0 && <tr><td colSpan={6} className="text-center py-10" style={{ color: 'var(--ad-muted)' }}>{t("noRecord", {singular})}</td></tr>}
+              {shown.length === 0 && <tr><td colSpan={type === 'client' ? 7 : 6} className="text-center py-10" style={{ color: 'var(--ad-muted)' }}>{t("noRecord", {singular})}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -177,6 +204,7 @@ export default function PeopleDesk({
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
           {shown.map((p) => (
             <article key={String(p.id)} className="ad-card p-4 space-y-2">
+              {type === 'client' && p.id && <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--ad-muted)' }}><input type="checkbox" checked={selected.includes(String(p.id))} onChange={() => setSelected((prev) => prev.includes(String(p.id)) ? prev.filter((id) => id !== String(p.id)) : [...prev, String(p.id)])} />{tc('select')}</label>}
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 flex items-center justify-center" style={{ background: 'color-mix(in srgb, var(--ad-accent) 16%, transparent)', color: 'var(--ad-accent)' }}>
                   <User className="w-4 h-4" />

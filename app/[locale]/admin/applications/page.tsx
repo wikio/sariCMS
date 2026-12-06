@@ -9,15 +9,12 @@ import {
 import { useToast } from '@/components/admin/Toast';
 import SearchField from '@/components/admin/SearchField';
 import Drawer from '@/components/admin/Drawer';
-import { DEMO_APPLICATIONS } from '@/lib/demo-seed';
 import {
   APP_STEPS, Application, candidateStats, downloadText, exportApplicationsCsv,
   groupByOffer, loadApplications, loadOffers, offerById, saveApplications, type Offer,
 } from '@/lib/recruitment';
 import { loadFlow, loadProgress, resumeUrl, type FlowProgress } from '@/lib/recruitment-flow';
 import DateText from '@/components/shared/DateText';
-
-const SEED: Application[] = DEMO_APPLICATIONS as Application[];
 
 export default function AdminApplicationsPage() {
   const locale = useLocale();
@@ -43,10 +40,12 @@ export default function AdminApplicationsPage() {
   const [bulkNote, setBulkNote] = useState('');
 
   useEffect(() => {
-    const stored = loadApplications();
-    // Le jeu de démonstration est un aperçu : ouvrir la page ne doit pas écrire en base.
-    setRows(stored.length ? stored : SEED);
+    const refreshApplications = () => setRows(loadApplications());
+    refreshApplications();
+    // AdminLayout republie cet événement après la synchronisation serveur.
+    window.addEventListener('sari-threads-changed', refreshApplications);
     loadOffers(locale).then(setOffers);
+    return () => window.removeEventListener('sari-threads-changed', refreshApplications);
   }, [locale]);
 
   const shown = useMemo(() => rows.filter((r) => {

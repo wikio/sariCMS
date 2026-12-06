@@ -418,54 +418,14 @@ export function loadQuotes(): Quote[] {
   if (!stored) {
     const seeded = backfillQuoteReferences(DEFAULT_QUOTES);
     if (typeof window !== 'undefined') localStorage.setItem(QUOTES_KEY, JSON.stringify(seeded));
-    return mergeWithCtxQuotes(seeded);
+    return seeded;
   }
   const parsed = backfillQuoteReferences(readJson<Quote[]>(QUOTES_KEY, DEFAULT_QUOTES).map((q) => ({
     ...q,
     total: Number(q.total) || 0,
     items: normalizeItems(q.items),
   })));
-  return mergeWithCtxQuotes(parsed);
-}
-
-function mergeWithCtxQuotes(quotes: Quote[]): Quote[] {
-  if (typeof window === 'undefined') return quotes;
-  try {
-    const ctxRaw = localStorage.getItem('sari_orders_ctx');
-    if (!ctxRaw) return quotes;
-    const ctxParsed = JSON.parse(ctxRaw);
-    if (!Array.isArray(ctxParsed) || !ctxParsed.length) return quotes;
-    const existingIds = new Set(quotes.map(q=> String(q.id)));
-    const toAdd: Quote[] = [];
-    for (const c of ctxParsed) {
-      if (!((c as any).isQuote || (c as any).status === 'quote_requested')) continue;
-      const idStr = String((c as any).id);
-      if (existingIds.has(idStr)) continue;
-      const ref = (c as any).code || nextCodeFor('quote', quotes.map(q=>q.reference||'').concat(toAdd.map(q=>q.reference||'')));
-      const qTotal = Number((c as any).grandTotal || (c as any).totalAmount || 0);
-      const qItems = Array.isArray((c as any).items) ? (c as any).items.map((it:any)=> ({ id: Number(it.id)||Date.now(), name: it.name, quantity: Number(it.quantity)||1, price: Number(String(it.price).replace(/[^0-9.]/g,''))||0, category: it.category })) : [];
-      const q: Quote = {
-        id: Number((c as any).id) || Date.now(),
-        client: (c as any).customerName || 'Client',
-        email: (c as any).customerEmail || '',
-        phone: (c as any).customerPhone || '',
-        company: (c as any).customerCompany || '',
-        date: (c as any).createdAt ? String((c as any).createdAt).slice(0,10) : new Date().toISOString().slice(0,10),
-        status: 'pending',
-        total: qTotal,
-        validity: '30 jours',
-        reference: ref,
-        items: qItems.length ? qItems : [{ id: 1, name: 'Devis', quantity: 1, price: qTotal }],
-        zone: (c as any).deliveryZone || (c as any).saleZone || '',
-        address: (c as any).deliveryAddress || '',
-        country: (c as any).country || '',
-      } as Quote;
-      toAdd.push(q);
-      existingIds.add(idStr);
-    }
-    if (toAdd.length) return [...toAdd, ...quotes];
-    return quotes;
-  } catch { return quotes; }
+  return parsed;
 }
 
 /** Attribue une référence auto-générée aux devis qui n'en ont pas encore. */

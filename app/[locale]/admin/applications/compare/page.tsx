@@ -6,13 +6,10 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowDown, ArrowLeft, ArrowUp, Download, FileText, GitCompare, Mail, Phone, Star } from 'lucide-react';
 import { useToast } from '@/components/admin/Toast';
-import { DEMO_APPLICATIONS } from '@/lib/demo-seed';
 import {
   APP_STEPS, Application, candidateStats, downloadText, exportApplicationsCsv, formatExperience,
   groupByOffer, loadApplications, loadOffers, offerById, saveApplications, statusRank, type Offer,
 } from '@/lib/recruitment';
-
-const SEED: Application[] = DEMO_APPLICATIONS as Application[];
 
 type SortKey = 'rank' | 'candidate' | 'experience' | 'date' | 'score' | 'status';
 
@@ -31,10 +28,11 @@ export default function CompareCandidatesPage() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   useEffect(() => {
-    const stored = loadApplications();
-    setRows(stored.length ? stored : SEED);
+    const refreshApplications = () => setRows(loadApplications());
+    refreshApplications();
+    window.addEventListener('sari-threads-changed', refreshApplications);
     loadOffers(locale).then(setOffers);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => window.removeEventListener('sari-threads-changed', refreshApplications);
   }, [locale]);
 
   useEffect(() => { if (offerParam) setOffer(offerParam); }, [offerParam]);

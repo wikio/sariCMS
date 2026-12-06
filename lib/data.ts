@@ -137,6 +137,7 @@ function mapProduct(row: Record<string, unknown>): Product {
     options: Array.isArray(row.options) ? (row.options as Product['options']) : undefined,
     catalogPdf: row.catalogPdf ? String(row.catalogPdf) : undefined,
     slug: row.slug ? String(row.slug) : undefined,
+    status: row.status ? String(row.status) : undefined,
   };
 }
 
@@ -541,10 +542,26 @@ export async function getHero(locale: string): Promise<HeroSlide[]> {
 }
 
 export async function getProducts(locale: string): Promise<Product[]> {
-  return fromCmsOrJson(locale, 'products', [], async () => {
+  const cacheKey = `${locale}_products`;
+  const cached = cacheGet(cacheKey);
+  if (cached !== undefined) return cached as Product[];
+
+  let products: Product[] | null = null;
+  try {
     const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
-    return rows.length ? rows.map(mapProduct) : null;
-  });
+    // Une réponse vide de l'API est autoritaire (aucun produit publié) ; le
+    // catalogue JSON ne sert de repli qu'en cas d'indisponibilité réseau.
+    products = rows.map(mapProduct);
+  } catch {
+    // En cas d'indisponibilité API, le catalogue JSON reste un repli hors ligne.
+  }
+  if (products === null) {
+    products = (await loadData<Product[]>(locale, 'products', [])).map((row) => ({ ...row }));
+  }
+  // Défense en profondeur : l'API est censée filtrer aussi, mais le fallback,
+  // un cache ancien ou une réponse publique mal configurée ne doit jamais
+  // exposer un produit explicitement brouillon, archivé ou non publié.
+  return cacheSet(locale, 'products', products.filter((product) => isPublished(product)));
 }
 
 export async function getNews(locale: string): Promise<News[]> {
@@ -948,7 +965,10 @@ export function invalidateCache(locale: string, key?: string): void {
 
 export async function getProductById(locale: string, id: number | string): Promise<Product | null> {
   const remote = await cmsPublicOne<Record<string, unknown>>('products', String(id), locale);
-  if (remote) return mapProduct(remote);
+  if (remote) {
+    const product = mapProduct(remote);
+    return isPublished(product) ? product : null;
+  }
   const products = await getProducts(locale);
   return products.find((p) => matchesEntity(p, id)) || null;
 }

@@ -123,10 +123,29 @@ export default function CmsList({ mod }: { mod: CmsModule }) {
     && Object.values(filters).every((v) => !v)
     && !(hasPublicationSort(mod) && (sortKey === 'publicationDate' || sortKey === 'id'));
 
+  const deleteCmsRow = async (id: string) => {
+    if (mod.key === 'careers') {
+      const careerId = Number(id);
+      if (Number.isFinite(careerId)) {
+        // L'API marque les lignes en corbeille (ne les efface pas physiquement).
+        // On applique la même suppression aux candidatures liées avant l'offre.
+        for (let page = 1; page <= 50; page += 1) {
+          const applications = await cmsAdminList<Record<string, unknown>>('applications', {
+            filter: JSON.stringify({ careerId }), page,
+          });
+          if (!applications.length) break;
+          await Promise.all(applications.map((application) => cmsAdminDelete('applications', String(application.id))));
+          if (applications.length < 100) break;
+        }
+      }
+    }
+    await cmsAdminDelete(mod.resource, id);
+  };
+
   const remove = async (id: string) => {
     if (!confirm(t("confirmTrash"))) return;
     try {
-      await cmsAdminDelete(mod.resource, id);
+      await deleteCmsRow(id);
       setRows((prev) => prev.filter((r) => r.id !== id));
       showToast(t("trashed"), 'success');
     } catch (err) {
@@ -220,7 +239,7 @@ export default function CmsList({ mod }: { mod: CmsModule }) {
     if (!selected.length || !confirm(t("bulkTrashConfirm", { count: selected.length }))) return;
     setBusy(true);
     try {
-      const { done, failed, firstError } = await runBulk(selected, (id) => cmsAdminDelete(mod.resource, id));
+      const { done, failed, firstError } = await runBulk(selected, deleteCmsRow);
       // On ne retire que les lignes réellement supprimées : les autres restent
       // visibles et sélectionnées, prêtes pour une nouvelle tentative.
       if (done.length) setRows((prev) => prev.filter((r) => !done.includes(String(r.id))));
