@@ -79,6 +79,28 @@ cardSurface.getContext('2d').drawImage(await loadImage(await renderSocialCard({
 })), 0, 0);
 assert.deepEqual([...cardSurface.getContext('2d').getImageData(0, 0, 1, 1).data], [22, 158, 201, 255], 'article photo reaches the square canvas edge without grey mat or rounded corners');
 
+const glassStyles = [
+  ['glass-collage', 'article'], ['glass-article-simple', 'article'],
+  ['glass-article-complex', 'article'], ['glass-event', 'event'],
+  ['glass-product-simple', 'product'], ['glass-product-complex', 'product'],
+];
+for (const [style, kind] of glassStyles) {
+  const glassTheme = convertThemeConfig({ style, primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF', glassLogoPosition: 'top-right', glassTitlePosition: 'bottom-left', glassSummaryPosition: 'auto' });
+  assert.ok(glassTheme.glassComposition, `${style} resolves to a glass composition`);
+  assert.equal(glassTheme.glassLogoPosition, 'top-right');
+  for (const [format, width, height] of editorialFormats) {
+    const png = await renderSocialCard({
+      kind, format, width, height, title: 'Nouveau centre de soins', summary: 'Une présentation pensée pour votre communauté.',
+      topic: 'Santé & innovation', date: '12 juin 2026', location: 'Montréal', author: 'Équipe SARI',
+      price: '2 450 DA', sku: 'SARI-2450', category: 'Imagerie', stock: 'Disponible',
+      image: testLogo, logo: testLogo, brand: 'Groupe Glass',
+      theme: { style, primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF', glassLogoPosition: 'top-right', glassTitlePosition: 'bottom-left', glassSummaryPosition: 'auto', glassBlur: 18 },
+    });
+    const rendered = await loadImage(png);
+    assert.deepEqual([rendered.width, rendered.height], [width, height], `${style}/${format} renders at the exact output dimensions`);
+  }
+}
+
 const referenceStyles = [
   ['carte-editoriale', 'article', { topic: 'Conseil & gestion', date: '2 décembre 2026' }],
   ['couverture-immersive', 'article', { topic: 'Achats hospitaliers', summary: 'Guide pratique d’achat.' }],

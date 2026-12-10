@@ -20,6 +20,12 @@ export const SOCIAL_STYLE_PRESETS = Object.freeze({
   'grille-plein-cadre': { grid: true, pixelAccents: false, fullBleed: true, gradientOverlay: true, gridOverlay: true, gridOpacity: 0.035, gridColor: 'foreground' },
   'sans-photo-blocs': { grid: false, pixelAccents: false, image: false, blockComposition: true },
   'sans-photo-minimal': { grid: false, pixelAccents: false, image: false, minimalComposition: true },
+  'glass-collage': { grid: false, pixelAccents: false, image: true, glassComposition: 'collage', background: '#0B6470', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', foreground: '#FFFFFF' },
+  'glass-article-simple': { grid: false, pixelAccents: false, image: true, glassComposition: 'article-simple', background: '#0B6470', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', foreground: '#FFFFFF' },
+  'glass-article-complex': { grid: false, pixelAccents: false, image: true, glassComposition: 'article-complex', background: '#0B6470', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', foreground: '#FFFFFF' },
+  'glass-event': { grid: false, pixelAccents: false, image: true, glassComposition: 'event', background: '#0B6470', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', foreground: '#FFFFFF' },
+  'glass-product-simple': { grid: false, pixelAccents: false, image: true, glassComposition: 'product-simple', background: '#0B6470', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', foreground: '#FFFFFF' },
+  'glass-product-complex': { grid: false, pixelAccents: false, image: true, glassComposition: 'product-complex', background: '#0B6470', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', foreground: '#FFFFFF' },
 });
 
 export const DEFAULT_THEME = Object.freeze({
