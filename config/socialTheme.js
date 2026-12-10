@@ -98,6 +98,7 @@ export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions
     glassTitlePosition: ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'].includes(siteTheme.glassTitlePosition) ? siteTheme.glassTitlePosition : 'bottom-left',
     glassSummaryPosition: ['auto', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'].includes(siteTheme.glassSummaryPosition) ? siteTheme.glassSummaryPosition : 'auto',
     glassBlur: Number.isFinite(Number(siteTheme.glassBlur)) ? clamp(Number(siteTheme.glassBlur), 0, 36) : 18,
+    glassLogoPanel: siteTheme.glassLogoPanel === true,
     editorialCard: styleConfig.editorialCard === true,
     immersiveCover: styleConfig.immersiveCover === true,
     eventCard: styleConfig.eventCard === true,

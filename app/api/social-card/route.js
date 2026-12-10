@@ -67,6 +67,9 @@ function requestInput(requestUrl, body = {}) {
     sku: read('sku'),
     category: read('category'),
     stock: read('stock'),
+    effect: read('effect'),
+    effectColor: read('effectColor'),
+    effectOpacity: Number(read('effectOpacity')) || 0,
     qrPosition: read('qrPosition'),
     url: read('url'),
     networks: networks.slice(0, 8),
@@ -131,7 +134,7 @@ async function resolveImage(value, request) {
 }
 
 function validateInput(input) {
-  const max = { kind: 48, format: 32, topic: 100, title: 240, summary: 1200, location: 160, date: 120, author: 64, icon: 48, number: 12, price: 64, priceLabel: 48, sku: 64, category: 80, stock: 48, url: 2048, brand: 80 };
+  const max = { kind: 48, format: 32, topic: 100, title: 240, summary: 1200, location: 160, date: 120, author: 64, icon: 48, number: 12, price: 64, priceLabel: 48, sku: 64, category: 80, stock: 48, effect: 32, effectColor: 16, url: 2048, brand: 80 };
   for (const [key, limit] of Object.entries(max)) {
     if (input[key] != null && String(input[key]).length > limit) throw new Error(`Le champ ${key} dépasse ${limit} caractères.`);
   }

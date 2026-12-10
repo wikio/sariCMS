@@ -129,7 +129,7 @@ const BARCODE_TYPES = ['code128', 'ean13', 'ean8', 'upca', 'upce', 'itf14', 'isb
 const LAYOUTS = [
   ['full', 'Image pleine page'], ['diagonal', 'Découpe diagonale'], ['split-left', 'Image à gauche · texte à droite'], ['split-right', 'Texte à gauche · image à droite'],
 ] as const;
-const EFFECTS = [['none', 'Aucun'], ['tint', 'Teinte'], ['screen', 'Écran'], ['multiply', 'Produit / Multiply'], ['soft-light', 'Lumière douce'], ['overlay', 'Superposition'], ['negative', 'Négatif']] as const;
+const EFFECTS = [['none', 'Aucun'], ['tint', 'Teinte'], ['screen', 'Écran'], ['multiply', 'Produit / Multiply'], ['soft-light', 'Lumière douce'], ['overlay', 'Superposition'], ['negative', 'Négatif'], ['glassmorphism', 'Glassmorphism · verre dépoli']] as const;
 const defaultLayout = (kind: SourceKind) => ['products', 'services', 'solutions'].includes(kind) ? 'split-left' : kind === 'events' ? 'diagonal' : 'full';
 const DEFAULT_COLORS = { bg: '#0B6470', bg2: '#169EC9', accent: '#0F9F6E', textColor: '#FFFFFF' };
 const SOCIAL_THEMES: Record<string, typeof DEFAULT_COLORS> = {
@@ -263,6 +263,7 @@ export default function SocialGraphicsStudio() {
   const [glassTitlePosition, setGlassTitlePosition] = useState('bottom-left');
   const [glassSummaryPosition, setGlassSummaryPosition] = useState('auto');
   const [glassBlur, setGlassBlur] = useState(18);
+  const [glassLogoPanel, setGlassLogoPanel] = useState(false);
   const [glassPalette, setGlassPalette] = useState<keyof typeof GLASS_PALETTES>('blue-green');
   const [customLogo, setCustomLogo] = useState('');
   const [customBrandTitle, setCustomBrandTitle] = useState('');
@@ -379,10 +380,13 @@ export default function SocialGraphicsStudio() {
           primary: colors.bg2, secondary: colors.accent, accent: colors.accent,
           background: colors.bg, foreground: colors.textColor,
           fontFamily: customFont.trim() || font, direction, locale: previewContentLocale,
-          glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur,
+          glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur, glassLogoPanel,
           transparent: false,
         }),
       });
+      params.set('effect', effect);
+      params.set('effectColor', effectColor);
+      params.set('effectOpacity', effectOpacity);
       const location = previewItem.location || previewItem.venue;
       if (formattedDate) params.set('date', formattedDate);
       if (previewItem.authorName) params.set('author', String(previewItem.authorName));
@@ -436,7 +440,7 @@ export default function SocialGraphicsStudio() {
     if (!showLogo) params.set('logo', 'none');
     else if (customLogo.trim()) params.set('logo', customLogo.trim());
     return `/api/v1/public/graphics/social/${encodeURIComponent(source)}/${encodeURIComponent(itemKey(previewItem))}?${params.toString()}`;
-  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur, customLogo, customTitle, customSubject, customIcon, customNumber, customPriceLabel, customSummary, customImage, sourceImage, brand]);
+  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur, glassLogoPanel, customLogo, customTitle, customSubject, customIcon, customNumber, customPriceLabel, customSummary, customImage, sourceImage, brand]);
 
   const qrPayload = useMemo(() => buildQrPayload(qrType, {
     url: qrData, text: qrData, name: qrName, organization: qrOrganization, title: qrTitle,
@@ -583,6 +587,7 @@ export default function SocialGraphicsStudio() {
               <label className="space-y-1 text-sm"><span className="font-semibold">Logo et marque</span><select className="ad-select w-full" value={glassLogoPosition} onChange={(event) => setGlassLogoPosition(event.target.value)}>{[['top-left','Haut gauche'],['top-right','Haut droite'],['bottom-left','Bas gauche'],['bottom-right','Bas droite'],['center','Centre']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
               <label className="space-y-1 text-sm"><span className="font-semibold">Titre</span><select className="ad-select w-full" value={glassTitlePosition} onChange={(event) => setGlassTitlePosition(event.target.value)}>{[['top-left','Haut gauche'],['top-right','Haut droite'],['bottom-left','Bas gauche'],['bottom-right','Bas droite'],['center','Centre']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
               <label className="space-y-1 text-sm"><span className="font-semibold">Description</span><select className="ad-select w-full" value={glassSummaryPosition} onChange={(event) => setGlassSummaryPosition(event.target.value)}>{[['auto','Avec le titre'],['top-left','Haut gauche'],['top-right','Haut droite'],['bottom-left','Bas gauche'],['bottom-right','Bas droite'],['center','Centre']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+              <label className="inline-flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={glassLogoPanel} onChange={(event) => setGlassLogoPanel(event.target.checked)} /> Fond verre dépoli derrière le logo (désactivé par défaut)</label>
               <label className="space-y-1 text-sm sm:col-span-3"><span className="flex justify-between font-semibold"><span>Intensité du flou de verre</span><span>{glassBlur} px</span></span><input className="w-full sm:max-w-sm" type="range" min="0" max="36" step="2" value={glassBlur} onChange={(event) => setGlassBlur(Number(event.target.value))} /></label>
             </div>}
             {theme === 'carte-service' && <label className="block space-y-1 rounded-lg border border-[var(--ad-line)] p-3 text-sm"><span className="font-semibold">Icône du modèle service</span><select className="ad-select w-full" value={customIcon} onChange={(event) => setCustomIcon(event.target.value)}><option value="">Utiliser l’icône de la fiche{contentIcon(previewItem) ? ` · ${contentIcon(previewItem)}` : ' · stethoscope par défaut'}</option><option value="__none__">Aucune icône</option>{SOCIAL_ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select><span className="text-xs opacity-70">Ce sélecteur est visible directement avec le modèle. L’icône sélectionnée est dessinée dans le PNG sans carré de fond.</span></label>}

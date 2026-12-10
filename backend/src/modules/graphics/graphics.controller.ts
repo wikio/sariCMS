@@ -37,7 +37,7 @@ export class GraphicsController {
   @ApiQuery({ name: 'titleY', required: false, description: 'Position verticale du titre en pourcentage (15 à 90)' })
   @ApiQuery({ name: 'subject', required: false, description: 'Badge de sujet/catégorie (notamment article)' })
   @ApiQuery({ name: 'layout', required: false, enum: ['full', 'split-left', 'split-right', 'diagonal'] })
-  @ApiQuery({ name: 'effect', required: false, enum: ['none', 'tint', 'negative', 'screen', 'multiply', 'soft-light', 'overlay'] })
+  @ApiQuery({ name: 'effect', required: false, enum: ['none', 'tint', 'negative', 'screen', 'multiply', 'soft-light', 'overlay', 'glassmorphism'] })
   @ApiQuery({ name: 'effectColor', required: false, description: 'Couleur du calque de teinte' })
   @ApiQuery({ name: 'effectOpacity', required: false, description: 'Opacité du calque de couleur, de 0 à 0.9' })
   @ApiQuery({ name: 'imageOpacity', required: false, description: 'Opacité de la photo, de 0 à 1' })

@@ -88,18 +88,32 @@ for (const [style, kind] of glassStyles) {
   const glassTheme = convertThemeConfig({ style, primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF', glassLogoPosition: 'top-right', glassTitlePosition: 'bottom-left', glassSummaryPosition: 'auto' });
   assert.ok(glassTheme.glassComposition, `${style} resolves to a glass composition`);
   assert.equal(glassTheme.glassLogoPosition, 'top-right');
+  assert.equal(glassTheme.glassLogoPanel, false, 'the glass logo backing is disabled by default');
+  assert.equal(convertThemeConfig({ style, glassLogoPanel: true }).glassLogoPanel, true, 'the glass logo backing can be enabled explicitly');
   for (const [format, width, height] of editorialFormats) {
     const png = await renderSocialCard({
       kind, format, width, height, title: 'Nouveau centre de soins', summary: 'Une présentation pensée pour votre communauté.',
       topic: 'Santé & innovation', date: '12 juin 2026', location: 'Montréal', author: 'Équipe SARI',
       price: '2 450 DA', sku: 'SARI-2450', category: 'Imagerie', stock: 'Disponible',
-      image: testLogo, logo: testLogo, brand: 'Groupe Glass',
+      image: testLogo, logo: testLogo, brand: 'Groupe Glass', includeQr: true, url: 'https://example.com/glass', qrPosition: 'bottom-right',
       theme: { style, primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF', glassLogoPosition: 'top-right', glassTitlePosition: 'bottom-left', glassSummaryPosition: 'auto', glassBlur: 18 },
     });
     const rendered = await loadImage(png);
     assert.deepEqual([rendered.width, rendered.height], [width, height], `${style}/${format} renders at the exact output dimensions`);
   }
 }
+const glassSample = {
+  kind: 'article', format: 'square', title: 'Visuel Glass', summary: 'Description avec verre dépoli.',
+  image: testLogo, logo: testLogo, brand: 'Groupe Glass',
+  theme: { style: 'glass-article-simple', primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF' },
+};
+const glassPlainLogo = await renderSocialCard(glassSample);
+const glassPanelLogo = await renderSocialCard({ ...glassSample, theme: { ...glassSample.theme, glassLogoPanel: true } });
+const glassWithQr = await renderSocialCard({ ...glassSample, includeQr: true, url: 'https://example.com/glass', qrPosition: 'bottom-right' });
+const glassmorphismEffect = await renderSocialCard({ ...glassSample, effect: 'glassmorphism' });
+assert.notDeepEqual(glassPlainLogo, glassPanelLogo, 'the logo glass panel is optional');
+assert.notDeepEqual(glassPlainLogo, glassWithQr, 'Glass compositions render a QR code when enabled');
+assert.notDeepEqual(glassPlainLogo, glassmorphismEffect, 'the glassmorphism effect increases the frosted blur');
 
 const referenceStyles = [
   ['carte-editoriale', 'article', { topic: 'Conseil & gestion', date: '2 décembre 2026' }],

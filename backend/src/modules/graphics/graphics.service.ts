@@ -279,7 +279,7 @@ export class GraphicsService {
     const layoutCandidates = ['full', 'split-left', 'split-right', 'diagonal'];
     const defaultLayout = ['products', 'services', 'solutions'].includes(resolved) ? 'split-left' : 'full';
     const layout = layoutCandidates.includes(String(query.layout)) ? String(query.layout) : defaultLayout;
-    const effectCandidates = ['none', 'tint', 'negative', 'screen', 'multiply', 'soft-light', 'overlay'];
+    const effectCandidates = ['none', 'tint', 'negative', 'screen', 'multiply', 'soft-light', 'overlay', 'glassmorphism'];
     const effect = effectCandidates.includes(String(query.effect)) ? String(query.effect) : 'none';
     const effectColor = hexColor(query.effectColor, accent);
     const effectOpacity = clamp(numeric(query.effectOpacity, 0.26), 0, 0.9);
@@ -304,13 +304,16 @@ export class GraphicsService {
     const photoClip = `<clipPath id="photoClip"><path d="${photoPath}"/></clipPath>`;
     const imageFilter = effect === 'negative'
       ? '<filter id="negative"><feComponentTransfer><feFuncR type="table" tableValues="1 0"/><feFuncG type="table" tableValues="1 0"/><feFuncB type="table" tableValues="1 0"/></feComponentTransfer></filter>'
-      : '';
+      : effect === 'glassmorphism'
+        ? '<filter id="glassmorphism"><feGaussianBlur stdDeviation="5"/></filter>'
+        : '';
     const gridMarkup = grid ? `<g opacity="0.16" stroke="${fg}" stroke-width="1"><path d="${Array.from({ length: Math.ceil(width / 80) + 1 }, (_, i) => `M${i * 80} 0V${height}`).join(' ')} ${Array.from({ length: Math.ceil(height / 80) + 1 }, (_, i) => `M0 ${i * 80}H${width}`).join(' ')}"/></g>` : '';
-    const imageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${bg}"/><stop offset="1" stop-color="${bg2}"/></linearGradient>${photoClip}${imageFilter}</defs><rect width="100%" height="100%" fill="url(#base)"/>${image ? `<image href="${image}" x="${photoX}" y="0" width="${photoWidth}" height="${height}" opacity="${imageOpacity}" preserveAspectRatio="xMidYMid slice" clip-path="url(#photoClip)" ${effect === 'negative' ? 'filter="url(#negative)"' : ''}/>` : ''}</svg>`;
+    const imageSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${bg}"/><stop offset="1" stop-color="${bg2}"/></linearGradient>${photoClip}${imageFilter}</defs><rect width="100%" height="100%" fill="url(#base)"/>${image ? `<image href="${image}" x="${photoX}" y="0" width="${photoWidth}" height="${height}" opacity="${imageOpacity}" preserveAspectRatio="xMidYMid slice" clip-path="url(#photoClip)" ${effect === 'negative' ? 'filter="url(#negative)"' : effect === 'glassmorphism' ? 'filter="url(#glassmorphism)"' : ''}/>` : ''}</svg>`;
     let background = await sharp(Buffer.from(imageSvg)).png().toBuffer();
-    if (image && ['tint', 'screen', 'multiply', 'soft-light', 'overlay'].includes(effect) && effectOpacity > 0) {
-      const tintSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>${photoClip}</defs><rect width="100%" height="100%" fill="${effectColor}" opacity="${effectOpacity}" clip-path="url(#photoClip)"/></svg>`;
-      const blend = effect === 'tint' ? 'over' : effect as 'screen' | 'multiply' | 'soft-light' | 'overlay';
+    if (image && ['tint', 'screen', 'multiply', 'soft-light', 'overlay', 'glassmorphism'].includes(effect) && effectOpacity > 0) {
+      const tintColor = effect === 'glassmorphism' ? '#FFFFFF' : effectColor;
+      const tintSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs>${photoClip}</defs><rect width="100%" height="100%" fill="${tintColor}" opacity="${effectOpacity}" clip-path="url(#photoClip)"/></svg>`;
+      const blend = effect === 'tint' || effect === 'glassmorphism' ? 'over' : effect as 'screen' | 'multiply' | 'soft-light' | 'overlay';
       background = await sharp(background).composite([{ input: Buffer.from(tintSvg), blend }]).png().toBuffer();
     }
     const regionStart = layout === 'split-left' ? Math.round(width * 0.47) : pad;
