@@ -1,5 +1,7 @@
 # API des cartes sociales
 
+> Cette API produit des images PNG aplaties; elle n’est pas un format d’édition de calques ou de chronologie. Pour la stratégie de gabarits administrables, l’édition Canvas, l’animation et les réglages audio, voir [Atelier social et animation](STUDIO-GRAPHIQUE-SOCIAL-ET-ANIMATION.md). Les tailles explicites disponibles dans ce renderer ne signifient pas que les formats de plateforme sont automatiquement remaquettés : vérifier l’aperçu pour chaque ratio.
+
 `GET` et `POST /api/social-card` retournent un PNG généré côté serveur par Canvas. Les tailles préréglées sont `square` (1080×1080), `portrait` (1080×1350), `landscape` (1200×630), `widescreen` (1600×900) et `story` (1080×1920). Une largeur/hauteur explicite peut remplacer le préréglage (320 à 2560 px). Les styles sont sélectionnables par `style` ou `theme.style` : `presse-immersive` (photo plein cadre, dégradé bas, sans grille ni pixels), `modular-grid`, `editorial-grid`, `blueprint-grid`, `grille-plein-cadre`, `sans-photo-blocs` et `sans-photo-minimal`. Les deux derniers désactivent l’image source; le premier compose une affiche en panneaux rectangulaires, le second privilégie la typographie avec une seule ligne d’accent.
 
 ## Exemple front-end

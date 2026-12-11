@@ -1,0 +1,213 @@
+# Atelier social et animation — état des lieux et proposition
+
+**Nature du document :** analyse d’architecture et plan de développement, pas une promesse de livraison de l’éditeur complet. Le document décrit les outils présents dans le dépôt et recommande comment les faire évoluer sans créer un second système de gabarits ni contourner la charte et les contrôles de sécurité.
+
+## Résumé et recommandation
+
+Ne pas remplacer l’Atelier graphique et ne pas transformer le lecteur de diaporama en éditeur vectoriel. Il vaut mieux réunir les outils autour d’un **contrat de gabarit déclaratif commun** : mêmes dimensions, jetons de thème, calques, règles de mise en page et, lorsqu’il s’agit d’une vidéo, une séquence d’animation. L’Atelier graphique reste l’éditeur de composition visuelle; un espace **Mouvement** spécialisé ajoute une chronologie et des contrôles audio.
+
+L’objectif est qu’un gabarit défini une fois puisse être :
+
+1. prévisualisé et adapté dans l’Atelier social;
+2. ouvert dans l’éditeur de calques pour un réglage fin;
+3. rendu en image pour une plateforme donnée;
+4. animé dans un lecteur avec une activation audio explicite;
+5. exporté vers un format réellement pris en charge, puis archivé dans la GED.
+
+**Décision recommandée :** réutiliser le moteur de l’Atelier graphique pour déplacer et éditer les éléments statiques, mais créer une chronologie de mouvement dédiée qui travaille sur les mêmes identifiants de calques. Éviter de maintenir trois compositions indépendantes pour le PNG, le canvas animé et le lecteur API.
+
+## Outils existants et limites actuelles
+
+| Outil | Ce qu’il fait aujourd’hui | Limite importante pour une édition cohérente |
+| --- | --- | --- |
+| `components/admin/SocialGraphicsStudio.tsx` et `/admin/media/social` | Choix du contenu, de la plateforme et de formats prédéfinis; styles, couleurs, image, alignement et positions numériques de titre/logo; QR/code-barres; aperçu et envoi vers Canvas. | Le visuel final de la carte est un rendu image. L’envoi de ce rendu dans Canvas ne transforme pas son titre, ses formes et son fond en calques éditables séparément. |
+| `config/socialTemplates.js`, `config/socialTheme.js`, `lib/canvasRenderer.js`, `/api/social-card` | Presets de style et de format, jetons de couleur, rendu PNG côté serveur et garde-fous de contraste/couleur. | La liste de styles est principalement définie dans le code et déployée avec l’application; ce n’est pas encore un catalogue complet que l’administrateur compose visuellement. |
+| `components/canvas/CanvasStudio.tsx` et `lib/canvas/*` | Éditeur statique à calques : texte, images, formes, traits, pinceau, couleurs/dégradés, dimensions personnalisées, import/export, historique et modèles GED. | Son document décrit une composition statique; il n’a pas de chronologie native par calque ni de contrat d’animation partagé avec le lecteur social. |
+| `public/canvas/templates/` et `GET/POST /api/admin/ged/templates` | Catalogue de gabarits de Canvas versionnés par fichier JSON et index; les gabarits peuvent contenir des zones modifiables. | Ces gabarits Fabric et les styles de `socialTemplates.js` sont deux familles différentes : un gabarit Canvas n’est pas automatiquement un style de carte ni un storyboard animé. |
+| `components/admin/SocialPublishingStudio.tsx`, `SocialAnimatedCanvas.tsx` et `/api/social-slideshow` | Composition multi-diapositive; transitions, effets de titre/texte, thèmes, délais, aléatoire; export navigateur WebM et lecteur HTML. Les pistes audio peuvent être stockées en GED pour le lecteur. | Le rendu animé utilise une composition et un moteur distincts du canvas Fabric. Le lecteur API consomme des cartes/images; il ne restitue pas encore un document de calques arbitraire Fabric. MP4 dépend de l’encodeur disponible. |
+
+Cette séparation explique pourquoi changer un preset ou une ambiance dans un outil ne met pas toujours à jour l’autre : les contrôles n’alimentent pas tous le même modèle de données ni le même moteur de rendu.
+
+### Parcours conseillé aujourd’hui
+
+- **Créer une carte de réseau rapidement :** Administration → Atelier social; choisir contenu, plateforme, format, thème et positions; vérifier l’aperçu puis enregistrer le rendu dans la GED.
+- **Déplacer ou ajouter des calques sur un visuel existant :** ouvrir le visuel dans Atelier graphique. À noter : si la source est un PNG déjà aplati, le texte qui y est dessiné ne peut pas être séparé; il faut repartir d’un gabarit à calques ou recréer les éléments.
+- **Créer un gabarit réutilisable pour l’Atelier graphique :** ouvrir une planche, modifier ses calques, puis Réglages/Exporter → « Publier comme gabarit ». Les gabarits livrés sont des JSON versionnés sous `public/canvas/templates/`.
+- **Créer un diaporama animé :** sélectionner et ordonner les diapositives, régler transitions, thèmes, animations, délais et audio; enregistrer les sources audio dans la GED pour qu’elles soient accessibles au lecteur API. Le lecteur démarre le son après une action de l’utilisateur.
+- **Ajouter une nouvelle composition de carte au rendu serveur :** aujourd’hui cela demande un changement de preset dans `config/socialTemplates.js`, les contrôles d’interface associés, un test du rendu et une mise en production. Ce n’est pas encore un workflow d’ajout sans code pour l’administrateur.
+
+## Architecture cible : un document de design, plusieurs rendus
+
+### Contrat de gabarit déclaratif
+
+Créer un schéma JSON versionné et validé, indépendant de Fabric et de Canvas2D. Les versions de schéma sont migrées explicitement; un document inconnu ou invalide doit être refusé avec un message lisible, pas exécuté comme du code.
+
+Exemple de structure indicative :
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "sari-article-carre",
+  "revision": 1,
+  "name": { "fr": "Article · carré", "en": "Article · square" },
+  "artboards": [
+    {
+      "id": "instagram-square",
+      "platform": "instagram",
+      "width": 1080,
+      "height": 1080,
+      "safeArea": { "top": 72, "right": 64, "bottom": 72, "left": 64 },
+      "layers": [
+        {
+          "id": "title",
+          "type": "text",
+          "binding": "content.title",
+          "frame": { "x": 8, "y": 62, "width": 84, "height": 20, "unit": "percent" },
+          "style": { "fontToken": "heading", "colorToken": "onSurface", "align": "start" },
+          "motion": { "enter": "rise", "exit": "fade", "durationMs": 500, "delayMs": 80 }
+        }
+      ]
+    }
+  ],
+  "theme": { "tokens": { "primary": "brand.primary", "surface": "brand.surface" } },
+  "timeline": { "slideDurationMs": 4000, "transition": "wipe", "transitionMs": 700 },
+  "audio": { "musicAsset": null, "loop": true, "volume": 0.35, "cues": [] }
+}
+```
+
+Les champs de l’exemple constituent une **proposition**, pas le contrat actuel du dépôt.
+
+### Calques et géométrie
+
+Types de calques prévus : texte lié à un champ de contenu, image/recadrage, forme, icône de catalogue, tracé libre et éventuellement bloc vectoriel simple. Chaque élément a un `id` stable, un ordre, une position, une taille, une rotation, une visibilité, un style et des contraintes.
+
+- Stocker les positions en fractions ou pourcentages du plan de travail, puis convertir en pixels au rendu. Les dimensions de sortie restent les dimensions exactes du profil plateforme.
+- Ajouter des ancrages et marges de sécurité; ne pas simplement étirer un carré en bannière. Chaque ratio peut avoir une variante du gabarit ou des règles de reflow testées.
+- Définir des limites sur les côtés, nombre de calques, points d’un tracé, nombre de polices et taille des images. Le moteur existant borne déjà le plan Canvas; ces limites doivent aussi s’appliquer au schéma partagé.
+- Les images doivent utiliser une référence GED ou une URL validée; elles ne doivent pas provoquer de récupération arbitraire côté serveur.
+
+### Thèmes de marque
+
+Ne pas recopier les couleurs SARI dans chaque gabarit. Résoudre les jetons sémantiques depuis une palette de marque partagée : `primary`, `secondary`, `accent`, `surface`, `onSurface`, `muted`, `success`, `warning`. Un thème peut fournir ses propres valeurs, mais le système doit vérifier leur validité et la lisibilité du texte sur le fond.
+
+Le rendu doit respecter les dimensions des plateformes, le sens RTL, la locale, les polices autorisées, les marges de sécurité et les limites de texte. Les modes clairs/sombres doivent calculer une couleur de texte de contraste; les couleurs personnalisées ne doivent pas pouvoir rendre un contenu illisible sans avertissement.
+
+### Chronologie d’animation et audio
+
+La chronologie doit distinguer clairement :
+
+- durée d’affichage de chaque diapositive;
+- durée de la transition et délai avant la transition;
+- animation d’entrée et de sortie de chaque calque;
+- effet global de transition entre diapositives;
+- pistes musicales (boucle, volume, fondus) et effets ponctuels synchronisés.
+
+Les animations sont des noms d’effets autorisés et des valeurs bornées — durée, délai, easing, direction — jamais des scripts, expressions ou CSS fourni par l’utilisateur. Le lecteur API doit obtenir les références audio publiques GED, afficher les commandes nécessaires et n’essayer aucun autoplay sonore. L’utilisateur peut régler une musique par défaut dans ses préférences de composition; le fichier lui-même reste une référence d’asset et non une donnée audio en base.
+
+## Éditeur recommandé
+
+### Ne pas dupliquer le Canvas
+
+Conserver l’Atelier graphique comme éditeur de **composition** et lui ajouter un mode/profil « Réseaux sociaux ». Réutiliser son moteur pour les opérations statiques déjà maîtrisées : glisser-déposer, sélection, calques, formes, traits, texte, recadrage, grille, guides, undo/redo, dimensions personnalisées et GED.
+
+Ajouter une chronologie dédiée à côté du canvas, plutôt que d’ajouter des notions de temps partout dans les composants du moteur statique. Elle modifie les propriétés de mouvement attachées aux mêmes `layer.id`; elle ne crée pas un deuxième objet de dessin.
+
+### Disposition de l’interface proposée
+
+1. **Rail outils :** sélection, texte, image/GED, formes, icônes SARI, tracé libre, ligne/flèche.
+2. **Plan central :** zone de travail à l’échelle, guides, safe area, grille, alignement, accrochage et aperçu plateforme.
+3. **Inspecteur :** position X/Y, largeur/hauteur, rotation, opacité, remplissage/dégradé, contour, typographie, ancrage, recadrage et ordre.
+4. **Chronologie (mode animé) :** rangées par calque et par diapositive, poignées de durée, apparition/disparition et marqueurs audio.
+5. **Catalogue :** sélectionner, prévisualiser, dupliquer, enregistrer comme brouillon, publier une révision et restaurer une révision précédente.
+
+Le glisser-déposer doit toujours rester possible par les champs numériques; prévoir undo/redo, clavier, focus visible, texte alternatif et contrôles accessibles. Une interaction « glisser » seule ne suffit pas pour un usage précis ou accessible.
+
+## Cycle de vie des modèles
+
+### Modèles intégrés
+
+- Les modèles fournis par SARI sont versionnés dans le dépôt, identifiés de façon stable et validés par tests.
+- Modifier un modèle publié crée une révision; ne pas changer silencieusement le rendu d’une publication déjà en file.
+- Chaque modèle expose les ratios et plateformes réellement couverts, les champs de contenu liés, les safe areas, les polices et les règles de contraste.
+
+### Modèles administrés
+
+- L’administrateur crée une copie d’un modèle existant, ajuste couleurs, position, taille et couches, puis enregistre un brouillon.
+- La validation contrôle le schéma, les références GED, les formats, les limites et le rendu de chaque ratio.
+- La publication exige une permission d’administration appropriée et conserve auteur, date, révision et historique.
+- Prévisualiser l’aperçu de contenu réel pour chaque format avant publication; pouvoir revenir à la version précédente.
+
+Les métadonnées de catalogue peuvent être partagées via le magasin CMS existant; les assets image/audio sont dans la GED. Un gabarit est public s’il est rendu publiquement ou référence des assets de `public/uploads`; aucun secret, jeton API ou document privé ne doit y être incorporé.
+
+## Sécurité, vie privée et cohérence du site
+
+1. **Pas de code arbitraire dans les modèles.** Aucun `eval`, script, URL `javascript:`, HTML libre, import de police distante ou CSS exécuté. Les formes et animations proviennent d’une liste contrôlée; les icônes sont des identifiants d’un registre.
+2. **Validation à chaque frontière.** Valider la version du schéma, les nombres finis, dimensions, points, palette, chaînes, nombre d’éléments et taille JSON côté client et serveur. Une validation UI seule n’est pas une protection.
+3. **Médias sûrs.** Filtrer par extension et signature réelle (magic bytes), type MIME et taille. Les appels réseau du renderer restent limités aux hôtes publics autorisés; éviter SSRF vers réseau privé, métadonnées cloud, `file:` ou `data:` non borné.
+4. **GED publique.** Un asset dans `public/uploads` est public et partageable; ne pas y téléverser une piste privée ou une donnée personnelle non destinée à diffusion. Les références aux fichiers ne remplacent pas les droits d’accès.
+5. **Secrets et API.** Les identifiants sociaux restent dans le coffre serveur chiffré; les gabarits et URL du lecteur ne contiennent jamais les jetons. Le lecteur n’est pas un canal d’automatisation de publication.
+6. **Rendu public.** Garder CSP, CORS, limitation de débit, bornes de durée et de dimensions. Les paramètres de l’URL de lecteur peuvent être journalisés par le navigateur, le proxy ou le serveur; ne pas y placer de texte confidentiel.
+7. **Audio/licences.** Garder l’asset et ses métadonnées de licence/source; proposer une validation éditoriale avant diffusion. L’audio du lecteur commence après un geste explicite de l’utilisateur, conformément aux règles des navigateurs.
+8. **Protection de marque.** Définir des jetons SARI et des marges non destructibles dans les modèles de marque; avertir lorsqu’un logo, texte ou contraste sort de la safe area.
+
+## Plan de développement proposé
+
+### Phase 0 — Contrat et inventaire
+
+- Définir le schéma `SocialTemplate` et ses règles de migration.
+- Établir la table de correspondance entre `SOCIAL_STYLE_PRESETS`, les modèles Canvas GED, les thèmes et les formats sociaux.
+- Ajouter un outil de validation CLI et des tests de rendu des presets existants; figer des images de référence pour détecter les régressions.
+
+**Critère d’acceptation :** les modèles actuels sont listés, avec formats, style, tokens et champs; la conversion vers le nouveau schéma est testée sans changement visuel inattendu.
+
+### Phase 1 — Catalogue unifié et édition statique
+
+- Charger les modèles sociaux dans le panneau Gabarits du Canvas.
+- Créer un modèle à calques plutôt qu’importer une image aplatie depuis SocialGraphicsStudio.
+- Éditer positions, dimensions personnalisées, couleurs, photos, texte, formes, icônes et tracés; enregistrer dans GED/CMS avec révisions.
+- Ajouter des profils de formats pour Instagram, Facebook, LinkedIn, YouTube, X et Pinterest sans supposer qu’ils partagent les mêmes ratios.
+
+**Critère d’acceptation :** un titre, une image, un logo et une forme provenant d’un modèle restent quatre calques distincts après enregistrement, réouverture, export et changement de format.
+
+### Phase 2 — Adaptation par plateforme et contrôle de marque
+
+- Définir une variante explicite ou des règles de reflow pour chaque ratio.
+- Montrer les safe areas, limites de caractères et zones réservées aux contrôles d’interface des plateformes.
+- Vérifier locales FR/EN/AR, RTL, polices, contraste et tailles de sortie.
+
+**Critère d’acceptation :** toutes les variantes prévues s’aperçoivent dans leur taille réelle, sans texte tronqué ni logo hors zone.
+
+### Phase 3 — Mouvement et lecteur
+
+- Ajouter timeline et contrôles d’entrée/sortie par calque; conserver le choix entre transition fixe et aléatoire.
+- Ajouter tempo, pause, durée de transition, musique en boucle, volume, fade-in/out et effets ponctuels.
+- Réutiliser le même document design pour l’aperçu Canvas et le lecteur API.
+- L’audio du lecteur est référencé par asset GED et nécessite un clic « Lecture/Activer le son »; le son ne doit pas être lancé silencieusement ni sans geste utilisateur.
+
+**Critère d’acceptation :** une même animation, palette et géométrie apparaissent dans l’aperçu, le lecteur API et l’export avec un écart temporel documenté.
+
+### Phase 4 — Exports robustes et exploitation
+
+- WebM navigateur comme chemin léger; MP4 uniquement si l’encodeur natif est disponible.
+- Si MP4 universel est exigé, évaluer un worker de rendu côté serveur avec FFmpeg maintenu, isolé, quotas, nettoyage des fichiers temporaires et surveillance mémoire. Ne pas exécuter FFmpeg avec arguments utilisateur non contrôlés.
+- Enregistrer les sorties dans la GED avec type/préfixe vidéo, format MIME, dimensions, durée et référence au modèle/révision.
+
+**Critère d’acceptation :** tests de compatibilité par navigateur, rendu de test audio/vidéo, interruption/échec propre, limites de taille et reprise d’export.
+
+## Tests de non-régression à maintenir
+
+- Importer, dupliquer, enregistrer, réouvrir et publier un modèle; vérifier le numéro de révision.
+- Parcourir les presets de chaque ratio et comparer le rendu serveur PNG au rendu Canvas.
+- Tester textes longs, absence d’image, images interdites, SVG hostile, polices manquantes et modèle JSON malformé.
+- Tester coordonnées/rotation, glisser-déposer, clavier, undo/redo, zoom, haute résolution et conversion RTL.
+- Tester l’absence d’autoplay, l’activation audio explicite, boucle, cue ponctuel, piste absente et CORS refusé.
+- Tester export WebM, disponibilité/absence de MP4 et enregistrement/réouverture GED.
+
+## Fichiers de référence
+
+- `components/admin/SocialGraphicsStudio.tsx` — atelier social de cartes et transfert vers Canvas.
+- `config/socialTemplates.js`, `config/socialTheme.js`, `lib/canvasRenderer.js` — préréglages et renderer de carte.
+- `components/canvas/CanvasStudio.tsx`, `lib/canvas/engine.ts`, `lib/canvas/document.ts` — éditeur statique Fabric et formats de document.
+- `public/canvas/templates/index.json`, `lib/ged/client.ts` — catalogue actuel de gabarits Canvas et persistance GED.
+- `components/admin/SocialPublishingStudio.tsx`, `components/admin/SocialAnimatedCanvas.tsx`, `app/api/social-slideshow/route.js` — composition animée, export et lecteur.
+- `docs/ATELIER-GRAPHIQUE.md`, `docs/social-card-api.md` — guide de l’éditeur et contrat de l’API image.

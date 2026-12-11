@@ -1,5 +1,7 @@
 # Atelier graphique (planches, GED et gabarits)
 
+> **Périmètre et évolution sociale/animée :** cet atelier est l’éditeur de composition statique à calques. Pour la distinction avec l’atelier social, les formats, le catalogue de modèles partagé et la proposition de chronologie/audio, voir [Atelier social et animation](STUDIO-GRAPHIQUE-SOCIAL-ET-ANIMATION.md). Les gabarits sociaux rendus en PNG ne deviennent pas des calques éditables lorsqu’on les importe : pour une composition modifiable, partir d’un gabarit Canvas.
+
 L'atelier dessine des visuels — post carré, story, bannière, affiche, carte de visite —
 et les range dans la **GED** avec leur JSON d'édition. Un seul écran, quatre entrées :
 
