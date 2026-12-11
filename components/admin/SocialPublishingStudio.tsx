@@ -13,7 +13,7 @@ import { entityUrl } from '@/lib/entity-url';
 import { cmsAdminFetch } from '@/lib/cms-admin';
 import { uploadGedAsset } from '@/lib/ged/client';
 
-type ContentRow = { id?: string | number; parentId?: string | number; legacyId?: string | number; slug?: string; title?: string; name?: string; shortDesc?: string; chapo?: string; category?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; gallery?: unknown; subtype?: string; locale?: string; status?: string };
+type ContentRow = { id?: string | number; parentId?: string | number; legacyId?: string | number; slug?: string; title?: string; name?: string; shortDesc?: string; chapo?: string; fullContent?: string; fullDesc?: string; content?: string; tags?: unknown; category?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; gallery?: unknown; subtype?: string; locale?: string; status?: string; [key: string]: unknown };
 type SourceKind = 'articles' | 'events' | 'products' | 'galleries';
 type RuleSourceKind = Exclude<SourceKind, 'galleries'>;
 type CredentialInfo = { platform: SocialPlatformId; source: string; configured: boolean; automatic: boolean; fields: Record<string, boolean> };
@@ -38,21 +38,31 @@ const VISUALS = [
 ] as const;
 const ANIMATION_THEMES = [['aurora', 'Aurore SARI'], ['mint', 'Menthe claire'], ['midnight', 'Bleu nuit'], ['warm', 'Corail & citron']] as const;
 
-function unwrap(value: unknown): unknown {
-  if (value && typeof value === 'object' && 'data' in value) return (value as { data: unknown }).data;
-  return value;
-}
-function records(value: unknown): ContentRow[] {
-  const result = unwrap(value);
-  if (Array.isArray(result)) return result as ContentRow[];
-  if (result && typeof result === 'object') {
-    const row = result as Record<string, unknown>;
-    for (const key of ['items', 'rows', 'results']) if (Array.isArray(row[key])) return row[key] as ContentRow[];
+function records(value: unknown, depth = 0): ContentRow[] {
+  if (depth > 6 || value == null) return [];
+  if (Array.isArray(value)) return value.filter((row) => row && typeof row === 'object') as ContentRow[];
+  if (typeof value !== 'object') return [];
+  const row = value as Record<string, unknown>;
+  for (const key of ['data', 'items', 'rows', 'results', 'records']) {
+    const nested = row[key];
+    if (Array.isArray(nested)) return nested.filter((item) => item && typeof item === 'object') as ContentRow[];
+    const found = records(nested, depth + 1);
+    if (found.length) return found;
   }
-  return [];
+  return ['id', 'slug', 'title', 'name'].some((key) => row[key] != null) ? [row as ContentRow] : [];
 }
 function rowKey(row: ContentRow): string { return String(row.id ?? row.slug ?? row.legacyId ?? ''); }
 function rowTitle(row: ContentRow): string { return String(row.title || row.name || row.slug || 'Contenu sans titre'); }
+function normalizeSearch(value: string): string { return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(); }
+function searchableRow(row: ContentRow): string {
+  return normalizeSearch([row.id, row.parentId, row.legacyId, row.slug, row.title, row.name, row.category, row.shortDesc, row.chapo, row.fullContent, row.fullDesc, row.content, row.tags, row.subtype]
+    .map((value) => {
+      if (value == null) return '';
+      if (Array.isArray(value)) return value.map(String).join(' ');
+      if (typeof value === 'object') return Object.values(value as Record<string, unknown>).map(String).join(' ');
+      return String(value);
+    }).join(' '));
+}
 function mediaUrls(value: unknown, depth = 0): string[] {
   if (depth > 5 || value == null) return [];
   if (typeof value === 'string') {
@@ -105,6 +115,8 @@ export default function SocialPublishingStudio() {
   const [contentRows, setContentRows] = useState<ContentRow[]>([]);
   const [contentKey, setContentKey] = useState('');
   const [contentSearch, setContentSearch] = useState('');
+  const [autocompleteRows, setAutocompleteRows] = useState<ContentRow[] | null>(null);
+  const [autocompleteLoading, setAutocompleteLoading] = useState(false);
   const [contentSearchOpen, setContentSearchOpen] = useState(false);
   const [contentLoading, setContentLoading] = useState(false);
   const [contentError, setContentError] = useState('');
@@ -143,12 +155,13 @@ export default function SocialPublishingStudio() {
   const transferSourceRef = useRef<SourceKind | null>(null);
 
   const activeSource = SOURCES.find((item) => item.id === source)!;
-  const selectedRow = contentRows.find((row) => rowKey(row) === contentKey);
+  const selectedRow = [...(autocompleteRows || []), ...contentRows].find((row) => rowKey(row) === contentKey);
   const filteredContentRows = useMemo(() => {
-    const query = contentSearch.trim().toLocaleLowerCase();
-    if (!query) return contentRows.slice(0, 30);
-    return contentRows.filter((row) => `${rowTitle(row)} ${row.slug || ''} ${row.category || ''}`.toLocaleLowerCase().includes(query)).slice(0, 30);
-  }, [contentRows, contentSearch]);
+    const query = normalizeSearch(contentSearch.trim());
+    const candidates = autocompleteRows ?? contentRows;
+    if (!query) return candidates.slice(0, 30);
+    return candidates.filter((row) => searchableRow(row).includes(query)).slice(0, 30);
+  }, [contentRows, autocompleteRows, contentSearch]);
   const activeSlides = useMemo(() => slides.length ? slides.slice(0, 12) : sourceImage ? [{ imageUrl: sourceImage, title, description: summary }] : [], [slides, sourceImage, title, summary]);
   const selectedPlatform = selectedPlatforms.includes(captionPlatform) ? captionPlatform : selectedPlatforms[0] || 'linkedin';
   const format = SOCIAL_PLATFORMS[selectedPlatform];
@@ -274,6 +287,42 @@ export default function SocialPublishingStudio() {
       .finally(() => { if (active) setContentLoading(false); });
     return () => { active = false; };
   }, [source, locale, activeSource.endpoint, activeSource.route]);
+
+  useEffect(() => {
+    const query = contentSearch.trim().replace(/^#/, '');
+    if (!query) return;
+    let active = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setAutocompleteLoading(true);
+      try {
+        const baseFilter = source === 'galleries' ? { subtype: 'gallery' } : {};
+        const requestRows = (params: URLSearchParams) => fetch(`/api/v1/public/${activeSource.endpoint}?${params.toString()}`, { cache: 'no-store', signal: controller.signal })
+          .then(async (response) => response.ok ? records(await response.json()) : []);
+        const searchParams = new URLSearchParams({ view: 'block', limit: '40', locale, search: query });
+        if (Object.keys(baseFilter).length) searchParams.set('filter', JSON.stringify(baseFilter));
+        const requests: Promise<ContentRow[]>[] = [requestRows(searchParams)];
+        if (/^\d+$/.test(query)) {
+          const params = new URLSearchParams({ view: 'block', limit: '10', locale, filter: JSON.stringify({ ...baseFilter, id: query }) });
+          requests.push(requestRows(params));
+          requests.push(fetch(`/api/v1/public/${activeSource.endpoint}/${encodeURIComponent(query)}?locale=${encodeURIComponent(locale)}`, { cache: 'no-store', signal: controller.signal })
+            .then(async (response) => response.ok ? records(await response.json()) : []));
+        }
+        const results = await Promise.allSettled(requests);
+        if (!active) return;
+        const localMatches = contentRows.filter((row) => searchableRow(row).includes(normalizeSearch(query)));
+        const combined = results.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
+        const unique = new Map<string, ContentRow>();
+        [...combined, ...localMatches].forEach((row, index) => unique.set(rowKey(row) || `match-${index}`, row));
+        setAutocompleteRows([...unique.values()]);
+      } catch {
+        if (active) setAutocompleteRows(contentRows.filter((row) => searchableRow(row).includes(normalizeSearch(query))));
+      } finally {
+        if (active) setAutocompleteLoading(false);
+      }
+    }, 220);
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, [source, locale, activeSource.endpoint, contentSearch, contentRows]);
 
   const saveSettings = useCallback(async (next: SocialPublishingSettings, success = 'Réglages enregistrés.') => {
     setSaving(true);
@@ -459,7 +508,7 @@ export default function SocialPublishingStudio() {
           <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-black">Composer une publication</h2><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setShowSettings((value) => !value)}><Settings2 className="h-4 w-4" /> Profils & modèles</button></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span className="font-semibold">Type de contenu</span><select className="ad-select w-full" value={source} onChange={(event) => changeSource(event.target.value as SourceKind)}>{SOURCES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-            <div className="relative space-y-1 text-sm"><label className="space-y-1" htmlFor="social-content-autocomplete"><span className="font-semibold">Rechercher un contenu{source === 'galleries' ? ' ou une galerie' : ''}</span><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" /><input id="social-content-autocomplete" className="ad-input w-full pl-9 pr-9" role="combobox" aria-autocomplete="list" aria-expanded={contentSearchOpen} aria-controls="social-content-listbox" autoComplete="off" value={contentSearch} onFocus={() => setContentSearchOpen(true)} onBlur={() => window.setTimeout(() => setContentSearchOpen(false), 160)} onChange={(event) => { setContentSearch(event.target.value); setContentKey(''); setContentSearchOpen(true); }} placeholder={contentLoading ? 'Chargement des contenus…' : 'Rechercher par titre, slug ou catégorie…'} /><button type="button" aria-label="Effacer la recherche" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 opacity-60 hover:opacity-100" onClick={() => { setContentSearch(''); setContentKey(''); setContentSearchOpen(true); }}><X className="h-4 w-4" /></button></div></label>{contentSearchOpen && <div id="social-content-listbox" role="listbox" className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-[var(--ad-line)] bg-[var(--ad-bg,var(--ad-card))] p-1 shadow-xl">{contentLoading ? <p className="p-3 text-xs opacity-70">Chargement…</p> : filteredContentRows.length ? filteredContentRows.map((row) => <button type="button" role="option" aria-selected={rowKey(row) === contentKey} key={rowKey(row)} className="block w-full rounded-md px-3 py-2 text-left hover:bg-black/5" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseContent(rowKey(row))}><span className="block truncate font-semibold">{rowTitle(row)}</span><span className="block truncate text-xs opacity-60">{row.slug || row.category || (source === 'galleries' ? 'Galerie' : row.status || '')}</span></button>) : <p className="p-3 text-xs opacity-70">Aucun résultat. Essayez un autre terme ou saisissez votre publication librement.</p>}</div>}{contentError && <span className="text-xs text-amber-700">{contentError} Vous pouvez saisir le post manuellement.</span>}</div>
+            <div className="relative space-y-1 text-sm"><label className="space-y-1" htmlFor="social-content-autocomplete"><span className="font-semibold">Rechercher un contenu{source === 'galleries' ? ' ou une galerie' : ''}</span><div className="ad-affix has-start end-1"><Search className="ad-affix-start h-4 w-4" /><input id="social-content-autocomplete" className="ad-input" role="combobox" aria-autocomplete="list" aria-expanded={contentSearchOpen} aria-controls="social-content-listbox" autoComplete="off" value={contentSearch} onFocus={() => setContentSearchOpen(true)} onBlur={() => window.setTimeout(() => setContentSearchOpen(false), 160)} onChange={(event) => { setContentSearch(event.target.value); setAutocompleteRows(null); setAutocompleteLoading(false); setContentKey(''); setContentSearchOpen(true); }} placeholder={contentLoading ? 'Chargement des contenus…' : 'Rechercher par ID, titre, mot-clé…'} /><span className="ad-affix-end"><button type="button" aria-label="Effacer la recherche" className="ad-affix-btn" onClick={() => { setContentSearch(''); setAutocompleteRows(null); setAutocompleteLoading(false); setContentKey(''); setContentSearchOpen(true); }}><X /></button></span></div></label>{contentSearchOpen && <div id="social-content-listbox" role="listbox" className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-[var(--ad-line)] bg-[var(--ad-bg,var(--ad-card))] p-1 shadow-xl">{contentLoading || autocompleteLoading ? <p className="p-3 text-xs opacity-70">{contentLoading ? 'Chargement des contenus…' : 'Recherche en cours…'}</p> : filteredContentRows.length ? filteredContentRows.map((row) => <button type="button" role="option" aria-selected={rowKey(row) === contentKey} key={rowKey(row)} className="block w-full rounded-md px-3 py-2 text-left hover:bg-black/5" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseContent(rowKey(row))}><span className="block truncate font-semibold">{rowTitle(row)}</span><span className="block truncate text-xs opacity-60">{row.slug || row.category || (source === 'galleries' ? 'Galerie' : row.status || '')}</span></button>) : <p className="p-3 text-xs opacity-70">Aucun résultat. Essayez un autre terme ou saisissez votre publication librement.</p>}</div>}{contentError && <span className="text-xs text-amber-700">{contentError} Vous pouvez saisir le post manuellement.</span>}</div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span className="font-semibold">Titre / accroche</span><input className="ad-input w-full" maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Titre du post" /></label>
