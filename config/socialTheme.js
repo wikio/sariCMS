@@ -83,6 +83,22 @@ export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions
   const grid = strictPress ? false : typeof siteTheme.grid === 'boolean' ? siteTheme.grid : styleConfig.grid;
   const pixelAccents = strictPress ? false : typeof siteTheme.pixelAccents === 'boolean' ? siteTheme.pixelAccents : styleConfig.pixelAccents;
   const gridColor = styleConfig.gridColor === 'secondary' ? secondary : styleConfig.gridColor === 'foreground' ? foreground : styleConfig.gridColor;
+  const rawVisualLayout = siteTheme.visualLayout && typeof siteTheme.visualLayout === 'object' ? siteTheme.visualLayout : {};
+  const rawBlocks = rawVisualLayout.blocks && typeof rawVisualLayout.blocks === 'object' ? rawVisualLayout.blocks : {};
+  const positions = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'];
+  const position = (value, fallback, allowAuto = false) => (allowAuto && value === 'auto') || positions.includes(value) ? value : fallback;
+  const bounded = (value, fallback, min, max) => Number.isFinite(Number(value)) ? clamp(Number(value), min, max) : fallback;
+  const visualLayout = {
+    blocks: Object.fromEntries(['image', 'logo', 'title', 'summary', 'topic', 'metadata'].map((key) => [key, typeof rawBlocks[key] === 'boolean' ? rawBlocks[key] : true])),
+    panelPosition: position(rawVisualLayout.panelPosition, 'bottom-left'),
+    summaryPosition: position(rawVisualLayout.summaryPosition, 'auto', true),
+    logoPosition: position(rawVisualLayout.logoPosition, 'top-right'),
+    textAlign: ['start', 'center', 'end'].includes(rawVisualLayout.textAlign) ? rawVisualLayout.textAlign : 'start',
+    panelShape: ['rounded', 'square', 'pill'].includes(rawVisualLayout.panelShape) ? rawVisualLayout.panelShape : 'rounded',
+    panelOpacity: bounded(rawVisualLayout.panelOpacity, 0.58, 0.15, 0.9),
+    titleScale: bounded(rawVisualLayout.titleScale, 1, 0.65, 1.6),
+    summaryScale: bounded(rawVisualLayout.summaryScale, 1, 0.65, 1.6),
+  };
 
   return {
     primary, secondary, accent, background, foreground, mode, fontFamily, style, direction,
@@ -99,6 +115,7 @@ export function convertThemeConfig(siteTheme = {}, format = 'square', dimensions
     glassSummaryPosition: ['auto', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'].includes(siteTheme.glassSummaryPosition) ? siteTheme.glassSummaryPosition : 'auto',
     glassBlur: Number.isFinite(Number(siteTheme.glassBlur)) ? clamp(Number(siteTheme.glassBlur), 0, 36) : 18,
     glassLogoPanel: siteTheme.glassLogoPanel === true,
+    visualLayout: siteTheme.visualLayout && typeof siteTheme.visualLayout === 'object' ? visualLayout : null,
     editorialCard: styleConfig.editorialCard === true,
     immersiveCover: styleConfig.immersiveCover === true,
     eventCard: styleConfig.eventCard === true,

@@ -39,6 +39,18 @@ export const SOCIAL_DEFAULT_DESIGN_COLORS = Object.freeze({
   foreground: '#FFFFFF',
 });
 
+export const SOCIAL_DEFAULT_DESIGN_LAYOUT = Object.freeze({
+  blocks: { image: true, logo: true, title: true, summary: true, topic: true, metadata: true },
+  panelPosition: 'bottom-left',
+  summaryPosition: 'auto',
+  logoPosition: 'top-right',
+  textAlign: 'start',
+  panelShape: 'rounded',
+  panelOpacity: 0.58,
+  titleScale: 1,
+  summaryScale: 1,
+});
+
 export function defaultSocialDesignVariants(publishingProfiles = []) {
   return [
     ...SOCIAL_STUDIO_VARIANTS,

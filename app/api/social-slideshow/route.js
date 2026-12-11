@@ -41,6 +41,7 @@ function safeThemeConfig(search, style) {
     secondary: color(requested.secondary, PALETTES[0].secondary),
     accent: color(requested.accent, PALETTES[0].accent),
     foreground: color(requested.foreground, PALETTES[0].foreground),
+    visualLayout: requested.visualLayout && typeof requested.visualLayout === 'object' ? requested.visualLayout : null,
     glassLogoPanel: false,
   };
 }

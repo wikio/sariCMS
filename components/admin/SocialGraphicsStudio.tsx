@@ -395,6 +395,7 @@ export default function SocialGraphicsStudio() {
           background: selectedUserDesign?.colors.background || colors.bg, foreground: selectedUserDesign?.colors.foreground || colors.textColor,
           fontFamily: customFont.trim() || font, direction, locale: previewContentLocale,
           glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur, glassLogoPanel,
+          visualLayout: selectedUserDesign?.layout,
           transparent: false,
         }),
       });
@@ -501,7 +502,7 @@ export default function SocialGraphicsStudio() {
       sourceType: source, sourceId: itemKey(previewItem), title: customTitle.trim() || String(previewItem.title || previewItem.name || ''),
       summary: customSummary.trim() || String(previewItem.shortDesc || previewItem.chapo || ''),
       sourceImage: customImage.trim() || sourceImage, sourceUrl: targetUrl, visualStyle: theme,
-      themeConfig: { primary: colors.bg2, secondary: colors.accent, accent: colors.accent, background: colors.bg, foreground: colors.textColor },
+      themeConfig: { primary: colors.bg2, secondary: colors.accent, accent: colors.accent, background: colors.bg, foreground: colors.textColor, visualLayout: selectedUserDesign?.layout },
       platform: primaryChannel,
     }));
     router.push(`/${locale}/admin/media/social/publishing?from=graphics`);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Film, Image as ImageIcon, LoaderCircle } from 'lucide-react';
+import type { SocialVisualLayout } from '@/lib/social-publishing';
 
 const THEMES: Record<string, { background: string; first: string; second: string; foreground: string }> = {
   aurora: { background: '#071B34', first: '#169EC9', second: '#0F9F6E', foreground: '#FFFFFF' },
@@ -20,7 +21,7 @@ const TRANSITION_LABELS: Record<SocialTransition, string> = {
 
 export default function SocialAnimatedCanvas({
   width, height, title, description, theme = 'aurora', seconds = 6, slides = [], transition = 'slide',
-  titleEffect = 'rise', descriptionEffect = 'fade', exitEffect = 'fade', template = 'glass-article-simple',
+  titleEffect = 'rise', descriptionEffect = 'fade', exitEffect = 'fade', template = 'glass-article-simple', visualLayout,
   gradientStart, gradientMiddle, gradientEnd, audioUrl, effectUrl, audioLoop = true, audioVolume = 0.65,
   effectVolume = 0.8, outputFormat = 'webm', randomTransitions = false, randomAmbiance = false, transitionDelay = 3, transitionDuration = 0.8, randomSeed = 0, onVideoReady,
 }: {
@@ -36,6 +37,7 @@ export default function SocialAnimatedCanvas({
   descriptionEffect?: SocialTextEffect;
   exitEffect?: SocialTextEffect;
   template?: string;
+  visualLayout?: SocialVisualLayout;
   gradientStart?: string;
   gradientMiddle?: string;
   gradientEnd?: string;
@@ -110,7 +112,7 @@ export default function SocialAnimatedCanvas({
       if (row && rows.length < maxLines) rows.push(row);
       return rows;
     };
-    const drawText = (ctx: CanvasRenderingContext2D, rows: string[], x: number, y: number, font: string, lineHeight: number, maxWidth: number, color: string, effect: SocialTextEffect, progress: number) => {
+    const drawText = (ctx: CanvasRenderingContext2D, rows: string[], x: number, y: number, font: string, lineHeight: number, maxWidth: number, color: string, effect: SocialTextEffect, progress: number, align: 'start' | 'center' | 'end' = 'start') => {
       const entering = Math.min(1, Math.max(0, progress / 0.22));
       const exiting = Math.min(1, Math.max(0, (progress - 0.8) / 0.2));
       const activeEffect = exiting > 0 ? exitEffect : effect;
@@ -122,7 +124,8 @@ export default function SocialAnimatedCanvas({
       if (activeEffect === 'drop') ctx.translate(0, -(1 - eased) * short * 0.07);
       if (activeEffect === 'zoom') { ctx.translate(x, y); ctx.scale(0.82 + eased * 0.18, 0.82 + eased * 0.18); ctx.translate(-x, -y); }
       if (activeEffect === 'blur') ctx.filter = `blur(${(1 - eased) * short * 0.018}px)`;
-      ctx.fillStyle = color; ctx.font = font; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      ctx.fillStyle = color; ctx.font = font; ctx.textBaseline = 'top'; ctx.textAlign = align === 'center' ? 'center' : align === 'end' ? 'right' : 'left';
+      const textX = align === 'center' ? x + maxWidth / 2 : align === 'end' ? x + maxWidth : x;
       let remaining = activeEffect === 'typewriter' ? Math.ceil(rows.join(' ').length * eased) : Infinity;
       for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
         let row = rows[rowIndex];
@@ -130,7 +133,7 @@ export default function SocialAnimatedCanvas({
           if (remaining <= 0) break;
           row = row.slice(0, remaining); remaining -= row.length;
         }
-        ctx.fillText(row, x, y + rowIndex * lineHeight, maxWidth);
+        ctx.fillText(row, textX, y + rowIndex * lineHeight, maxWidth);
       }
       ctx.restore();
     };
@@ -142,7 +145,8 @@ export default function SocialAnimatedCanvas({
       gradient.addColorStop(1, randomAmbiance ? framePalette.second : gradientEnd || '#0B3447');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, w, h);
-      const image = images[index];
+      const visibleBlocks = visualLayout?.blocks;
+      const image = visibleBlocks?.image === false ? null : images[index];
       if (image?.complete && image.naturalWidth > 0) {
         const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
         const imageW = image.naturalWidth * scale;
@@ -171,27 +175,48 @@ export default function SocialAnimatedCanvas({
       const eventCard = template === 'glass-event';
       const productCard = template.includes('product');
       const collageCard = template === 'glass-collage';
-      const panelY = immersive ? h * 0.52 : editorial ? h * 0.36 : eventCard ? h * 0.35 : productCard ? h * 0.49 : h * 0.43;
+      const defaultPanelY = immersive ? h * 0.52 : editorial ? h * 0.36 : eventCard ? h * 0.35 : productCard ? h * 0.49 : h * 0.43;
       const panelH = immersive ? h * 0.38 : editorial ? h * 0.5 : eventCard ? h * 0.47 : productCard ? h * 0.39 : h * 0.45;
-      const panelW = w - pad * 2;
-      ctx.beginPath(); ctx.roundRect(pad, panelY, panelW, panelH, editorial ? Math.max(4, short * 0.012) : collageCard ? Math.max(30, short * 0.08) : Math.max(22, short * 0.045));
-      ctx.fillStyle = editorial ? 'rgba(250,246,235,0.94)' : immersive ? 'rgba(4,16,30,0.34)' : collageCard ? 'rgba(4,16,30,0.38)' : eventCard ? 'rgba(4,16,30,0.7)' : productCard ? 'rgba(4,16,30,0.64)' : 'rgba(4,16,30,0.58)'; ctx.fill();
+      const panelW = (w - pad * 2) * 0.84;
+      const panelPosition = visualLayout?.panelPosition;
+      const panelX = panelPosition?.endsWith('right') ? w - pad - panelW : panelPosition === 'center' ? (w - panelW) / 2 : pad;
+      const panelY = panelPosition?.startsWith('top') ? pad : panelPosition === 'center' ? (h - panelH) / 2 : panelPosition?.startsWith('bottom') ? h - pad - panelH : defaultPanelY;
+      const radius = visualLayout?.panelShape === 'square' ? 0 : visualLayout?.panelShape === 'pill' ? Math.min(panelW, panelH) / 2 : editorial ? Math.max(4, short * 0.012) : collageCard ? Math.max(30, short * 0.08) : Math.max(22, short * 0.045);
+      ctx.beginPath(); ctx.roundRect(panelX, panelY, panelW, panelH, radius);
+      ctx.fillStyle = editorial ? 'rgba(250,246,235,0.94)' : immersive ? 'rgba(4,16,30,0.34)' : collageCard ? 'rgba(4,16,30,0.38)' : eventCard ? 'rgba(4,16,30,0.7)' : productCard ? 'rgba(4,16,30,0.64)' : 'rgba(4,16,30,0.58)'; ctx.globalAlpha = visualLayout?.panelOpacity ?? 0.58; ctx.fill(); ctx.globalAlpha = 1;
       ctx.strokeStyle = editorial ? 'rgba(10,30,45,0.24)' : eventCard ? `${framePalette.first}CC` : 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(1, short * 0.002); ctx.stroke();
-      if (collageCard || productCard) { ctx.fillStyle = framePalette.first; ctx.beginPath(); ctx.roundRect(pad, panelY, Math.max(7, short * 0.018), panelH, short * 0.01); ctx.fill(); }
-      if (eventCard) { ctx.fillStyle = framePalette.second; ctx.beginPath(); ctx.roundRect(pad + short * 0.04, panelY - short * 0.018, short * 0.19, short * 0.045, short * 0.02); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = `700 ${Math.max(12, short * 0.018)}px Arial, sans-serif`; ctx.textBaseline = 'middle'; ctx.fillText('ÉVÉNEMENT', pad + short * 0.055, panelY + short * 0.004); }
-      const titleText = String(frame.title || title || 'Votre actualité');
-      const bodyText = String(frame.description || description || 'Votre message adapté à chaque réseau social.');
-      const titleSize = Math.max(28, Math.round(short * 0.078));
-      const bodySize = Math.max(16, Math.round(titleSize * 0.38));
-      const x = pad + panelW * 0.09;
+      if (collageCard || productCard) { ctx.fillStyle = framePalette.first; ctx.beginPath(); ctx.roundRect(panelX, panelY, Math.max(7, short * 0.018), panelH, short * 0.01); ctx.fill(); }
+      if (eventCard) { ctx.fillStyle = framePalette.second; ctx.beginPath(); ctx.roundRect(panelX + short * 0.04, panelY - short * 0.018, short * 0.19, short * 0.045, short * 0.02); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = `700 ${Math.max(12, short * 0.018)}px Arial, sans-serif`; ctx.textBaseline = 'middle'; ctx.fillText('ÉVÉNEMENT', panelX + short * 0.055, panelY + short * 0.004); }
+      const blocks = visualLayout?.blocks;
+      const titleText = blocks?.title === false ? '' : String(frame.title || title || 'Votre actualité');
+      const bodyText = blocks?.summary === false ? '' : String(frame.description || description || 'Votre message adapté à chaque réseau social.');
+      const titleSize = Math.max(28, Math.round(short * 0.078 * (visualLayout?.titleScale ?? 1)));
+      const bodySize = Math.max(16, Math.round(titleSize * 0.38 * (visualLayout?.summaryScale ?? 1)));
+      const x = panelX + panelW * 0.09;
       const maxW = panelW * 0.82;
       const titleRows = maxTextLines(ctx, titleText, maxW, `800 ${titleSize}px Inter, Arial, sans-serif`, h > w ? 3 : 2);
       const bodyRows = maxTextLines(ctx, bodyText, maxW, `400 ${bodySize}px Inter, Arial, sans-serif`, 3);
       const foreground = editorial ? '#182B3B' : framePalette.foreground;
-      drawText(ctx, titleRows, x, panelY + panelH * 0.16, `800 ${titleSize}px Inter, Arial, sans-serif`, titleSize * 1.16, maxW, foreground, titleEffect, slideProgress);
-      drawText(ctx, bodyRows, x, panelY + panelH * 0.16 + titleRows.length * titleSize * 1.2 + bodySize * 0.7, `400 ${bodySize}px Inter, Arial, sans-serif`, bodySize * 1.35, maxW, editorial ? '#344A56' : foreground, descriptionEffect, slideProgress);
-      ctx.fillStyle = framePalette.first; ctx.beginPath(); ctx.arc(w - pad * 1.25, h * 0.16, short * 0.028, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = framePalette.second; ctx.beginPath(); ctx.arc(w - pad * 2.3, h * 0.16, short * 0.012, 0, Math.PI * 2); ctx.fill();
+      const align = visualLayout?.textAlign || 'start';
+      if (titleRows.length) drawText(ctx, titleRows, x, panelY + panelH * 0.16, `800 ${titleSize}px Inter, Arial, sans-serif`, titleSize * 1.16, maxW, foreground, titleEffect, slideProgress, align);
+      if (bodyRows.length) {
+        if (visualLayout?.summaryPosition && visualLayout.summaryPosition !== 'auto') {
+          const summaryH = Math.max(short * 0.14, bodyRows.length * bodySize * 1.6 + short * 0.06);
+          const summaryW = w * 0.72;
+          const summaryX = visualLayout.summaryPosition.endsWith('right') ? w - pad - summaryW : visualLayout.summaryPosition === 'center' ? (w - summaryW) / 2 : pad;
+          const summaryY = visualLayout.summaryPosition.startsWith('top') ? pad : visualLayout.summaryPosition === 'center' ? (h - summaryH) / 2 : h - pad - summaryH;
+          ctx.beginPath(); ctx.roundRect(summaryX, summaryY, summaryW, summaryH, radius);
+          ctx.fillStyle = editorial ? 'rgba(250,246,235,0.94)' : 'rgba(4,16,30,0.58)'; ctx.globalAlpha = visualLayout.panelOpacity ?? 0.58; ctx.fill(); ctx.globalAlpha = 1;
+          ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(1, short * 0.002); ctx.stroke();
+          drawText(ctx, bodyRows, summaryX + summaryW * 0.09, summaryY + short * 0.045, `400 ${bodySize}px Inter, Arial, sans-serif`, bodySize * 1.35, summaryW * 0.82, foreground, descriptionEffect, slideProgress, align);
+        } else {
+          drawText(ctx, bodyRows, x, panelY + panelH * 0.16 + titleRows.length * titleSize * 1.2 + bodySize * 0.7, `400 ${bodySize}px Inter, Arial, sans-serif`, bodySize * 1.35, maxW, editorial ? '#344A56' : foreground, descriptionEffect, slideProgress, align);
+        }
+      }
+      if (blocks?.logo !== false) {
+        ctx.fillStyle = framePalette.first; ctx.beginPath(); ctx.arc(w - pad * 1.25, h * 0.16, short * 0.028, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = framePalette.second; ctx.beginPath(); ctx.arc(w - pad * 2.3, h * 0.16, short * 0.012, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
       const dotGap = short * 0.025;
       const dotStart = w / 2 - ((frames.length - 1) * dotGap) / 2;
@@ -265,7 +290,7 @@ export default function SocialAnimatedCanvas({
     const render = (now: number) => { drawAt((now - start) / 1000); animation = requestAnimationFrame(render); };
     animation = requestAnimationFrame(render);
     return () => { cancelAnimationFrame(animation); posterRef.current = () => undefined; };
-  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, gradientStart, gradientMiddle, gradientEnd, randomAmbiance, frameThemes, frameTransitions, transitionDelay, transitionDuration]);
+  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, visualLayout, gradientStart, gradientMiddle, gradientEnd, randomAmbiance, frameThemes, frameTransitions, transitionDelay, transitionDuration]);
 
   const exportPoster = useCallback(() => {
     const canvas = canvasRef.current;

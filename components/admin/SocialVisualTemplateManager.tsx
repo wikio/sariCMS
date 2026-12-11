@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS, SOCIAL_STUDIO_VARIANTS } from '@/config/socialVisualDesigns.js';
-import type { SocialDesignVariant, SocialVisualDesign } from '@/lib/social-publishing';
+import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS, SOCIAL_DEFAULT_DESIGN_LAYOUT, SOCIAL_STUDIO_VARIANTS } from '@/config/socialVisualDesigns.js';
+import type { SocialDesignVariant, SocialVisualDesign, SocialVisualLayout } from '@/lib/social-publishing';
 
 type PublishingProfile = { id: string; label: string; width: number; height: number };
 type Props = {
@@ -33,6 +33,7 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
       name: `${label} · copie`,
       style,
       colors: { ...SOCIAL_DEFAULT_DESIGN_COLORS },
+      layout: { ...SOCIAL_DEFAULT_DESIGN_LAYOUT, blocks: { ...SOCIAL_DEFAULT_DESIGN_LAYOUT.blocks } },
       variants: profiles.map((variant) => ({ ...variant })),
       updatedAt: new Date().toISOString(),
     };
@@ -43,13 +44,13 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
 
   const cloneDesign = (source: SocialVisualDesign) => {
     const id = newId(source.name);
-    setDraft({ ...source, id, name: `${source.name} · copie`, variants: source.variants.map((variant) => ({ ...variant })), updatedAt: new Date().toISOString() });
+    setDraft({ ...source, id, name: `${source.name} · copie`, layout: { ...source.layout, blocks: { ...source.layout.blocks } }, variants: source.variants.map((variant) => ({ ...variant })), updatedAt: new Date().toISOString() });
     setEditingId(id);
     setError('');
   };
 
   const editDesign = (design: SocialVisualDesign) => {
-    setDraft({ ...design, colors: { ...design.colors }, variants: design.variants.map((variant) => ({ ...variant })) });
+    setDraft({ ...design, colors: { ...design.colors }, layout: { ...design.layout, blocks: { ...design.layout.blocks } }, variants: design.variants.map((variant) => ({ ...variant })) });
     setEditingId(design.id);
     setError('');
   };
@@ -85,11 +86,16 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
     setDraft({ ...draft, variants: draft.variants.map((variant, position) => position === index ? { ...variant, ...changes } : variant) });
   };
 
+  const updateLayout = <K extends keyof SocialVisualLayout,>(key: K, value: SocialVisualLayout[K]) => {
+    if (!draft) return;
+    setDraft({ ...draft, layout: { ...draft.layout, [key]: value } });
+  };
+
   return (
     <section className="ad-card space-y-4 p-4" aria-labelledby="social-design-library-title">
       <div>
         <h2 id="social-design-library-title" className="text-lg font-black">Bibliothèque des modèles visuels</h2>
-        <p className="text-sm opacity-75">Les modèles intégrés restent disponibles. Clonez-en un pour créer une copie renommable, modifier sa palette et enregistrer ses dimensions par format; la copie apparaîtra dans les deux ateliers.</p>
+        <p className="text-sm opacity-75">Les modèles intégrés restent disponibles. Clonez-en un pour créer une copie, puis modifiez les blocs affichés, leur disposition, leur forme, la palette et les dimensions par format. La même mise en page alimente les rendus sociaux et le canvas animé.</p>
       </div>
       {error && <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800">{error}</p>}
       {draft && editingId && <div className="space-y-4 rounded-xl border border-[var(--ad-accent)] p-4">
@@ -99,6 +105,17 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
           <label className="space-y-1 text-sm"><span>Style de départ</span><select className="ad-select w-full" value={draft.style} onChange={(event) => setDraft({ ...draft, style: event.target.value })}>{SOCIAL_BASE_DESIGNS.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}</select></label>
         </div>
         <fieldset className="grid gap-3 rounded-lg border border-[var(--ad-line)] p-3 sm:grid-cols-5"><legend className="px-1 text-sm font-semibold">Palette du modèle</legend>{(['background', 'primary', 'secondary', 'accent', 'foreground'] as const).map((token) => <label className="flex items-center gap-2 text-xs" key={token}><input type="color" value={draft.colors[token]} onChange={(event) => setDraft({ ...draft, colors: { ...draft.colors, [token]: event.target.value } })} /><span>{token}</span></label>)}</fieldset>
+        <fieldset className="space-y-3 rounded-lg border border-[var(--ad-line)] p-3"><legend className="px-1 text-sm font-semibold">Blocs de contenu · afficher / masquer</legend><div className="flex flex-wrap gap-x-5 gap-y-2">{([['image', 'Image'], ['logo', 'Logo / marque'], ['title', 'Titre'], ['summary', 'Résumé'], ['topic', 'Sujet / catégorie'], ['metadata', 'Date, lieu et détails']] as const).map(([key, label]) => <label className="inline-flex items-center gap-2 text-sm" key={key}><input type="checkbox" checked={draft.layout.blocks[key]} onChange={(event) => updateLayout('blocks', { ...draft.layout.blocks, [key]: event.target.checked })} />{label}</label>)}</div></fieldset>
+        <fieldset className="grid gap-3 rounded-lg border border-[var(--ad-line)] p-3 sm:grid-cols-2"><legend className="px-1 text-sm font-semibold">Disposition et forme des blocs</legend>
+          <label className="space-y-1 text-sm"><span>Bloc principal</span><select className="ad-select w-full" value={draft.layout.panelPosition} onChange={(event) => updateLayout('panelPosition', event.target.value as SocialVisualLayout['panelPosition'])}>{[['top-left','Haut gauche'],['top-right','Haut droite'],['bottom-left','Bas gauche'],['bottom-right','Bas droite'],['center','Centre']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="space-y-1 text-sm"><span>Résumé</span><select className="ad-select w-full" value={draft.layout.summaryPosition} onChange={(event) => updateLayout('summaryPosition', event.target.value as SocialVisualLayout['summaryPosition'])}>{[['auto','Dans le bloc principal'],['top-left','Haut gauche'],['top-right','Haut droite'],['bottom-left','Bas gauche'],['bottom-right','Bas droite'],['center','Centre']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="space-y-1 text-sm"><span>Logo / marque</span><select className="ad-select w-full" value={draft.layout.logoPosition} onChange={(event) => updateLayout('logoPosition', event.target.value as SocialVisualLayout['logoPosition'])}>{[['top-left','Haut gauche'],['top-right','Haut droite'],['bottom-left','Bas gauche'],['bottom-right','Bas droite'],['center','Centre']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="space-y-1 text-sm"><span>Forme du panneau</span><select className="ad-select w-full" value={draft.layout.panelShape} onChange={(event) => updateLayout('panelShape', event.target.value as SocialVisualLayout['panelShape'])}><option value="rounded">Arrondi</option><option value="square">Carré</option><option value="pill">Capsule</option></select></label>
+          <label className="space-y-1 text-sm"><span>Alignement du texte</span><select className="ad-select w-full" value={draft.layout.textAlign} onChange={(event) => updateLayout('textAlign', event.target.value as SocialVisualLayout['textAlign'])}><option value="start">Début de ligne</option><option value="center">Centré</option><option value="end">Fin de ligne</option></select></label>
+          <label className="space-y-1 text-sm"><span>Opacité du panneau · {Math.round(draft.layout.panelOpacity * 100)}%</span><input className="w-full" type="range" min="0.15" max="0.9" step="0.05" value={draft.layout.panelOpacity} onChange={(event) => updateLayout('panelOpacity', Number(event.target.value))} /></label>
+          <label className="space-y-1 text-sm"><span>Échelle du titre · {Math.round(draft.layout.titleScale * 100)}%</span><input className="w-full" type="range" min="0.65" max="1.6" step="0.05" value={draft.layout.titleScale} onChange={(event) => updateLayout('titleScale', Number(event.target.value))} /></label>
+          <label className="space-y-1 text-sm"><span>Échelle du résumé · {Math.round(draft.layout.summaryScale * 100)}%</span><input className="w-full" type="range" min="0.65" max="1.6" step="0.05" value={draft.layout.summaryScale} onChange={(event) => updateLayout('summaryScale', Number(event.target.value))} /></label>
+        </fieldset>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Variantes de format / dimensions</strong><button type="button" className="ad-btn ad-btn-ghost" disabled={draft.variants.length >= 30} onClick={() => { const key = `custom:${newId(draft.name)}`; setDraft({ ...draft, variants: [...draft.variants, { key, label: 'Format personnalisé', width: 1200, height: 630 }] }); }}>Ajouter une dimension</button></div>
           <div className="max-h-80 space-y-2 overflow-auto">

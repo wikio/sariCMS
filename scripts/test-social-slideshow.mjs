@@ -23,6 +23,15 @@ assert.match(html, /SND_music\.mp3/);
 assert.match(html, /%23E7F4F1/);
 assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
 
+const visualLayoutQuery = new URLSearchParams({
+  slides: JSON.stringify(slides), mode: 'image', style: 'glass-article-simple',
+  themeConfig: JSON.stringify({ visualLayout: { blocks: { title: false }, panelShape: 'square', panelPosition: 'center' } }),
+});
+const visualLayoutResponse = await GET(new Request(`https://example.test/api/social-slideshow?${visualLayoutQuery}`));
+assert.equal(visualLayoutResponse.status, 302);
+const visualCardLocation = new URL(visualLayoutResponse.headers.get('location'));
+const forwardedVisualLayout = JSON.parse(visualCardLocation.searchParams.get('themeConfig'));
+assert.equal(forwardedVisualLayout.visualLayout.blocks.title, false, 'saved block layout is forwarded to animated player cards');
 
 const unsafeAudioQuery = new URLSearchParams({ slides: JSON.stringify(slides), musicUrl: 'javascript:alert(1)' });
 const unsafeAudio = await GET(new Request(`https://example.test/api/social-slideshow?${unsafeAudioQuery}`));

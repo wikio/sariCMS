@@ -1,5 +1,5 @@
 import { cmsAdminFetch } from '@/lib/cms-admin';
-import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS } from '@/config/socialVisualDesigns.js';
+import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS, SOCIAL_DEFAULT_DESIGN_LAYOUT } from '@/config/socialVisualDesigns.js';
 
 export const SOCIAL_PLATFORMS = {
   linkedin: { label: 'LinkedIn', width: 1200, height: 627, maxText: 3000, kind: 'image', note: 'Lien cliquable · visuel horizontal' },
@@ -18,11 +18,23 @@ export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'z
 export type SocialTextEffect = 'fade' | 'rise' | 'zoom' | 'blur' | 'typewriter' | 'drop';
 export type SocialAnimationOptions = { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition; titleEffect?: SocialTextEffect; descriptionEffect?: SocialTextEffect; exitEffect?: SocialTextEffect; template?: string; gradientStart?: string; gradientMiddle?: string; gradientEnd?: string; audioLoop?: boolean; audioVolume?: number; effectVolume?: number; outputFormat?: 'webm' | 'mp4'; randomTransitions?: boolean; randomAmbiance?: boolean; transitionDelay?: number; transitionDuration?: number; musicAssetUrl?: string; effectAssetUrl?: string };
 export type SocialDesignVariant = { key: string; label: string; width: number; height: number };
+export type SocialVisualLayout = {
+  blocks: { image: boolean; logo: boolean; title: boolean; summary: boolean; topic: boolean; metadata: boolean };
+  panelPosition: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+  summaryPosition: 'auto' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+  logoPosition: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
+  textAlign: 'start' | 'center' | 'end';
+  panelShape: 'rounded' | 'square' | 'pill';
+  panelOpacity: number;
+  titleScale: number;
+  summaryScale: number;
+};
 export type SocialVisualDesign = {
   id: string;
   name: string;
   style: string;
   colors: { background: string; primary: string; secondary: string; accent: string; foreground: string };
+  layout: SocialVisualLayout;
   variants: SocialDesignVariant[];
   updatedAt: string;
 };
@@ -41,7 +53,7 @@ export type SocialQueueItem = {
   scheduledAt: string;
   status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'manual' | 'failed' | 'cancelled';
   visualStyle: string;
-  themeConfig?: { primary?: string; secondary?: string; accent?: string; background?: string; foreground?: string };
+  themeConfig?: { primary?: string; secondary?: string; accent?: string; background?: string; foreground?: string; visualLayout?: SocialVisualLayout };
   /** Snapshot of the named visual model at the time the post entered the queue. */
   visualDesign?: SocialVisualDesign;
   platformImages?: Partial<Record<SocialPlatformId, string>>;
@@ -110,6 +122,39 @@ export const SOCIAL_PUBLISHING_DEFAULTS: SocialPublishingSettings = {
 
 const DESIGN_IDS = new Set(SOCIAL_BASE_DESIGNS.map((item) => item.id));
 const SAFE_HEX_COLOR = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
+const DESIGN_POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'] as const;
+
+function sanitizeVisualLayout(value: unknown): SocialVisualLayout {
+  const raw = value && typeof value === 'object' ? value as Partial<SocialVisualLayout> : {};
+  const blocks = raw.blocks && typeof raw.blocks === 'object' ? raw.blocks as Partial<SocialVisualLayout['blocks']> : {};
+  const base = SOCIAL_DEFAULT_DESIGN_LAYOUT as SocialVisualLayout;
+  const position = (candidate: unknown, fallback: string, allowAuto = false) => {
+    const valid = allowAuto ? ['auto', ...DESIGN_POSITIONS] : DESIGN_POSITIONS;
+    return typeof candidate === 'string' && valid.includes(candidate as never) ? candidate : fallback;
+  };
+  const bounded = (candidate: unknown, fallback: number, min: number, max: number) => {
+    const numeric = Number(candidate);
+    return Number.isFinite(numeric) ? Math.min(max, Math.max(min, numeric)) : fallback;
+  };
+  return {
+    blocks: {
+      image: typeof blocks.image === 'boolean' ? blocks.image : base.blocks.image,
+      logo: typeof blocks.logo === 'boolean' ? blocks.logo : base.blocks.logo,
+      title: typeof blocks.title === 'boolean' ? blocks.title : base.blocks.title,
+      summary: typeof blocks.summary === 'boolean' ? blocks.summary : base.blocks.summary,
+      topic: typeof blocks.topic === 'boolean' ? blocks.topic : base.blocks.topic,
+      metadata: typeof blocks.metadata === 'boolean' ? blocks.metadata : base.blocks.metadata,
+    },
+    panelPosition: position(raw.panelPosition, base.panelPosition) as SocialVisualLayout['panelPosition'],
+    summaryPosition: position(raw.summaryPosition, base.summaryPosition, true) as SocialVisualLayout['summaryPosition'],
+    logoPosition: position(raw.logoPosition, base.logoPosition) as SocialVisualLayout['logoPosition'],
+    textAlign: ['start', 'center', 'end'].includes(String(raw.textAlign)) ? raw.textAlign! : base.textAlign,
+    panelShape: ['rounded', 'square', 'pill'].includes(String(raw.panelShape)) ? raw.panelShape! : base.panelShape,
+    panelOpacity: bounded(raw.panelOpacity, base.panelOpacity, 0.15, 0.9),
+    titleScale: bounded(raw.titleScale, base.titleScale, 0.65, 1.6),
+    summaryScale: bounded(raw.summaryScale, base.summaryScale, 0.65, 1.6),
+  };
+}
 
 function sanitizeVisualDesigns(value: unknown): SocialVisualDesign[] {
   if (!Array.isArray(value)) return [];
@@ -142,6 +187,7 @@ function sanitizeVisualDesigns(value: unknown): SocialVisualDesign[] {
         accent: safeColor(sourceColors.accent, SOCIAL_DEFAULT_DESIGN_COLORS.accent),
         foreground: safeColor(sourceColors.foreground, SOCIAL_DEFAULT_DESIGN_COLORS.foreground),
       },
+      layout: sanitizeVisualLayout(raw.layout),
       variants,
       updatedAt: String(raw.updatedAt || '').slice(0, 40),
     }];
