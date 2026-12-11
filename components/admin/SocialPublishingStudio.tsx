@@ -7,12 +7,20 @@ import { CalendarClock, Check, Copy, ExternalLink, Image as ImageIcon, LoaderCir
 import SocialAnimatedCanvas from '@/components/admin/SocialAnimatedCanvas';
 import {
   SOCIAL_PLATFORMS, SOCIAL_PUBLISHING_DEFAULTS, loadSocialPublishingSettings, mergeSocialPublishingSettings,
-  saveSocialPublishingSettings, type SocialPlatformId, type SocialPublishingSettings, type SocialQueueItem,
+  saveSocialPublishingSettings, type SocialPlatformId, type SocialPublishingSettings, type SocialQueueItem, type SocialAutomationRule,
 } from '@/lib/social-publishing';
 import { entityUrl } from '@/lib/entity-url';
+import { cmsAdminFetch } from '@/lib/cms-admin';
 
 type ContentRow = { id?: string | number; parentId?: string | number; legacyId?: string | number; slug?: string; title?: string; name?: string; shortDesc?: string; chapo?: string; category?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; locale?: string; status?: string };
 type SourceKind = 'articles' | 'events' | 'products';
+type CredentialInfo = { platform: SocialPlatformId; source: string; configured: boolean; automatic: boolean; fields: Record<string, boolean> };
+type CredentialStatus = { encryptionReady: boolean; platforms: CredentialInfo[] };
+const CREDENTIAL_FIELDS: Record<SocialPlatformId, string[]> = {
+  linkedin: ['accessToken', 'authorUrn'], facebook: ['accessToken', 'pageId'], instagram: ['accessToken', 'accountId'],
+  pinterest: ['accessToken', 'boardId'], telegram: ['botToken', 'chatId'], youtube: ['clientId', 'clientSecret', 'refreshToken', 'channelId'],
+  whatsapp: ['accessToken', 'phoneNumberId', 'recipientId'],
+};
 const SOURCES: Array<{ id: SourceKind; label: string; endpoint: string; route: string }> = [
   { id: 'articles', label: 'Articles / actualités', endpoint: 'news', route: 'news' },
   { id: 'events', label: 'Événements', endpoint: 'events', route: 'events' },
@@ -107,6 +115,16 @@ export default function SocialPublishingStudio() {
   const [previewMode, setPreviewMode] = useState<'image' | 'animated'>('image');
   const [now, setNow] = useState(() => Date.now());
   const [themeConfig, setThemeConfig] = useState({ primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF' });
+  const [credentialStatus, setCredentialStatus] = useState<CredentialStatus | null>(null);
+  const [credentialPlatform, setCredentialPlatform] = useState<SocialPlatformId>('telegram');
+  const [credentialValues, setCredentialValues] = useState<Record<string, string>>({});
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [ruleName, setRuleName] = useState('');
+  const [ruleSource, setRuleSource] = useState<SourceKind>('articles');
+  const [ruleCron, setRuleCron] = useState('0 9 * * *');
+  const [ruleCadence, setRuleCadence] = useState(1440);
+  const [rulePlatforms, setRulePlatforms] = useState<SocialPlatformId[]>(['linkedin', 'facebook']);
+  const [ruleFilters, setRuleFilters] = useState<NonNullable<SocialAutomationRule['filters']>>({});
   const transferSourceRef = useRef<SourceKind | null>(null);
 
   const activeSource = SOURCES.find((item) => item.id === source)!;
@@ -147,6 +165,14 @@ export default function SocialPublishingStudio() {
     }).catch((cause) => {
       if (active) { setError(cause instanceof Error ? cause.message : 'Chargement des réglages impossible.'); setLoading(false); }
     });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void cmsAdminFetch<CredentialStatus>('/settings/social-publishing/credentials', { timeoutMs: 10000 })
+      .then((status) => { if (active) setCredentialStatus(status); })
+      .catch(() => { if (active) setCredentialStatus(null); });
     return () => { active = false; };
   }, []);
 
@@ -256,6 +282,43 @@ export default function SocialPublishingStudio() {
 
   const saveTemplate = async () => saveSettings({ ...settings, defaults: { ...settings.defaults, visualStyle, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds } });
 
+  const refreshCredentialStatus = async () => setCredentialStatus(await cmsAdminFetch<CredentialStatus>('/settings/social-publishing/credentials', { timeoutMs: 10000 }));
+  const saveCredentials = async () => {
+    setCredentialBusy(true);
+    try {
+      await cmsAdminFetch('/settings/social-publishing/credentials', { method: 'PUT', json: { platform: credentialPlatform, credentials: credentialValues }, timeoutMs: 15000 });
+      setCredentialValues({});
+      await refreshCredentialStatus();
+      setMessage(`Identifiants ${SOCIAL_PLATFORMS[credentialPlatform].label} enregistrés dans le coffre chiffré.`);
+      setError('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Enregistrement des identifiants impossible.'); }
+    finally { setCredentialBusy(false); }
+  };
+  const clearCredentials = async () => {
+    setCredentialBusy(true);
+    try {
+      await cmsAdminFetch(`/settings/social-publishing/credentials/${credentialPlatform}`, { method: 'DELETE', timeoutMs: 15000 });
+      await refreshCredentialStatus();
+      setMessage(`Identifiants du coffre supprimés pour ${SOCIAL_PLATFORMS[credentialPlatform].label}. Les variables d’environnement restent prioritaires.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Suppression impossible.'); }
+    finally { setCredentialBusy(false); }
+  };
+  const saveRule = async () => {
+    if (!ruleName.trim() || !rulePlatforms.length) { setError('Donnez un nom à la règle et sélectionnez au moins une plateforme.'); return; }
+    const rule: SocialAutomationRule = {
+      id: crypto.randomUUID(), name: ruleName.trim(), enabled: true, sourceType: ruleSource, cron: ruleCron,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', cadenceMinutes: Math.max(1, Number(ruleCadence) || 1440),
+      platforms: rulePlatforms, filters: Object.fromEntries(Object.entries(ruleFilters).filter(([, value]) => String(value || '').trim())) as SocialAutomationRule['filters'],
+      visualStyle: ruleSource === 'events' ? 'glass-event' : ruleSource === 'products' ? 'glass-product-simple' : 'glass-article-simple',
+      captionTemplates: { ...settings.templates }, hashtags: '#SARI',
+    };
+    setRuleName('');
+    await saveSettings({ ...settings, rules: [rule, ...settings.rules].slice(0, 50) }, 'Règle créée. Le cron serveur a été actualisé.');
+  };
+  const updateRule = (id: string, changes: Partial<SocialAutomationRule>) => {
+    void saveSettings({ ...settings, rules: settings.rules.map((rule) => rule.id === id ? { ...rule, ...changes } : rule) }, 'Règle mise à jour; cron actualisé.');
+  };
+
   const savePost = async (status: 'draft' | 'scheduled') => {
     if (!title.trim()) { setError('Ajoutez un titre au post.'); return; }
     if (!selectedPlatforms.length) { setError('Sélectionnez au moins une plateforme.'); return; }
@@ -265,12 +328,15 @@ export default function SocialPublishingStudio() {
       return text.length > SOCIAL_PLATFORMS[platform].maxText;
     });
     if (overLimit) { setError(`Le texte dépasse la limite indiquée pour ${SOCIAL_PLATFORMS[overLimit].label}.`); return; }
-    const nextPost: SocialQueueItem = {
+    const postDraft: SocialQueueItem = {
       id: crypto.randomUUID(), title: title.trim(), summary: summary.trim(), sourceType: source, sourceId: contentKey,
       sourceUrl: link, captionTemplate: settings.templates[captionPlatform], captionTemplates: { ...settings.templates }, hashtags: hashtags.trim(), sourceImage,
       platforms: selectedPlatforms, scheduledAt: new Date(scheduledAt).toISOString(), status, visualStyle, themeConfig,
       animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds }, createdAt: new Date().toISOString(),
     };
+    // Les visuels sont rendus à la demande selon les dimensions propres à chaque réseau;
+    // on ne stocke pas une longue URL de rendu par plateforme dans le document de file.
+    const nextPost: SocialQueueItem = postDraft;
     const next = { ...settings, queue: [nextPost, ...settings.queue].slice(0, 100), defaults: { ...settings.defaults, visualStyle }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds } };
     await saveSettings(next, status === 'scheduled' ? 'Publication ajoutée à la file planifiée.' : 'Brouillon enregistré.');
   };
@@ -285,6 +351,7 @@ export default function SocialPublishingStudio() {
     title: post.title, summary: String(post.summary || ''), url: post.sourceUrl, hashtags: post.hashtags || '', platform: SOCIAL_PLATFORMS[platform].label.toLowerCase(),
   }).trim();
   const renderPostImageUrl = (post: SocialQueueItem, platform: SocialPlatformId) => {
+    if (post.platformImages?.[platform]) return post.platformImages[platform]!;
     const spec = SOCIAL_PLATFORMS[platform];
     const params = new URLSearchParams({ kind: post.sourceType === 'events' ? 'event' : post.sourceType === 'products' ? 'product' : 'article', format: 'custom', width: String(spec.width), height: String(spec.height), style: post.visualStyle, title: post.title, summary: String(post.summary || ''), brand: 'SARI', showLogo: 'true', includeQr: 'false', themeConfig: JSON.stringify({ style: post.visualStyle, ...post.themeConfig, glassLogoPanel: false }) });
     if (post.sourceImage) params.set('imageUrl', String(post.sourceImage));
@@ -317,7 +384,7 @@ export default function SocialPublishingStudio() {
 
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
-      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong>À propos de l’envoi :</strong> la file est enregistrée côté CMS et les actions de partage ouvrent le canal correspondant avec le texte copié. La publication automatique nécessite les accès OAuth/API officiels de chaque réseau ; aucun jeton secret n’est enregistré dans ce document.</div>
+      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong>À propos de l’envoi :</strong> les règles et la file sont partagées côté CMS. L’envoi automatique via API est actuellement intégré pour les messages Telegram; LinkedIn, Meta, Pinterest, YouTube et WhatsApp restent en partage manuel jusqu’à l’ajout et la validation de leurs connecteurs officiels. Les jetons sont gérés séparément dans le coffre serveur, jamais dans les réglages CMS.</div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.78fr)]">
         <section className="ad-card space-y-4 p-4">
@@ -366,14 +433,18 @@ export default function SocialPublishingStudio() {
         </section>
       </div>
 
-      {showSettings && <section className="ad-card space-y-4 p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-black">Profils et paramètres par plateforme</h2><p className="text-xs opacity-70">Les jetons d’accès restent côté serveur dans les variables sécurisées de l’API.</p></div><button className="ad-btn ad-btn-primary" onClick={() => void saveTemplate()} disabled={saving}><Save className="h-4 w-4" /> Enregistrer</button></div><div className="grid gap-3 md:grid-cols-2">{PLATFORM_IDS.map((id) => <div className="rounded-xl border border-[var(--ad-line)] p-3" key={id}><div className="flex items-center justify-between"><strong>{SOCIAL_PLATFORMS[id].label}</strong><label className="inline-flex items-center gap-2 text-xs"><input type="checkbox" checked={settings.channels[id].enabled} onChange={(event) => updateChannel(id, { enabled: event.target.checked })} /> Actif dans le planificateur</label></div><div className="mt-2 grid gap-2 sm:grid-cols-[1fr_180px]"><label className="space-y-1 text-xs"><span>Compte / page / canal</span><input className="ad-input w-full" maxLength={120} value={settings.channels[id].account} onChange={(event) => updateChannel(id, { account: event.target.value })} placeholder="Nom public du compte" /></label><label className="space-y-1 text-xs"><span>Mode</span><select className="ad-select w-full" value={settings.channels[id].mode} onChange={(event) => updateChannel(id, { mode: event.target.value as 'manual' | 'api' })}><option value="manual">Partage manuel</option><option value="api">API · nécessite connecteur serveur</option></select></label></div><p className="mt-2 text-xs opacity-70">{SOCIAL_PLATFORMS[id].note}</p></div>)}</div><button className="ad-btn ad-btn-primary" onClick={() => void saveTemplate()} disabled={saving}><Save className="h-4 w-4" /> Enregistrer profils et modèles</button></section>}
+      {showSettings && <section className="ad-card space-y-4 p-4"><div className="flex items-center justify-between gap-2"><div><h2 className="text-lg font-black">Profils et paramètres par plateforme</h2><p className="text-xs opacity-70">Les jetons d’accès restent côté serveur dans les variables sécurisées de l’API.</p></div><button className="ad-btn ad-btn-primary" onClick={() => void saveTemplate()} disabled={saving}><Save className="h-4 w-4" /> Enregistrer</button></div><div className="grid gap-3 md:grid-cols-2">{PLATFORM_IDS.map((id) => <div className="rounded-xl border border-[var(--ad-line)] p-3" key={id}><div className="flex items-center justify-between"><strong>{SOCIAL_PLATFORMS[id].label}</strong><label className="inline-flex items-center gap-2 text-xs"><input type="checkbox" checked={settings.channels[id].enabled} onChange={(event) => updateChannel(id, { enabled: event.target.checked })} /> Actif dans le planificateur</label></div><div className="mt-2 grid gap-2 sm:grid-cols-[1fr_180px]"><label className="space-y-1 text-xs"><span>Compte / page / canal</span><input className="ad-input w-full" maxLength={120} value={settings.channels[id].account} onChange={(event) => updateChannel(id, { account: event.target.value })} placeholder="Nom public du compte" /></label><label className="space-y-1 text-xs"><span>Mode</span><select className="ad-select w-full" value={settings.channels[id].mode} onChange={(event) => updateChannel(id, { mode: event.target.value as 'manual' | 'api' })}><option value="manual">Partage manuel</option><option value="api" disabled={id !== 'telegram'}>API {id === 'telegram' ? '· Telegram' : '· connecteur non disponible'}</option></select></label></div><p className="mt-2 text-xs opacity-70">{SOCIAL_PLATFORMS[id].note}</p></div>)}</div><button className="ad-btn ad-btn-primary" onClick={() => void saveTemplate()} disabled={saving}><Save className="h-4 w-4" /> Enregistrer profils et modèles</button></section>}
+
+      {showSettings && <section className="ad-card space-y-4 p-4"><div><h2 className="text-lg font-black">Identifiants API · coffre serveur</h2><p className="text-xs opacity-70">Les champs secrets ne sont jamais relus ni enregistrés dans les réglages CMS. L’environnement serveur reste prioritaire. Aucun jeton ne quitte le navigateur après sauvegarde.</p></div><div className="rounded-lg border border-[var(--ad-line)] p-3 text-sm">Coffre chiffré : <strong>{credentialStatus?.encryptionReady ? 'clé configurée' : 'clé manquante'}</strong>{!credentialStatus?.encryptionReady && <span className="block text-xs text-amber-800">Définir SOCIAL_PUBLISHING_ENCRYPTION_KEY dans l’environnement du backend avant d’enregistrer des identifiants.</span>}</div><div className="grid gap-3 md:grid-cols-[220px_1fr] md:items-start"><label className="space-y-1 text-sm"><span className="font-semibold">Plateforme</span><select className="ad-select w-full" value={credentialPlatform} onChange={(event) => { setCredentialPlatform(event.target.value as SocialPlatformId); setCredentialValues({}); }} >{PLATFORM_IDS.map((id) => <option key={id} value={id}>{SOCIAL_PLATFORMS[id].label}</option>)}</select><p className="text-xs opacity-70">État : {credentialStatus?.platforms.find((item) => item.platform === credentialPlatform)?.source || 'inconnu'} · {credentialStatus?.platforms.find((item) => item.platform === credentialPlatform)?.configured ? 'complet' : 'incomplet'}</p></label><div className="grid gap-2 sm:grid-cols-2">{CREDENTIAL_FIELDS[credentialPlatform].map((field) => <label className="space-y-1 text-xs" key={field}><span>{field}</span><input className="ad-input w-full" type={field.toLowerCase().includes('secret') || field.toLowerCase().includes('token') ? 'password' : 'text'} autoComplete="new-password" value={credentialValues[field] || ''} onChange={(event) => setCredentialValues((old) => ({ ...old, [field]: event.target.value }))} placeholder={credentialStatus?.platforms.find((item) => item.platform === credentialPlatform)?.fields[field] ? 'Déjà configuré · laisser vide pour conserver' : 'À saisir'} /></label>)}</div></div><div className="flex flex-wrap gap-2"><button className="ad-btn ad-btn-primary" type="button" onClick={() => void saveCredentials()} disabled={credentialBusy || !credentialStatus?.encryptionReady}>{credentialBusy ? 'Enregistrement…' : 'Chiffrer et enregistrer'}</button><button className="ad-btn ad-btn-ghost" type="button" onClick={() => void clearCredentials()} disabled={credentialBusy}>Effacer du coffre</button><span className="self-center text-xs opacity-70">Publication API réellement disponible : Telegram seulement pour l’instant. Les autres plateformes passent en partage manuel, même si leurs jetons sont configurés.</span></div></section>}
+
+      <section className="ad-card space-y-4 p-4"><div><h2 className="text-lg font-black">Règles automatiques de sélection</h2><p className="text-xs opacity-70">Chaque règle possède son cron et programme les nouveaux contenus correspondants à intervalles définis. Les contenus déjà ajoutés par cette règle ne sont pas dupliqués.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="space-y-1 text-sm"><span>Nom de la règle</span><input className="ad-input w-full" value={ruleName} onChange={(event) => setRuleName(event.target.value)} placeholder="Actualités santé du matin" /></label><label className="space-y-1 text-sm"><span>Type de contenu</span><select className="ad-select w-full" value={ruleSource} onChange={(event) => setRuleSource(event.target.value as SourceKind)}>{SOURCES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="space-y-1 text-sm"><span>Cron (heure serveur / fuseau ci-dessous)</span><input className="ad-input w-full font-mono" value={ruleCron} onChange={(event) => setRuleCron(event.target.value)} placeholder="0 9 * * *" /></label><label className="space-y-1 text-sm"><span>Écart entre publications (minutes)</span><input className="ad-input w-full" type="number" min="1" max="10080" value={ruleCadence} onChange={(event) => setRuleCadence(Number(event.target.value))} /></label></div><p className="text-xs opacity-70">Fuseau : {Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'} · Exemples cron : <code>0 9 * * *</code> chaque jour à 9 h; <code>0 9 * * 1</code> chaque lundi.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([['keyword','Mot-clé'],['title','Texte du titre'],['summary','Résumé'],['detail','Détail'],['tag','Tag'],['category','Catégorie'],['type','Type'],['location','Lieu'],['dateFrom','Date de début'],['dateTo','Date de fin']] as const).map(([key,label]) => <label className="space-y-1 text-sm" key={key}><span>{label}</span><input className="ad-input w-full" type={key === 'dateFrom' || key === 'dateTo' ? 'date' : 'text'} value={ruleFilters[key] || ''} onChange={(event) => setRuleFilters((old) => ({ ...old, [key]: event.target.value }))} /></label>)}</div><div className="flex flex-wrap gap-3">{PLATFORM_IDS.map((id) => <label key={id} className="inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={rulePlatforms.includes(id)} onChange={() => setRulePlatforms((old) => old.includes(id) ? old.filter((item) => item !== id) : [...old, id])} />{SOCIAL_PLATFORMS[id].label}</label>)}</div><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveRule()}><Plus className="h-4 w-4" /> Créer la règle et activer son cron</button>{settings.rules.length > 0 && <div className="space-y-2">{settings.rules.map((rule) => <div key={rule.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ad-line)] p-3"><div><strong>{rule.name}</strong><p className="text-xs opacity-70">{rule.sourceType} · <code>{rule.cron}</code> · {rule.platforms.map((id) => SOCIAL_PLATFORMS[id].label).join(', ')} · {rule.lastResult || 'En attente du prochain cron'} {rule.lastRunAt ? `· dernier passage ${new Date(rule.lastRunAt).toLocaleString(locale)}` : ''}</p></div><div className="flex gap-2"><button type="button" className="ad-btn ad-btn-ghost" onClick={() => updateRule(rule.id, { enabled: !rule.enabled })}>{rule.enabled ? 'Suspendre' : 'Activer'}</button><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void saveSettings({ ...settings, rules: settings.rules.filter((item) => item.id !== rule.id) }, 'Règle supprimée; cron actualisé.')}><Trash2 className="h-4 w-4" /> Supprimer</button></div></div>)}</div>}</section>
 
       <section className="ad-card space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-black">File de programmation</h2><p className="text-xs opacity-70">{settings.queue.length} publication(s) · {dueCount} à publier maintenant</p></div><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSettings((value) => mergeSocialPublishingSettings(value))}>Réinitialiser l’éditeur</button></div>
         {!settings.queue.length ? <p className="rounded-lg border border-dashed border-[var(--ad-line)] p-5 text-center text-sm opacity-70">La file est vide. Choisissez un contenu, ses plateformes et une date, puis programmez-le.</p> : <div className="space-y-3">{settings.queue.map((post) => {
           const due = post.status === 'scheduled' && new Date(post.scheduledAt).getTime() <= now;
           const postDate = new Date(post.scheduledAt);
-          return <article key={post.id} className="rounded-xl border border-[var(--ad-line)] p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="truncate">{post.title}</strong><span className={`rounded-full px-2 py-0.5 text-xs ${due ? 'bg-amber-100 text-amber-900' : post.status === 'draft' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-100 text-emerald-900'}`}>{due ? 'À publier' : post.status === 'draft' ? 'Brouillon' : post.status === 'cancelled' ? 'Annulée' : 'Planifiée'}</span></div><p className="mt-1 text-xs opacity-70">{postDate.toLocaleString(locale)} · {post.sourceType} · {post.visualStyle}</p><div className="mt-2 flex flex-wrap gap-1">{post.platforms.map((id) => <span className="rounded bg-black/5 px-2 py-1 text-xs" key={id}>{SOCIAL_PLATFORMS[id].label}</span>)}</div></div><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label="Supprimer la publication" onClick={() => void deletePost(post.id)} disabled={saving}><Trash2 className="h-4 w-4" /></button></div><div className="mt-3 flex flex-wrap gap-2">{post.platforms.map((id) => <button type="button" className="ad-btn ad-btn-ghost" key={id} onClick={() => void share(post, id)}><ExternalLink className="h-4 w-4" /> Ouvrir {SOCIAL_PLATFORMS[id].label}</button>)}<button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(renderPostCaption(post, post.platforms[0] || 'linkedin'))}>{captionCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copier le texte</button></div></article>;
+          return <article key={post.id} className="rounded-xl border border-[var(--ad-line)] p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="truncate">{post.title}</strong><span className={`rounded-full px-2 py-0.5 text-xs ${due ? 'bg-amber-100 text-amber-900' : post.status === 'draft' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-100 text-emerald-900'}`}>{due ? 'En traitement' : post.status === 'draft' ? 'Brouillon' : post.status === 'cancelled' ? 'Annulée' : post.status === 'published' ? 'Publiée via API' : post.status === 'manual' ? 'Partage manuel requis' : post.status === 'partial' ? 'Partiellement publiée' : post.status === 'failed' ? 'Échec' : 'Planifiée'}</span></div><p className="mt-1 text-xs opacity-70">{postDate.toLocaleString(locale)} · {post.sourceType} · {post.visualStyle}</p><div className="mt-2 flex flex-wrap gap-1">{post.platforms.map((id) => <span className="rounded bg-black/5 px-2 py-1 text-xs" key={id}>{SOCIAL_PLATFORMS[id].label}{post.platformResults?.[id] ? ` · ${post.platformResults[id]?.status}` : ''}</span>)}</div>{post.platformResults && <p className="mt-2 text-xs opacity-70">{Object.entries(post.platformResults).map(([id, result]) => `${SOCIAL_PLATFORMS[id as SocialPlatformId].label}: ${result?.message || result?.publishedAt || result?.status}`).join(' · ')}</p>}</div><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label="Supprimer la publication" onClick={() => void deletePost(post.id)} disabled={saving}><Trash2 className="h-4 w-4" /></button></div><div className="mt-3 flex flex-wrap gap-2">{post.platforms.map((id) => <button type="button" className="ad-btn ad-btn-ghost" key={id} onClick={() => void share(post, id)}><ExternalLink className="h-4 w-4" /> Ouvrir {SOCIAL_PLATFORMS[id].label}</button>)}<button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(renderPostCaption(post, post.platforms[0] || 'linkedin'))}>{captionCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copier le texte</button></div></article>;
         })}</div>}
       </section>
       <footer className="text-xs opacity-60">Les limites, dimensions et modes de partage sont des valeurs par défaut éditables. YouTube exige une vidéo pour la publication ; WhatsApp diffuse un message ou un canal, et non un post public.</footer>

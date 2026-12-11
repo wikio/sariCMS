@@ -1,5 +1,10 @@
 {
   "title": "Configuration editor",
+  "general": "General",
+  "contact": "Contact",
+  "social": "Social media",
+  "stats": "Statistics",
+  "json": "JSON",
   "saveSuccess": "Configuration saved",
   "saveError": "Save failed",
   "exportSuccess": "Configuration exported"

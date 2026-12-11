@@ -11,6 +11,7 @@ import { MaintenanceSettingsService, MaintenanceSettings } from './maintenance-s
 import { BrandSettingsService, BrandSettings } from './brand-settings.service';
 import { UpdateBrandDto } from './dto/brand.dto';
 import { SettingsDocsService } from './settings-docs.service';
+import { SocialPublishingTask } from './social-publishing.task';
 
 @ApiTags('settings')
 @ApiBearerAuth()
@@ -24,6 +25,7 @@ export class SettingsController {
     private readonly docs: SettingsDocsService,
     private readonly catalog: CatalogImportService,
     private readonly config: ConfigService,
+    private readonly socialPublishing: SocialPublishingTask,
   ) {}
 
   @Get('status')
@@ -100,14 +102,18 @@ export class SettingsController {
   @RequirePermissions(perm('settings', 'admin'))
   @ApiOperation({ summary: 'Enregistrer un bloc de réglages d’écran' })
   async putDoc(@Param('kind') kind: string, @Body() body: unknown) {
-    return this.docs.save(kind, body);
+    const result = await this.docs.save(kind, body);
+    if (kind === 'social-publishing') await this.socialPublishing.applySchedule();
+    return result;
   }
 
   @Delete('doc/:kind')
   @RequirePermissions(perm('settings', 'admin'))
   @ApiOperation({ summary: 'Supprimer un bloc de réglages : retour aux défauts' })
   async resetDoc(@Param('kind') kind: string) {
-    return this.docs.reset(kind);
+    const result = await this.docs.reset(kind);
+    if (kind === 'social-publishing') await this.socialPublishing.applySchedule();
+    return result;
   }
 
   @Get('brand')

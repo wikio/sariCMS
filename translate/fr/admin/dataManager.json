@@ -7,7 +7,6 @@
   "viewList": "Vue Liste",
   "add": "Ajouter",
   "search": "Rechercher dans",
-  "id": "ID",
   "image": "Image",
   "titleField": "Titre",
   "typeStatus": "Type/Statut",
@@ -93,5 +92,6 @@
   "answer": "Réponse",
   "addQuestion": "Ajouter une question",
   "idsSeparator": "Séparez les IDs par des virgules",
-  "loadError": "Erreur de chargement"
+  "loadError": "Erreur de chargement",
+  "id": "ID"
 }

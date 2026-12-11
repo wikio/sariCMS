@@ -25,16 +25,37 @@ export type SocialQueueItem = {
   sourceImage: string;
   platforms: SocialPlatformId[];
   scheduledAt: string;
-  status: 'draft' | 'scheduled' | 'cancelled';
+  status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'manual' | 'failed' | 'cancelled';
   visualStyle: string;
   themeConfig?: { primary?: string; secondary?: string; accent?: string; background?: string; foreground?: string };
+  platformImages?: Partial<Record<SocialPlatformId, string>>;
+  platformResults?: Partial<Record<SocialPlatformId, { status: 'published' | 'manual' | 'failed'; message?: string; publishedAt?: string }>>;
+  automationRuleId?: string;
   animation: { enabled: boolean; theme: string; seconds: number };
   createdAt: string;
+};
+export type SocialAutomationRule = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  sourceType: 'articles' | 'events' | 'products';
+  cron: string;
+  timezone: string;
+  cadenceMinutes: number;
+  platforms: SocialPlatformId[];
+  filters: { keyword?: string; title?: string; summary?: string; detail?: string; tag?: string; category?: string; type?: string; location?: string; dateFrom?: string; dateTo?: string };
+  visualStyle: string;
+  captionTemplates: Partial<Record<SocialPlatformId, string>>;
+  hashtags: string;
+  nextRunAt?: string;
+  lastRunAt?: string;
+  lastResult?: string;
 };
 export type SocialPublishingSettings = {
   channels: SocialChannelSettings;
   templates: Record<SocialPlatformId, string>;
   queue: SocialQueueItem[];
+  rules: SocialAutomationRule[];
   defaults: { visualStyle: string; timezone: string; cadenceDays: number };
   animation: { enabled: boolean; theme: string; seconds: number };
 };
@@ -61,6 +82,7 @@ export const SOCIAL_PUBLISHING_DEFAULTS: SocialPublishingSettings = {
     telegram: '{{title}}\n\n{{summary}}\n{{url}}\n{{hashtags}}',
   },
   queue: [],
+  rules: [],
   defaults: { visualStyle: 'glass-article-simple', timezone: 'America/Montreal', cadenceDays: 1 },
   animation: { enabled: true, theme: 'aurora', seconds: 6 },
 };
@@ -73,6 +95,7 @@ export function mergeSocialPublishingSettings(value: unknown): SocialPublishingS
     channels,
     templates,
     queue: Array.isArray(raw.queue) ? raw.queue.slice(0, 100) : [],
+    rules: Array.isArray(raw.rules) ? raw.rules.slice(0, 50) : [],
     defaults: { ...SOCIAL_PUBLISHING_DEFAULTS.defaults, ...(raw.defaults || {}) },
     animation: { ...SOCIAL_PUBLISHING_DEFAULTS.animation, ...(raw.animation || {}) },
   };

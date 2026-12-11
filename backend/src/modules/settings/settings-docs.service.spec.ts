@@ -61,11 +61,14 @@ describe('SettingsDocsService — garde-fous', () => {
       channels: { telegram: { account: '@sari', accessToken: 'secret', nested: { botToken: 'secret-too' } } },
       templates: { telegram: '{{title}}' },
       queue: [{ id: 'p1', refreshToken: 'never-store' }],
+      rules: [{ id: 'r1', name: 'articles santé', cron: '0 9 * * *', filters: { keyword: 'santé', dateFrom: '2026-01-01' } }],
       defaults: { timezone: 'America/Montreal' },
       animation: { theme: 'aurora' },
     });
     const stored = JSON.stringify(repo.row?.value);
     expect(stored).toContain('@sari');
+    expect(stored).toContain('articles santé');
+    expect(stored).toContain('0 9 * * *');
     expect(stored).not.toContain('secret');
     expect(stored).not.toContain('never-store');
     const status = await service.status('social-publishing');

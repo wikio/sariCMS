@@ -1,5 +1,10 @@
 {
   "title": "Éditeur de configuration",
+  "general": "Général",
+  "contact": "Contact",
+  "social": "Réseaux sociaux",
+  "stats": "Statistiques",
+  "json": "JSON",
   "saveSuccess": "Configuration enregistrée",
   "saveError": "Échec de l'enregistrement",
   "exportSuccess": "Configuration exportée"
