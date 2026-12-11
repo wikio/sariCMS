@@ -11,13 +11,18 @@ const THEMES: Record<string, { background: string; first: string; second: string
 };
 
 export type SocialSlide = { imageUrl?: string; title?: string; description?: string };
-export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom';
+export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom' | 'wipe' | 'flip' | 'rotate' | 'blur' | 'diagonal' | 'bars';
+export type SocialTextEffect = 'fade' | 'rise' | 'zoom' | 'blur' | 'typewriter' | 'drop';
 const TRANSITION_LABELS: Record<SocialTransition, string> = {
   slide: 'Glissement', cube: 'Cube', grid: 'Grille', pixel: 'Pixel', fade: 'Fondu', zoom: 'Zoom',
+  wipe: 'Balayage', flip: 'Retournement 3D', rotate: 'Rotation', blur: 'Flou dynamique', diagonal: 'Diagonale', bars: 'Volets',
 };
 
 export default function SocialAnimatedCanvas({
-  width, height, title, description, theme = 'aurora', seconds = 6, slides = [], transition = 'slide', onVideoReady,
+  width, height, title, description, theme = 'aurora', seconds = 6, slides = [], transition = 'slide',
+  titleEffect = 'rise', descriptionEffect = 'fade', exitEffect = 'fade', template = 'glass-article-simple',
+  gradientStart, gradientMiddle, gradientEnd, audioUrl, effectUrl, audioLoop = true, audioVolume = 0.65,
+  effectVolume = 0.8, outputFormat = 'webm', onVideoReady,
 }: {
   width: number;
   height: number;
@@ -27,6 +32,19 @@ export default function SocialAnimatedCanvas({
   seconds?: number;
   slides?: SocialSlide[];
   transition?: SocialTransition;
+  titleEffect?: SocialTextEffect;
+  descriptionEffect?: SocialTextEffect;
+  exitEffect?: SocialTextEffect;
+  template?: string;
+  gradientStart?: string;
+  gradientMiddle?: string;
+  gradientEnd?: string;
+  audioUrl?: string;
+  effectUrl?: string;
+  audioLoop?: boolean;
+  audioVolume?: number;
+  effectVolume?: number;
+  outputFormat?: 'webm' | 'mp4';
   onVideoReady?: (file: File) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -74,11 +92,36 @@ export default function SocialAnimatedCanvas({
       if (row && rows.length < maxLines) rows.push(row);
       return rows;
     };
-    const drawFrame = (ctx: CanvasRenderingContext2D, index: number, time: number) => {
+    const drawText = (ctx: CanvasRenderingContext2D, rows: string[], x: number, y: number, font: string, lineHeight: number, maxWidth: number, color: string, effect: SocialTextEffect, progress: number) => {
+      const entering = Math.min(1, Math.max(0, progress / 0.22));
+      const exiting = Math.min(1, Math.max(0, (progress - 0.8) / 0.2));
+      const activeEffect = exiting > 0 ? exitEffect : effect;
+      const amount = exiting > 0 ? 1 - exiting : entering;
+      const eased = amount * amount * (3 - 2 * amount);
+      ctx.save();
+      ctx.globalAlpha *= eased;
+      if (activeEffect === 'rise') ctx.translate(0, (1 - eased) * short * 0.07);
+      if (activeEffect === 'drop') ctx.translate(0, -(1 - eased) * short * 0.07);
+      if (activeEffect === 'zoom') { ctx.translate(x, y); ctx.scale(0.82 + eased * 0.18, 0.82 + eased * 0.18); ctx.translate(-x, -y); }
+      if (activeEffect === 'blur') ctx.filter = `blur(${(1 - eased) * short * 0.018}px)`;
+      ctx.fillStyle = color; ctx.font = font; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      let remaining = activeEffect === 'typewriter' ? Math.ceil(rows.join(' ').length * eased) : Infinity;
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+        let row = rows[rowIndex];
+        if (activeEffect === 'typewriter') {
+          if (remaining <= 0) break;
+          row = row.slice(0, remaining); remaining -= row.length;
+        }
+        ctx.fillText(row, x, y + rowIndex * lineHeight, maxWidth);
+      }
+      ctx.restore();
+    };
+    const drawFrame = (ctx: CanvasRenderingContext2D, index: number, time: number, slideProgress = 0) => {
       const frame = frames[index] || frames[0];
       const gradient = ctx.createLinearGradient(0, 0, w, h);
-      gradient.addColorStop(0, palette.background);
-      gradient.addColorStop(1, '#0B3447');
+      gradient.addColorStop(0, gradientStart || palette.background);
+      gradient.addColorStop(0.52, gradientMiddle || palette.first);
+      gradient.addColorStop(1, gradientEnd || '#0B3447');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, w, h);
       const image = images[index];
@@ -105,12 +148,19 @@ export default function SocialAnimatedCanvas({
       orb(w * (0.18 + Math.sin(time * 0.55) * 0.08), h * 0.2, short * 0.48, palette.first, image?.complete && image.naturalWidth ? 0.16 : 0.56);
       orb(w * (0.82 + Math.cos(time * 0.37) * 0.07), h * 0.76, short * 0.55, palette.second, image?.complete && image.naturalWidth ? 0.12 : 0.42);
       const pad = Math.round(short * 0.085);
-      const panelY = h * 0.43;
-      const panelH = h * 0.45;
+      const editorial = template === 'carte-editoriale';
+      const immersive = template === 'couverture-immersive';
+      const eventCard = template === 'glass-event';
+      const productCard = template.includes('product');
+      const collageCard = template === 'glass-collage';
+      const panelY = immersive ? h * 0.52 : editorial ? h * 0.36 : eventCard ? h * 0.35 : productCard ? h * 0.49 : h * 0.43;
+      const panelH = immersive ? h * 0.38 : editorial ? h * 0.5 : eventCard ? h * 0.47 : productCard ? h * 0.39 : h * 0.45;
       const panelW = w - pad * 2;
-      ctx.beginPath(); ctx.roundRect(pad, panelY, panelW, panelH, Math.max(22, short * 0.045));
-      ctx.fillStyle = 'rgba(4,16,30,0.55)'; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(1, short * 0.002); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(pad, panelY, panelW, panelH, editorial ? Math.max(4, short * 0.012) : collageCard ? Math.max(30, short * 0.08) : Math.max(22, short * 0.045));
+      ctx.fillStyle = editorial ? 'rgba(250,246,235,0.94)' : immersive ? 'rgba(4,16,30,0.34)' : collageCard ? 'rgba(4,16,30,0.38)' : eventCard ? 'rgba(4,16,30,0.7)' : productCard ? 'rgba(4,16,30,0.64)' : 'rgba(4,16,30,0.58)'; ctx.fill();
+      ctx.strokeStyle = editorial ? 'rgba(10,30,45,0.24)' : eventCard ? `${palette.first}CC` : 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(1, short * 0.002); ctx.stroke();
+      if (collageCard || productCard) { ctx.fillStyle = palette.first; ctx.beginPath(); ctx.roundRect(pad, panelY, Math.max(7, short * 0.018), panelH, short * 0.01); ctx.fill(); }
+      if (eventCard) { ctx.fillStyle = palette.second; ctx.beginPath(); ctx.roundRect(pad + short * 0.04, panelY - short * 0.018, short * 0.19, short * 0.045, short * 0.02); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = `700 ${Math.max(12, short * 0.018)}px Arial, sans-serif`; ctx.textBaseline = 'middle'; ctx.fillText('ÉVÉNEMENT', pad + short * 0.055, panelY + short * 0.004); }
       const titleText = String(frame.title || title || 'Votre actualité');
       const bodyText = String(frame.description || description || 'Votre message adapté à chaque réseau social.');
       const titleSize = Math.max(28, Math.round(short * 0.078));
@@ -119,12 +169,9 @@ export default function SocialAnimatedCanvas({
       const maxW = panelW * 0.82;
       const titleRows = maxTextLines(ctx, titleText, maxW, `800 ${titleSize}px Inter, Arial, sans-serif`, h > w ? 3 : 2);
       const bodyRows = maxTextLines(ctx, bodyText, maxW, `400 ${bodySize}px Inter, Arial, sans-serif`, 3);
-      ctx.fillStyle = palette.foreground; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-      ctx.font = `800 ${titleSize}px Inter, Arial, sans-serif`;
-      titleRows.forEach((line, lineIndex) => ctx.fillText(line, x, panelY + panelH * 0.16 + lineIndex * titleSize * 1.16, maxW));
-      ctx.globalAlpha = 0.86; ctx.font = `400 ${bodySize}px Inter, Arial, sans-serif`;
-      bodyRows.forEach((line, lineIndex) => ctx.fillText(line, x, panelY + panelH * 0.16 + titleRows.length * titleSize * 1.2 + bodySize * 0.7 + lineIndex * bodySize * 1.35, maxW));
-      ctx.globalAlpha = 1;
+      const foreground = editorial ? '#182B3B' : palette.foreground;
+      drawText(ctx, titleRows, x, panelY + panelH * 0.16, `800 ${titleSize}px Inter, Arial, sans-serif`, titleSize * 1.16, maxW, foreground, titleEffect, slideProgress);
+      drawText(ctx, bodyRows, x, panelY + panelH * 0.16 + titleRows.length * titleSize * 1.2 + bodySize * 0.7, `400 ${bodySize}px Inter, Arial, sans-serif`, bodySize * 1.35, maxW, editorial ? '#344A56' : foreground, descriptionEffect, slideProgress);
       ctx.fillStyle = palette.first; ctx.beginPath(); ctx.arc(w - pad * 1.25, h * 0.16, short * 0.028, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = palette.second; ctx.beginPath(); ctx.arc(w - pad * 2.3, h * 0.16, short * 0.012, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
@@ -143,7 +190,7 @@ export default function SocialAnimatedCanvas({
       const local = phase % perSlide;
       const windowSize = Math.min(0.9, perSlide * 0.36);
       const progress = local > perSlide - windowSize ? Math.min(1, (local - (perSlide - windowSize)) / windowSize) : 0;
-      drawFrame(offscreen[0], active, elapsedSeconds);
+      drawFrame(offscreen[0], active, elapsedSeconds, local / perSlide);
       if (!progress || count === 1) {
         context.clearRect(0, 0, w, h); context.drawImage(frameCanvases[0], 0, 0); return;
       }
@@ -158,6 +205,22 @@ export default function SocialAnimatedCanvas({
       } else if (transition === 'zoom') {
         context.save(); context.globalAlpha = 1 - progress; context.translate(w / 2, h / 2); context.scale(1 + progress * 0.08, 1 + progress * 0.08); context.drawImage(frameCanvases[0], -w / 2, -h / 2); context.restore();
         context.save(); context.globalAlpha = progress; context.translate(w / 2, h / 2); context.scale(0.92 + progress * 0.08, 0.92 + progress * 0.08); context.drawImage(frameCanvases[1], -w / 2, -h / 2); context.restore();
+      } else if (transition === 'flip') {
+        const firstHalf = progress < 0.5;
+        const scaleX = Math.max(0.015, firstHalf ? 1 - progress * 2 : (progress - 0.5) * 2);
+        context.save(); context.translate(w / 2, h / 2); context.scale(scaleX, 1); context.drawImage(firstHalf ? frameCanvases[0] : frameCanvases[1], -w / 2, -h / 2); context.restore();
+      } else if (transition === 'rotate') {
+        context.save(); context.globalAlpha = 1 - progress; context.translate(w / 2, h / 2); context.rotate(progress * Math.PI / 2); context.scale(1 - progress * 0.35, 1 - progress * 0.35); context.drawImage(frameCanvases[0], -w / 2, -h / 2); context.restore();
+        context.save(); context.globalAlpha = progress; context.translate(w / 2, h / 2); context.rotate(-(1 - progress) * Math.PI / 2); context.scale(0.65 + progress * 0.35, 0.65 + progress * 0.35); context.drawImage(frameCanvases[1], -w / 2, -h / 2); context.restore();
+      } else if (transition === 'blur') {
+        context.save(); context.globalAlpha = 1 - progress; context.filter = `blur(${progress * short * 0.04}px)`; context.drawImage(frameCanvases[0], 0, 0); context.restore();
+        context.save(); context.globalAlpha = progress; context.filter = `blur(${(1 - progress) * short * 0.04}px)`; context.drawImage(frameCanvases[1], 0, 0); context.restore();
+      } else if (transition === 'wipe') {
+        context.drawImage(frameCanvases[0], 0, 0); context.save(); context.beginPath(); context.rect(0, 0, w * progress, h); context.clip(); context.drawImage(frameCanvases[1], 0, 0); context.restore();
+      } else if (transition === 'diagonal') {
+        context.drawImage(frameCanvases[0], 0, 0); context.save(); const edge = progress * (w + h); context.beginPath(); context.moveTo(0, 0); context.lineTo(Math.min(w, edge), 0); context.lineTo(Math.max(0, edge - h), h); context.lineTo(0, h); context.closePath(); context.clip(); context.drawImage(frameCanvases[1], 0, 0); context.restore();
+      } else if (transition === 'bars') {
+        context.drawImage(frameCanvases[0], 0, 0); context.save(); const bars = 12; for (let bar = 0; bar < bars; bar += 1) { const y = (h / bars) * bar; const visible = Math.max(0, Math.min(h / bars, h * progress - y)); if (visible > 0) context.drawImage(frameCanvases[1], 0, y, w, visible, 0, y, w, visible); } context.restore();
       } else if (transition === 'grid' || transition === 'pixel') {
         context.drawImage(frameCanvases[0], 0, 0);
         const cols = transition === 'grid' ? 8 : 24;
@@ -180,7 +243,7 @@ export default function SocialAnimatedCanvas({
     const render = (now: number) => { drawAt((now - start) / 1000); animation = requestAnimationFrame(render); };
     animation = requestAnimationFrame(render);
     return () => { cancelAnimationFrame(animation); posterRef.current = () => undefined; };
-  }, [width, height, frames, frameKey, palette, seconds, transition, title, description]);
+  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, gradientStart, gradientMiddle, gradientEnd]);
 
   const exportPoster = useCallback(() => {
     const canvas = canvasRef.current;
@@ -199,29 +262,76 @@ export default function SocialAnimatedCanvas({
   const exportAnimation = useCallback(async () => {
     const canvas = canvasRef.current;
     if (!canvas || !('MediaRecorder' in window) || !canvas.captureStream) {
-      setError('L’export vidéo WebM n’est pas pris en charge par ce navigateur.'); return;
+      setError('L’export vidéo n’est pas pris en charge par ce navigateur.'); return;
     }
     setError(''); setExporting(true);
-    let stream: MediaStream;
+    let stream: MediaStream | undefined;
+    let audioContext: AudioContext | null = null;
+    let musicElement: HTMLAudioElement | null = null;
+    let effectElement: HTMLAudioElement | null = null;
+    const audioElements: HTMLAudioElement[] = [];
+    let effectTimer = 0;
+    let stopTimer = 0;
+    const cleanup = () => {
+      if (effectTimer) window.clearInterval(effectTimer);
+      if (stopTimer) window.clearTimeout(stopTimer);
+      audioElements.forEach((audio) => { audio.pause(); audio.src = ''; });
+      if (audioContext && audioContext.state !== 'closed') void audioContext.close();
+      stream?.getTracks().forEach((track) => track.stop());
+    };
     try { stream = canvas.captureStream(30); }
     catch { setExporting(false); setError('Les images du diaporama empêchent la capture vidéo; utilisez des médias autorisés pour le rendu Canvas.'); return; }
-    const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((type) => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) { stream.getTracks().forEach((track) => track.stop()); setExporting(false); setError('Aucun encodeur WebM disponible dans ce navigateur.'); return; }
-    const chunks: BlobPart[] = [];
-    const recorder = new MediaRecorder(stream, { mimeType });
-    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-    recorder.onerror = () => { stream.getTracks().forEach((track) => track.stop()); setExporting(false); setError('Échec de l’enregistrement du canvas.'); };
-    recorder.onstop = () => {
-      stream.getTracks().forEach((track) => track.stop());
-      const file = new File(chunks, `sari-social-diaporama-${Date.now()}.webm`, { type: mimeType });
-      const url = URL.createObjectURL(file); const anchor = document.createElement('a'); anchor.href = url; anchor.download = file.name; anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      onVideoReady?.(file);
-      setExporting(false);
-    };
-    recorder.start();
-    window.setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, Math.max(3, Math.min(30, seconds)) * 1000);
-  }, [seconds, onVideoReady]);
+    const candidates = outputFormat === 'mp4'
+      ? ['video/mp4;codecs=avc1.42E01E', 'video/mp4']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mimeType = candidates.find((type) => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) {
+      cleanup(); setExporting(false);
+      setError(outputFormat === 'mp4' ? 'Ce navigateur ne propose pas d’encodeur MP4 MediaRecorder. Essayez Safari ou choisissez WebM.' : 'Aucun encodeur WebM disponible dans ce navigateur.');
+      return;
+    }
+    try {
+      if (audioUrl || effectUrl) {
+        const AudioContextCtor = window.AudioContext;
+        if (!AudioContextCtor) throw new Error('L’enregistrement audio n’est pas pris en charge dans ce navigateur.');
+        audioContext = new AudioContextCtor();
+        const destination = audioContext.createMediaStreamDestination();
+        const attachAudio = (src: string, loop: boolean, volume: number) => {
+          const audio = new Audio();
+          audio.crossOrigin = 'anonymous'; audio.src = src; audio.loop = loop;
+          audio.volume = Math.max(0, Math.min(1, volume));
+          audioContext!.createMediaElementSource(audio).connect(destination);
+          audioElements.push(audio);
+          return audio;
+        };
+        if (audioUrl) musicElement = attachAudio(audioUrl, audioLoop, audioVolume);
+        if (effectUrl) effectElement = attachAudio(effectUrl, false, effectVolume);
+        destination.stream.getAudioTracks().forEach((track) => stream!.addTrack(track));
+        await audioContext.resume();
+      }
+      const chunks: BlobPart[] = [];
+      const recorder = new MediaRecorder(stream, { mimeType });
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = () => { cleanup(); setExporting(false); setError('Échec de l’enregistrement audio/vidéo. Vérifiez les autorisations CORS des médias externes.'); };
+      recorder.onstop = () => {
+        const extension = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+        const file = new File(chunks, `sari-social-diaporama-${Date.now()}.${extension}`, { type: mimeType });
+        const url = URL.createObjectURL(file); const anchor = document.createElement('a'); anchor.href = url; anchor.download = file.name; anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        cleanup(); onVideoReady?.(file); setExporting(false);
+      };
+      recorder.start();
+      if (musicElement) void musicElement.play().catch(() => setError('Lecture de la musique bloquée. Réessayez après avoir autorisé la lecture audio dans le navigateur.'));
+      if (effectElement) {
+        const perSlide = Math.max(1.2, seconds / Math.max(1, frames.length));
+        effectTimer = window.setInterval(() => { effectElement!.currentTime = 0; void effectElement!.play().catch(() => undefined); }, perSlide * 1000);
+      }
+      stopTimer = window.setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, Math.max(3, Math.min(30, seconds)) * 1000);
+    } catch (cause) {
+      cleanup(); setExporting(false);
+      setError(cause instanceof Error ? `${cause.message} Le média audio doit autoriser l’accès CORS si son URL est externe.` : 'Impossible de préparer la piste audio.');
+    }
+  }, [seconds, frames.length, onVideoReady, outputFormat, audioUrl, effectUrl, audioLoop, audioVolume, effectVolume]);
 
   return (
     <div className="space-y-2">
@@ -229,10 +339,10 @@ export default function SocialAnimatedCanvas({
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="ad-btn ad-btn-ghost" onClick={exportPoster}><ImageIcon className="h-4 w-4" /><Download className="h-4 w-4" /> PNG</button>
         <button type="button" className="ad-btn ad-btn-ghost" onClick={() => void exportAnimation()} disabled={exporting}>
-          {exporting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <><Film className="h-4 w-4" /><Download className="h-4 w-4" /> WebM · {seconds} s</>}
+          {exporting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <><Film className="h-4 w-4" /><Download className="h-4 w-4" /> {outputFormat.toUpperCase()} · {seconds} s</>}
           {exporting && 'Enregistrement…'}
         </button>
-        <span className="text-xs opacity-70">{frames.length} diapo(s) · transition {TRANSITION_LABELS[transition]}. Vidéo WebM générée dans le navigateur.</span>
+        <span className="text-xs opacity-70">{frames.length} diapo(s) · transition {TRANSITION_LABELS[transition]}. Vidéo {outputFormat.toUpperCase()} générée par l’encodeur natif du navigateur.</span>
       </div>
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
     </div>

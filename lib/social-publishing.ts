@@ -13,7 +13,9 @@ export const SOCIAL_PLATFORMS = {
 export type SocialPlatformId = keyof typeof SOCIAL_PLATFORMS;
 export type SocialChannelSettings = Record<SocialPlatformId, { enabled: boolean; account: string; mode: 'manual' | 'api' }>;
 export type SocialPublishingSlide = { imageUrl?: string; title?: string; description?: string };
-export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom';
+export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom' | 'wipe' | 'flip' | 'rotate' | 'blur' | 'diagonal' | 'bars';
+export type SocialTextEffect = 'fade' | 'rise' | 'zoom' | 'blur' | 'typewriter' | 'drop';
+export type SocialAnimationOptions = { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition; titleEffect?: SocialTextEffect; descriptionEffect?: SocialTextEffect; exitEffect?: SocialTextEffect; template?: string; gradientStart?: string; gradientMiddle?: string; gradientEnd?: string; audioLoop?: boolean; audioVolume?: number; effectVolume?: number; outputFormat?: 'webm' | 'mp4' };
 export type SocialQueueItem = {
   id: string;
   title: string;
@@ -34,7 +36,7 @@ export type SocialQueueItem = {
   slides?: SocialPublishingSlide[];
   platformResults?: Partial<Record<SocialPlatformId, { status: 'published' | 'manual' | 'failed'; message?: string; publishedAt?: string }>>;
   automationRuleId?: string;
-  animation: { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition };
+  animation: SocialAnimationOptions;
   createdAt: string;
 };
 
@@ -61,7 +63,7 @@ export type SocialPublishingSettings = {
   queue: SocialQueueItem[];
   rules: SocialAutomationRule[];
   defaults: { visualStyle: string; timezone: string; cadenceDays: number };
-  animation: { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition };
+  animation: SocialAnimationOptions;
 };
 
 type DocStatus<T> = { payload?: T | null; source?: 'db' | 'default' };

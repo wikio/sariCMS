@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { ArrowDown, ArrowUp, CalendarClock, Check, Copy, ExternalLink, Image as ImageIcon, Images, LoaderCircle, Plus, Save, Search, Settings2, Trash2, Upload, Video, X } from 'lucide-react';
-import SocialAnimatedCanvas, { type SocialSlide, type SocialTransition } from '@/components/admin/SocialAnimatedCanvas';
+import SocialAnimatedCanvas, { type SocialSlide, type SocialTextEffect, type SocialTransition } from '@/components/admin/SocialAnimatedCanvas';
 import {
   SOCIAL_PLATFORMS, SOCIAL_PUBLISHING_DEFAULTS, loadSocialPublishingSettings, mergeSocialPublishingSettings,
   saveSocialPublishingSettings, type SocialPlatformId, type SocialPublishingSettings, type SocialQueueItem, type SocialAutomationRule,
@@ -134,6 +134,20 @@ export default function SocialPublishingStudio() {
   const [animationTheme, setAnimationTheme] = useState('aurora');
   const [animationSeconds, setAnimationSeconds] = useState(6);
   const [animationTransition, setAnimationTransition] = useState<SocialTransition>('slide');
+  const [titleEffect, setTitleEffect] = useState<SocialTextEffect>('rise');
+  const [descriptionEffect, setDescriptionEffect] = useState<SocialTextEffect>('fade');
+  const [exitEffect, setExitEffect] = useState<SocialTextEffect>('fade');
+  const [gradientStart, setGradientStart] = useState('#071B34');
+  const [gradientMiddle, setGradientMiddle] = useState('#169EC9');
+  const [gradientEnd, setGradientEnd] = useState('#0B3447');
+  const [musicUrl, setMusicUrl] = useState('');
+  const [musicName, setMusicName] = useState('');
+  const [effectUrl, setEffectUrl] = useState('');
+  const [effectName, setEffectName] = useState('');
+  const [audioLoop, setAudioLoop] = useState(true);
+  const [audioVolume, setAudioVolume] = useState(65);
+  const [effectVolume, setEffectVolume] = useState(80);
+  const [outputFormat, setOutputFormat] = useState<'webm' | 'mp4'>('webm');
   const [showSettings, setShowSettings] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [generatedVideoFile, setGeneratedVideoFile] = useState<File | null>(null);
@@ -157,7 +171,7 @@ export default function SocialPublishingStudio() {
   const activeSource = SOURCES.find((item) => item.id === source)!;
   const selectedRow = [...(autocompleteRows || []), ...contentRows].find((row) => rowKey(row) === contentKey);
   const filteredContentRows = useMemo(() => {
-    const query = normalizeSearch(contentSearch.trim());
+    const query = normalizeSearch(contentSearch.trim().replace(/^#/, ''));
     const candidates = autocompleteRows ?? contentRows;
     if (!query) return candidates.slice(0, 30);
     return candidates.filter((row) => searchableRow(row).includes(query)).slice(0, 30);
@@ -197,6 +211,11 @@ export default function SocialPublishingStudio() {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => () => {
+    if (musicUrl) URL.revokeObjectURL(musicUrl);
+    if (effectUrl) URL.revokeObjectURL(effectUrl);
+  }, [musicUrl, effectUrl]);
+
   useEffect(() => {
     let active = true;
     void loadSocialPublishingSettings().then((saved) => {
@@ -207,6 +226,16 @@ export default function SocialPublishingStudio() {
       setAnimationTheme(saved.animation.theme);
       setAnimationSeconds(saved.animation.seconds);
       setAnimationTransition(saved.animation.transition || 'slide');
+      setTitleEffect(saved.animation.titleEffect || 'rise');
+      setDescriptionEffect(saved.animation.descriptionEffect || 'fade');
+      setExitEffect(saved.animation.exitEffect || 'fade');
+      setGradientStart(saved.animation.gradientStart || '#071B34');
+      setGradientMiddle(saved.animation.gradientMiddle || '#169EC9');
+      setGradientEnd(saved.animation.gradientEnd || '#0B3447');
+      setAudioLoop(saved.animation.audioLoop ?? true);
+      setAudioVolume(Math.round((saved.animation.audioVolume ?? 0.65) * 100));
+      setEffectVolume(Math.round((saved.animation.effectVolume ?? 0.8) * 100));
+      setOutputFormat(saved.animation.outputFormat || 'webm');
       setLoading(false);
     }).catch((cause) => {
       if (active) { setError(cause instanceof Error ? cause.message : 'Chargement des réglages impossible.'); setLoading(false); }
@@ -275,8 +304,8 @@ export default function SocialPublishingStudio() {
         setTitle(first ? rowTitle(first) : '');
         setSummary(first ? String(first.shortDesc || first.chapo || '') : '');
         const firstSlides = first ? rowSlides(first) : [];
-        setSlides(firstSlides);
-        setSourceImage(firstSlides[0]?.imageUrl || '');
+        setSlides((current) => current.length ? current : firstSlides);
+        setSourceImage((current) => current || firstSlides[0]?.imageUrl || '');
         setSourceUrl(first && source !== 'galleries' ? new URL(entityUrl(locale, activeSource.route, first), window.location.origin).toString() : '');
         if (source === 'events') setVisualStyle('glass-event');
         else if (source === 'products') setVisualStyle('glass-product-simple');
@@ -346,14 +375,19 @@ export default function SocialPublishingStudio() {
   const chooseContent = (key: string) => {
     setContentKey(key);
     setContentSearchOpen(false);
-    const row = contentRows.find((item) => rowKey(item) === key);
+    const row = [...(autocompleteRows || []), ...contentRows].find((item) => rowKey(item) === key);
     if (!row) { setContentSearch(''); return; }
     setContentSearch(rowTitle(row));
     setTitle(rowTitle(row));
     setSummary(String(row.shortDesc || row.chapo || ''));
     const nextSlides = rowSlides(row);
-    setSlides(nextSlides);
-    setSourceImage(nextSlides[0]?.imageUrl || '');
+    setSlides((current) => {
+      const existing = new Set(current.map((slide) => slide.imageUrl).filter(Boolean));
+      const additions = nextSlides.filter((slide) => !slide.imageUrl || !existing.has(slide.imageUrl));
+      return [...current, ...additions].slice(0, 12);
+    });
+    setSourceImage((current) => current || nextSlides[0]?.imageUrl || '');
+    setMessage(nextSlides.length ? `Visuels de « ${rowTitle(row)} » ajoutés à la suite des diapositives existantes (maximum 12).` : `« ${rowTitle(row)} » sélectionné; aucun visuel supplémentaire n’a été trouvé.`);
     setSourceUrl(source === 'galleries' ? '' : new URL(entityUrl(locale, activeSource.route, row), window.location.origin).toString());
     if (source === 'galleries') setVisualStyle('glass-collage');
   };
@@ -376,8 +410,6 @@ export default function SocialPublishingStudio() {
     setContentSearchOpen(false);
     setTitle('');
     setSummary('');
-    setSlides([]);
-    setSourceImage('');
     setSourceUrl('');
   };
 
@@ -385,7 +417,8 @@ export default function SocialPublishingStudio() {
     ? current.filter((item) => item !== platform)
     : [...current, platform]);
 
-  const saveTemplate = async () => saveSettings({ ...settings, defaults: { ...settings.defaults, visualStyle, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition } });
+  const animationSettings = { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition, titleEffect, descriptionEffect, exitEffect, template: visualStyle, gradientStart, gradientMiddle, gradientEnd, audioLoop, audioVolume: audioVolume / 100, effectVolume: effectVolume / 100, outputFormat };
+  const saveTemplate = async () => saveSettings({ ...settings, defaults: { ...settings.defaults, visualStyle, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, animation: animationSettings });
 
   const saveVideoAsset = async () => {
     if (!generatedVideoFile) return;
@@ -393,7 +426,7 @@ export default function SocialPublishingStudio() {
     try {
       const saved = await uploadGedAsset({ file: generatedVideoFile, kind: 'video', module: 'social-publishing', prefix: 'VID_', title: `${title || 'Diaporama social'}`.slice(0, 120), alt: `Diaporama animé · ${title || 'Publication sociale'}`.slice(0, 240), tags: ['social', 'diaporama'], width: format.width, height: format.height });
       setVideoAssetUrl(new URL(saved.url, window.location.origin).toString());
-      setMessage('La vidéo WebM est enregistrée dans la GED; son URL directe est prête à copier et à intégrer.');
+      setMessage('La vidéo est enregistrée dans la GED; son URL directe est prête à copier et à intégrer.');
       setError('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Enregistrement de la vidéo dans la GED impossible.'); }
     finally { setVideoSaving(false); }
@@ -449,12 +482,12 @@ export default function SocialPublishingStudio() {
       id: crypto.randomUUID(), title: title.trim(), summary: summary.trim(), sourceType: source, sourceId: contentKey,
       sourceUrl: link, captionTemplate: settings.templates[captionPlatform], captionTemplates: { ...settings.templates }, hashtags: hashtags.trim(), sourceImage,
       platforms: selectedPlatforms, scheduledAt: new Date(scheduledAt).toISOString(), status, visualStyle, themeConfig,
-      slides: activeSlides, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition }, createdAt: new Date().toISOString(),
+      slides: activeSlides, animation: animationSettings, createdAt: new Date().toISOString(),
     };
     // Les visuels sont rendus à la demande selon les dimensions propres à chaque réseau;
     // on ne stocke pas une longue URL de rendu par plateforme dans le document de file.
     const nextPost: SocialQueueItem = postDraft;
-    const next = { ...settings, queue: [nextPost, ...settings.queue].slice(0, 100), defaults: { ...settings.defaults, visualStyle }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition } };
+    const next = { ...settings, queue: [nextPost, ...settings.queue].slice(0, 100), defaults: { ...settings.defaults, visualStyle }, animation: animationSettings };
     await saveSettings(next, status === 'scheduled' ? 'Publication ajoutée à la file planifiée.' : 'Brouillon enregistré.');
   };
 
@@ -519,7 +552,7 @@ export default function SocialPublishingStudio() {
             <label className="space-y-1 text-sm"><span className="font-semibold">Image source / première diapo</span><input className="ad-input w-full" type="url" value={sourceImage} onChange={(event) => { const imageUrl = event.target.value; setSourceImage(imageUrl); setSlides((old) => old.length ? old.map((slide, index) => index === 0 ? { ...slide, imageUrl } : slide) : [{ imageUrl, title, description: summary }]); }} placeholder="URL publique média / visuel GED" /></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Hashtags / mots-dièse</span><input className="ad-input w-full" maxLength={300} value={hashtags} onChange={(event) => setHashtags(event.target.value)} placeholder="#SARI #Santé" /></label>
           </div>
-          <fieldset className="space-y-3 rounded-lg border border-[var(--ad-line)] p-3"><legend className="px-1 text-sm font-bold"><Images className="mr-1 inline h-4 w-4" /> Diaporama · {slides.length} / 12 diapositives</legend><p className="text-xs opacity-70">Une galerie sélectionnée remplit automatiquement les diapositives. Ajustez chaque image et son texte, ou ajoutez vos propres liens de média.</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSlides((old) => old.length >= 12 ? old : [...old, { imageUrl: sourceImage, title: `${title || 'Diapositive'} · ${old.length + 1}`, description: summary }])} disabled={slides.length >= 12}><Plus className="h-4 w-4" /> Ajouter une diapositive</button><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSlides(rowSlides(selectedRow || {}))} disabled={!selectedRow || slides.length >= 12}><Images className="h-4 w-4" /> Recharger les images de la galerie</button></div>{slides.length > 0 && <div className="space-y-2">{slides.map((slide, index) => <div key={`${index}-${slide.imageUrl || 'blank'}`} className="grid gap-2 rounded-lg bg-black/5 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><label className="space-y-1 text-xs"><span>Image {index + 1} · URL</span><input className="ad-input w-full" value={slide.imageUrl || ''} onChange={(event) => { const imageUrl = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, imageUrl } : item)); if (index === 0) setSourceImage(imageUrl); }} placeholder="/uploads/photo.jpg ou URL HTTPS" /></label><label className="space-y-1 text-xs"><span>Titre / légende</span><input className="ad-input w-full" maxLength={240} value={slide.title || ''} onChange={(event) => { const value = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, title: value } : item)); }} /></label><div className="flex self-end"><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Monter la diapositive ${index + 1}`} disabled={index === 0} onClick={() => moveSlide(index, -1)}><ArrowUp className="h-4 w-4" /></button><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Descendre la diapositive ${index + 1}`} disabled={index === slides.length - 1} onClick={() => moveSlide(index, 1)}><ArrowDown className="h-4 w-4" /></button><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Supprimer la diapositive ${index + 1}`} onClick={() => setSlides((old) => old.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></button></div><label className="space-y-1 text-xs md:col-span-2"><span>Description</span><input className="ad-input w-full" maxLength={500} value={slide.description || ''} onChange={(event) => { const value = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, description: value } : item)); }} /></label></div>)}</div>}</fieldset>
+          <fieldset className="space-y-3 rounded-lg border border-[var(--ad-line)] p-3"><legend className="px-1 text-sm font-bold"><Images className="mr-1 inline h-4 w-4" /> Diaporama · {slides.length} / 12 diapositives</legend><p className="text-xs opacity-70">Sélectionnez plusieurs résultats de recherche : leurs visuels s’ajoutent à la fin sans effacer les diapositives déjà créées. Vous pouvez réordonner, modifier ou supprimer chaque diapo (maximum 12).</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSlides((old) => old.length >= 12 ? old : [...old, { imageUrl: sourceImage, title: `${title || 'Diapositive'} · ${old.length + 1}`, description: summary }])} disabled={slides.length >= 12}><Plus className="h-4 w-4" /> Ajouter une diapositive</button><button type="button" className="ad-btn ad-btn-ghost" onClick={() => { const additions = rowSlides(selectedRow || {}); setSlides((old) => { const existing = new Set(old.map((slide) => slide.imageUrl).filter(Boolean)); return [...old, ...additions.filter((slide) => !slide.imageUrl || !existing.has(slide.imageUrl))].slice(0, 12); }); }} disabled={!selectedRow || slides.length >= 12}><Images className="h-4 w-4" /> Ajouter les images du résultat</button>{slides.length > 0 && <button type="button" className="ad-btn ad-btn-ghost" onClick={() => { setSlides([]); setSourceImage(''); }}><Trash2 className="h-4 w-4" /> Vider les diapositives</button>}</div>{slides.length > 0 && <div className="space-y-2">{slides.map((slide, index) => <div key={`${index}-${slide.imageUrl || 'blank'}`} className="grid gap-2 rounded-lg bg-black/5 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><label className="space-y-1 text-xs"><span>Image {index + 1} · URL</span><input className="ad-input w-full" value={slide.imageUrl || ''} onChange={(event) => { const imageUrl = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, imageUrl } : item)); if (index === 0) setSourceImage(imageUrl); }} placeholder="/uploads/photo.jpg ou URL HTTPS" /></label><label className="space-y-1 text-xs"><span>Titre / légende</span><input className="ad-input w-full" maxLength={240} value={slide.title || ''} onChange={(event) => { const value = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, title: value } : item)); }} /></label><div className="flex self-end"><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Monter la diapositive ${index + 1}`} disabled={index === 0} onClick={() => moveSlide(index, -1)}><ArrowUp className="h-4 w-4" /></button><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Descendre la diapositive ${index + 1}`} disabled={index === slides.length - 1} onClick={() => moveSlide(index, 1)}><ArrowDown className="h-4 w-4" /></button><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Supprimer la diapositive ${index + 1}`} onClick={() => setSlides((old) => old.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></button></div><label className="space-y-1 text-xs md:col-span-2"><span>Description</span><input className="ad-input w-full" maxLength={500} value={slide.description || ''} onChange={(event) => { const value = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, description: value } : item)); }} /></label></div>)}</div>}</fieldset>
           <fieldset className="space-y-2"><legend className="text-sm font-bold">Canaux de diffusion</legend><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{PLATFORM_IDS.map((id) => <label key={id} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${selectedPlatforms.includes(id) ? 'border-[var(--ad-accent)] bg-[var(--ad-accent)]/5' : 'border-[var(--ad-line)]'}`}><input type="checkbox" checked={selectedPlatforms.includes(id)} onChange={() => togglePlatform(id)} /><span><strong>{SOCIAL_PLATFORMS[id].label}</strong><span className="block text-xs opacity-70">{SOCIAL_PLATFORMS[id].width} × {SOCIAL_PLATFORMS[id].height} · max {SOCIAL_PLATFORMS[id].maxText.toLocaleString(locale)} caractères</span><span className="block text-xs opacity-70">{SOCIAL_PLATFORMS[id].note}</span></span></label>)}</div></fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1 text-sm"><span className="font-semibold">Aperçu / gabarit réseau</span><select className="ad-select w-full" value={captionPlatform} onChange={(event) => setCaptionPlatform(event.target.value as SocialPlatformId)}>{PLATFORM_IDS.map((id) => <option key={id} value={id}>{SOCIAL_PLATFORMS[id].label} · {SOCIAL_PLATFORMS[id].width} × {SOCIAL_PLATFORMS[id].height}</option>)}</select></label>
@@ -541,15 +574,21 @@ export default function SocialPublishingStudio() {
           {previewMode === 'image' ? <div className="overflow-hidden rounded-xl border border-[var(--ad-line)] bg-black/5">
             {/* eslint-disable-next-line @next/next/no-img-element -- The dynamic social-card endpoint returns a generated PNG preview. */}
             <img src={previewUrl} alt={`Aperçu ${SOCIAL_PLATFORMS[captionPlatform].label}`} className="mx-auto max-h-[600px] w-full object-contain" />
-          </div> : <SocialAnimatedCanvas width={format.width} height={format.height} title={title} description={summary} theme={animationTheme} seconds={animationSeconds} slides={activeSlides} transition={animationTransition} onVideoReady={(file) => { setGeneratedVideoFile(file); setVideoAssetUrl(''); }} />}
-          {previewMode === 'animated' && generatedVideoFile && <div className="space-y-2 rounded-lg border border-[var(--ad-line)] p-3"><p className="text-sm">WebM prêt : <strong>{generatedVideoFile.name}</strong> · {(generatedVideoFile.size / (1024 * 1024)).toFixed(1)} Mo</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveVideoAsset()} disabled={videoSaving}>{videoSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Enregistrer dans la GED et créer l’URL vidéo</button>{videoAssetUrl && <><a className="ad-btn ad-btn-ghost" href={videoAssetUrl} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir le WebM public</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(videoAssetUrl)}><Copy className="h-4 w-4" /> Copier l’URL directe</button></>}</div><p className="text-xs opacity-70">L’URL GED est une vraie ressource vidéo WebM, utilisable dans un lecteur <code>&lt;video src&gt;</code> ou une API externe.</p></div>}
+          </div> : <SocialAnimatedCanvas width={format.width} height={format.height} title={title} description={summary} theme={animationTheme} seconds={animationSeconds} slides={activeSlides} transition={animationTransition} titleEffect={titleEffect} descriptionEffect={descriptionEffect} exitEffect={exitEffect} template={visualStyle} gradientStart={gradientStart} gradientMiddle={gradientMiddle} gradientEnd={gradientEnd} audioUrl={musicUrl} effectUrl={effectUrl} audioLoop={audioLoop} audioVolume={audioVolume / 100} effectVolume={effectVolume / 100} outputFormat={outputFormat} onVideoReady={(file) => { setGeneratedVideoFile(file); setVideoAssetUrl(''); }} />}
+          {previewMode === 'animated' && generatedVideoFile && <div className="space-y-2 rounded-lg border border-[var(--ad-line)] p-3"><p className="text-sm">Vidéo prête : <strong>{generatedVideoFile.name}</strong> · {(generatedVideoFile.size / (1024 * 1024)).toFixed(1)} Mo</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveVideoAsset()} disabled={videoSaving}>{videoSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Enregistrer dans la GED et créer l’URL vidéo</button>{videoAssetUrl && <><a className="ad-btn ad-btn-ghost" href={videoAssetUrl} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir la vidéo publique</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(videoAssetUrl)}><Copy className="h-4 w-4" /> Copier l’URL directe</button></>}</div><p className="text-xs opacity-70">L’URL GED est une vraie ressource vidéo (WebM ou MP4 selon le navigateur), utilisable dans un lecteur <code>&lt;video src&gt;</code> ou une API externe.</p></div>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={animationEnabled} onChange={(event) => setAnimationEnabled(event.target.checked)} /> Activer le canvas animé pour les campagnes</label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Ambiance animée</span><select className="ad-select w-full" value={animationTheme} onChange={(event) => setAnimationTheme(event.target.value)}>{ANIMATION_THEMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-semibold">Transition</span><select className="ad-select w-full" value={animationTransition} onChange={(event) => setAnimationTransition(event.target.value as SocialTransition)}>{([['slide','Glissement'],['cube','Cube'],['grid','Grille'],['pixel','Pixel'],['fade','Fondu'],['zoom','Zoom']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Transition des diapositives</span><select className="ad-select w-full" value={animationTransition} onChange={(event) => setAnimationTransition(event.target.value as SocialTransition)}>{([['slide','Glissement'],['cube','Cube'],['grid','Grille'],['pixel','Pixel'],['fade','Fondu'],['zoom','Zoom'],['wipe','Balayage'],['flip','Retournement 3D'],['rotate','Rotation'],['blur','Flou dynamique'],['diagonal','Diagonale'],['bars','Volets']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Template graphique</span><select className="ad-select w-full" value={visualStyle} onChange={(event) => setVisualStyle(event.target.value)}>{VISUALS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Effet d’apparition du titre</span><select className="ad-select w-full" value={titleEffect} onChange={(event) => setTitleEffect(event.target.value as SocialTextEffect)}>{([['rise','Montée'],['fade','Fondu'],['zoom','Zoom'],['blur','Flou net'],['typewriter','Machine à écrire'],['drop','Descente']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Effet d’apparition du texte</span><select className="ad-select w-full" value={descriptionEffect} onChange={(event) => setDescriptionEffect(event.target.value as SocialTextEffect)}>{([['fade','Fondu'],['rise','Montée'],['zoom','Zoom'],['blur','Flou net'],['typewriter','Machine à écrire'],['drop','Descente']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Effet de disparition</span><select className="ad-select w-full" value={exitEffect} onChange={(event) => setExitEffect(event.target.value as SocialTextEffect)}>{([['fade','Fondu'],['rise','Montée'],['zoom','Zoom'],['blur','Flou'],['typewriter','Effacement progressif'],['drop','Descente']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <fieldset className="space-y-2 rounded-lg border border-[var(--ad-line)] p-3 sm:col-span-2"><legend className="px-1 text-sm font-semibold">Couleurs du dégradé animé</legend><div className="grid gap-3 sm:grid-cols-3">{([[gradientStart,setGradientStart,'Début'],[gradientMiddle,setGradientMiddle,'Milieu'],[gradientEnd,setGradientEnd,'Fin']] as const).map(([value,setter,label]) => <label key={label} className="flex items-center gap-2 text-xs"><input type="color" value={value} onChange={(event) => setter(event.target.value)} /><span>{label} · {value}</span></label>)}</div></fieldset>
+            <fieldset className="space-y-3 rounded-lg border border-[var(--ad-line)] p-3 sm:col-span-2"><legend className="px-1 text-sm font-semibold">Son et musique de la vidéo</legend><p className="text-xs opacity-70">Les fichiers audio locaux sont intégrés à l’export vidéo. La vidéo finale peut ensuite être enregistrée dans la GED.</p><div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-xs"><span>Musique / ambiance (en boucle)</span><input className="ad-input w-full" type="file" accept="audio/*" onChange={(event) => { const file = event.target.files?.[0]; setMusicUrl((previous) => { if (previous) URL.revokeObjectURL(previous); return file ? URL.createObjectURL(file) : ''; }); setMusicName(file?.name || ''); }} />{musicName && <span className="block truncate opacity-70">{musicName}</span>}</label><label className="space-y-1 text-xs"><span>Effet sonore à chaque transition</span><input className="ad-input w-full" type="file" accept="audio/*" onChange={(event) => { const file = event.target.files?.[0]; setEffectUrl((previous) => { if (previous) URL.revokeObjectURL(previous); return file ? URL.createObjectURL(file) : ''; }); setEffectName(file?.name || ''); }} />{effectName && <span className="block truncate opacity-70">{effectName}</span>}</label><label className="inline-flex items-center gap-2 text-xs"><input type="checkbox" checked={audioLoop} onChange={(event) => setAudioLoop(event.target.checked)} /> Boucler la musique pendant la vidéo</label><label className="space-y-1 text-xs"><span>Volume musique · {audioVolume}%</span><input className="w-full" type="range" min="0" max="100" value={audioVolume} onChange={(event) => setAudioVolume(Number(event.target.value))} /></label><label className="space-y-1 text-xs"><span>Volume effet sonore · {effectVolume}%</span><input className="w-full" type="range" min="0" max="100" value={effectVolume} onChange={(event) => setEffectVolume(Number(event.target.value))} /></label><label className="space-y-1 text-xs"><span>Format de sortie</span><select className="ad-select w-full" value={outputFormat} onChange={(event) => setOutputFormat(event.target.value as 'webm' | 'mp4')}><option value="webm">WebM · pris en charge largement</option><option value="mp4">MP4 · si pris en charge par ce navigateur</option></select></label></div><p className="text-xs opacity-70">MP4 dépend de l’encodeur fourni par le navigateur; aucune conversion universelle n’est simulée. Pour une URL publique, exportez puis utilisez « Enregistrer dans la GED ».</p></fieldset>
             <label className="space-y-1 text-sm sm:col-span-2"><span className="flex justify-between font-semibold"><span>Durée de la vidéo exportée</span><span>{animationSeconds} s</span></span><input type="range" min="3" max="30" step="1" value={animationSeconds} onChange={(event) => setAnimationSeconds(Number(event.target.value))} className="w-full" /></label>
           </div>
-          <div className="flex flex-wrap gap-2"><a className="ad-btn ad-btn-ghost" href={previewUrl} download={`social-${captionPlatform}.png`}><ImageIcon className="h-4 w-4" /> Télécharger le PNG</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(slideshowApiLinks.image)} disabled={!slideshowApiLinks.image}><Copy className="h-4 w-4" /> Copier lien API · image</button><a className="ad-btn ad-btn-ghost" href={slideshowApiLinks.player} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir lecteur API</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(slideshowApiLinks.player)} disabled={!slideshowApiLinks.player}><Copy className="h-4 w-4" /> Copier lien lecteur</button><Link href={`/${locale}/admin/media/social`} className="ad-btn ad-btn-ghost"><ExternalLink className="h-4 w-4" /> Ouvrir dans l’atelier graphique</Link></div><p className="text-xs opacity-70">API : <code>/api/social-slideshow?mode=image</code> renvoie un PNG; <code>mode=player</code> fournit un lecteur HTML animable à intégrer (iframe). Exportez le WebM puis enregistrez-le dans la GED pour obtenir aussi une URL vidéo directe.</p>
+          <div className="flex flex-wrap gap-2"><a className="ad-btn ad-btn-ghost" href={previewUrl} download={`social-${captionPlatform}.png`}><ImageIcon className="h-4 w-4" /> Télécharger le PNG</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(slideshowApiLinks.image)} disabled={!slideshowApiLinks.image}><Copy className="h-4 w-4" /> Copier lien API · image</button><a className="ad-btn ad-btn-ghost" href={slideshowApiLinks.player} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir lecteur API</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(slideshowApiLinks.player)} disabled={!slideshowApiLinks.player}><Copy className="h-4 w-4" /> Copier lien lecteur</button><Link href={`/${locale}/admin/media/social`} className="ad-btn ad-btn-ghost"><ExternalLink className="h-4 w-4" /> Ouvrir dans l’atelier graphique</Link></div><p className="text-xs opacity-70">API : <code>/api/social-slideshow?mode=image</code> renvoie un PNG; <code>mode=player</code> fournit un lecteur HTML animable à intégrer (iframe). Exportez en WebM ou MP4 puis enregistrez la vidéo dans la GED pour obtenir aussi une URL vidéo directe.</p>
         </section>
       </div>
 
