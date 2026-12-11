@@ -37,11 +37,12 @@ describe('politique de préfixes GED', () => {
   });
 
   it('laisse un type inconnu devenir son propre dossier et son propre préfixe', () => {
-    // C'est la clause d'extensibilité du besoin : ajouter un type ne demande ni
-    // migration ni retouche de schéma.
-    expect(prefixForKind('audio')).toBe('AUDIO_');
-    expect(moduleForKind('audio')).toBe('audio');
-    expect(buildAssetName('audio', { name: 'Extrait Court', stamp: 'abc' }).file).toBe('AUDIO_abc_extrait-court.mp3'.replace('mp3', 'png'));
+    // Les sons du lecteur de diaporama sont un type explicite et gardent le même
+    // classement GED que les exports vidéo.
+    expect(table('audio')).toMatchObject({ prefix: 'SND_', module: 'social-publishing' });
+    expect(prefixForKind('audio')).toBe('SND_');
+    expect(moduleForKind('audio')).toBe('social-publishing');
+    expect(buildAssetName('audio', { name: 'Extrait Court', stamp: 'abc', extension: 'mp3' }).file).toBe('SND_abc_extrait-court.mp3');
   });
 
   it('nettoie un libellé avec accents, ponctuation et espaces', () => {
@@ -81,6 +82,7 @@ describe('politique de préfixes GED', () => {
     // plus. `doc` est la retombée de l'interface, et un appelant qui veut trancher
     // autrement passe son propre `fallback`.
     expect(kindOfPrefix('AUDIO_')).toBe('doc');
+    expect(kindOfPrefix('SND_')).toBe('audio');
     expect(kindOfPrefix('AUDIO_', 'audio')).toBe('audio');
     expect(kindOfPrefix('')).toBe('doc');
   });

@@ -9,9 +9,8 @@
  * compare les tables et vérifie que toute extension admise là-bas l'est ici.
  *
  * Trois règles, ici comme là-bas :
- * - un type connu (`canvas`, `image`, `svg`, `doc`) a son préfixe et son dossier ;
- * - un type inconnu devient son propre dossier ET son propre préfixe (`audio` →
- *   `AUDIO_` dans `audio/`) — c'est ainsi qu'on étend la GED sans toucher au schéma ;
+ * - un type connu (`canvas`, `image`, `svg`, `doc`, `video`, `audio`) a son préfixe et son dossier ;
+ * - un type inconnu devient son propre dossier ET son propre préfixe — c'est ainsi qu'on étend la GED sans toucher au schéma ;
  * - une extension hors liste est refusée pour un contenu généré (`html` en particulier,
  *   parce que `public/uploads` est servi statiquement).
  */
@@ -33,13 +32,15 @@ export const PREFIX_TABLE: Readonly<Record<string, PrefixEntry>> = Object.freeze
   doc: Object.freeze({ prefix: 'DOC_', module: 'ged', extensions: Object.freeze(['pdf', 'zip', 'csv', 'xlsx', 'doc', 'docx']) as string[] }),
   /** Vidéo exportée du diaporama social, servie comme média direct. */
   video: Object.freeze({ prefix: 'VID_', module: 'social-publishing', extensions: Object.freeze(['webm', 'mp4']) as string[] }),
+  /** Ambiances et effets sonores utilisés par le lecteur de diaporamas. */
+  audio: Object.freeze({ prefix: 'SND_', module: 'social-publishing', extensions: Object.freeze(['mp3', 'm4a', 'aac', 'wav', 'ogg']) as string[] }),
 });
 
 /** Le préfixe posé quand rien n'est déclaré : celui du module, comme avant l'atelier. */
 export const FALLBACK_PREFIX = 'GED_';
 
-/** Images, documents et vidéos WebM/MP4 sont admis; HTML reste volontairement refusé. */
-export const WRITABLE_EXTENSIONS: readonly string[] = Object.freeze(['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg', 'pdf', 'webm', 'mp4']);
+/** Images, documents, audios et vidéos sont admis; HTML reste volontairement refusé. */
+export const WRITABLE_EXTENSIONS: readonly string[] = Object.freeze(['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg', 'pdf', 'webm', 'mp4', 'mp3', 'm4a', 'aac', 'wav', 'ogg']);
 
 export function isWritableExtension(extension: string): boolean {
   return WRITABLE_EXTENSIONS.includes(String(extension || '').toLowerCase().replace(/^\.*/, ''));
@@ -84,6 +85,7 @@ export function kindFromName(name: string): string {
   if (extension === 'svg') return 'svg';
   if (['pdf', 'zip', 'csv', 'xlsx', 'doc', 'docx'].includes(extension)) return 'doc';
   if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'].includes(extension)) return 'image';
+  if (['mp3', 'm4a', 'aac', 'wav', 'ogg'].includes(extension)) return 'audio';
   return 'doc';
 }
 

@@ -22,7 +22,7 @@ export default function SocialAnimatedCanvas({
   width, height, title, description, theme = 'aurora', seconds = 6, slides = [], transition = 'slide',
   titleEffect = 'rise', descriptionEffect = 'fade', exitEffect = 'fade', template = 'glass-article-simple',
   gradientStart, gradientMiddle, gradientEnd, audioUrl, effectUrl, audioLoop = true, audioVolume = 0.65,
-  effectVolume = 0.8, outputFormat = 'webm', onVideoReady,
+  effectVolume = 0.8, outputFormat = 'webm', randomTransitions = false, randomAmbiance = false, transitionDelay = 3, transitionDuration = 0.8, randomSeed = 0, onVideoReady,
 }: {
   width: number;
   height: number;
@@ -45,6 +45,11 @@ export default function SocialAnimatedCanvas({
   audioVolume?: number;
   effectVolume?: number;
   outputFormat?: 'webm' | 'mp4';
+  randomTransitions?: boolean;
+  randomAmbiance?: boolean;
+  transitionDelay?: number;
+  transitionDuration?: number;
+  randomSeed?: number;
   onVideoReady?: (file: File) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -53,7 +58,20 @@ export default function SocialAnimatedCanvas({
   const [error, setError] = useState('');
   const palette = THEMES[theme] || THEMES.aurora;
   const frames = useMemo<SocialSlide[]>(() => slides.length ? slides.slice(0, 12) : [{ title, description }], [slides, title, description]);
-  const frameKey = frames.map((slide) => slide.imageUrl || '').join('|');
+  const frameKey = frames.map((slide) => `${slide.imageUrl || ''}|${slide.title || ''}`).join('|');
+  const frameTransitions = useMemo(() => frames.map((slide, index) => {
+    if (!randomTransitions) return transition;
+    const key = `${randomSeed}|${slide.imageUrl || ''}|${slide.title || ''}|${index}`;
+    const hash = [...key].reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 7);
+    return Object.keys(TRANSITION_LABELS)[hash % Object.keys(TRANSITION_LABELS).length] as SocialTransition;
+  }), [frames, randomTransitions, transition, randomSeed]);
+  const frameThemes = useMemo(() => frames.map((slide, index) => {
+    if (!randomAmbiance) return theme;
+    const keys = Object.keys(THEMES);
+    const key = `${randomSeed}|${slide.imageUrl || ''}|${slide.title || ''}|${index}|ambiance`;
+    const hash = [...key].reduce((value, character) => (value * 33 + character.charCodeAt(0)) >>> 0, 11);
+    return keys[hash % keys.length];
+  }), [frames, randomAmbiance, theme, randomSeed]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -116,12 +134,12 @@ export default function SocialAnimatedCanvas({
       }
       ctx.restore();
     };
-    const drawFrame = (ctx: CanvasRenderingContext2D, index: number, time: number, slideProgress = 0) => {
+    const drawFrame = (ctx: CanvasRenderingContext2D, index: number, time: number, slideProgress = 0, framePalette = palette) => {
       const frame = frames[index] || frames[0];
       const gradient = ctx.createLinearGradient(0, 0, w, h);
-      gradient.addColorStop(0, gradientStart || palette.background);
-      gradient.addColorStop(0.52, gradientMiddle || palette.first);
-      gradient.addColorStop(1, gradientEnd || '#0B3447');
+      gradient.addColorStop(0, randomAmbiance ? framePalette.background : gradientStart || framePalette.background);
+      gradient.addColorStop(0.52, randomAmbiance ? framePalette.first : gradientMiddle || framePalette.first);
+      gradient.addColorStop(1, randomAmbiance ? framePalette.second : gradientEnd || '#0B3447');
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, w, h);
       const image = images[index];
@@ -145,8 +163,8 @@ export default function SocialAnimatedCanvas({
         ctx.fillStyle = glow;
         ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
       };
-      orb(w * (0.18 + Math.sin(time * 0.55) * 0.08), h * 0.2, short * 0.48, palette.first, image?.complete && image.naturalWidth ? 0.16 : 0.56);
-      orb(w * (0.82 + Math.cos(time * 0.37) * 0.07), h * 0.76, short * 0.55, palette.second, image?.complete && image.naturalWidth ? 0.12 : 0.42);
+      orb(w * (0.18 + Math.sin(time * 0.55) * 0.08), h * 0.2, short * 0.48, framePalette.first, image?.complete && image.naturalWidth ? 0.16 : 0.56);
+      orb(w * (0.82 + Math.cos(time * 0.37) * 0.07), h * 0.76, short * 0.55, framePalette.second, image?.complete && image.naturalWidth ? 0.12 : 0.42);
       const pad = Math.round(short * 0.085);
       const editorial = template === 'carte-editoriale';
       const immersive = template === 'couverture-immersive';
@@ -158,9 +176,9 @@ export default function SocialAnimatedCanvas({
       const panelW = w - pad * 2;
       ctx.beginPath(); ctx.roundRect(pad, panelY, panelW, panelH, editorial ? Math.max(4, short * 0.012) : collageCard ? Math.max(30, short * 0.08) : Math.max(22, short * 0.045));
       ctx.fillStyle = editorial ? 'rgba(250,246,235,0.94)' : immersive ? 'rgba(4,16,30,0.34)' : collageCard ? 'rgba(4,16,30,0.38)' : eventCard ? 'rgba(4,16,30,0.7)' : productCard ? 'rgba(4,16,30,0.64)' : 'rgba(4,16,30,0.58)'; ctx.fill();
-      ctx.strokeStyle = editorial ? 'rgba(10,30,45,0.24)' : eventCard ? `${palette.first}CC` : 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(1, short * 0.002); ctx.stroke();
-      if (collageCard || productCard) { ctx.fillStyle = palette.first; ctx.beginPath(); ctx.roundRect(pad, panelY, Math.max(7, short * 0.018), panelH, short * 0.01); ctx.fill(); }
-      if (eventCard) { ctx.fillStyle = palette.second; ctx.beginPath(); ctx.roundRect(pad + short * 0.04, panelY - short * 0.018, short * 0.19, short * 0.045, short * 0.02); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = `700 ${Math.max(12, short * 0.018)}px Arial, sans-serif`; ctx.textBaseline = 'middle'; ctx.fillText('ÉVÉNEMENT', pad + short * 0.055, panelY + short * 0.004); }
+      ctx.strokeStyle = editorial ? 'rgba(10,30,45,0.24)' : eventCard ? `${framePalette.first}CC` : 'rgba(255,255,255,0.4)'; ctx.lineWidth = Math.max(1, short * 0.002); ctx.stroke();
+      if (collageCard || productCard) { ctx.fillStyle = framePalette.first; ctx.beginPath(); ctx.roundRect(pad, panelY, Math.max(7, short * 0.018), panelH, short * 0.01); ctx.fill(); }
+      if (eventCard) { ctx.fillStyle = framePalette.second; ctx.beginPath(); ctx.roundRect(pad + short * 0.04, panelY - short * 0.018, short * 0.19, short * 0.045, short * 0.02); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = `700 ${Math.max(12, short * 0.018)}px Arial, sans-serif`; ctx.textBaseline = 'middle'; ctx.fillText('ÉVÉNEMENT', pad + short * 0.055, panelY + short * 0.004); }
       const titleText = String(frame.title || title || 'Votre actualité');
       const bodyText = String(frame.description || description || 'Votre message adapté à chaque réseau social.');
       const titleSize = Math.max(28, Math.round(short * 0.078));
@@ -169,11 +187,11 @@ export default function SocialAnimatedCanvas({
       const maxW = panelW * 0.82;
       const titleRows = maxTextLines(ctx, titleText, maxW, `800 ${titleSize}px Inter, Arial, sans-serif`, h > w ? 3 : 2);
       const bodyRows = maxTextLines(ctx, bodyText, maxW, `400 ${bodySize}px Inter, Arial, sans-serif`, 3);
-      const foreground = editorial ? '#182B3B' : palette.foreground;
+      const foreground = editorial ? '#182B3B' : framePalette.foreground;
       drawText(ctx, titleRows, x, panelY + panelH * 0.16, `800 ${titleSize}px Inter, Arial, sans-serif`, titleSize * 1.16, maxW, foreground, titleEffect, slideProgress);
       drawText(ctx, bodyRows, x, panelY + panelH * 0.16 + titleRows.length * titleSize * 1.2 + bodySize * 0.7, `400 ${bodySize}px Inter, Arial, sans-serif`, bodySize * 1.35, maxW, editorial ? '#344A56' : foreground, descriptionEffect, slideProgress);
-      ctx.fillStyle = palette.first; ctx.beginPath(); ctx.arc(w - pad * 1.25, h * 0.16, short * 0.028, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = palette.second; ctx.beginPath(); ctx.arc(w - pad * 2.3, h * 0.16, short * 0.012, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = framePalette.first; ctx.beginPath(); ctx.arc(w - pad * 1.25, h * 0.16, short * 0.028, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = framePalette.second; ctx.beginPath(); ctx.arc(w - pad * 2.3, h * 0.16, short * 0.012, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
       const dotGap = short * 0.025;
       const dotStart = w / 2 - ((frames.length - 1) * dotGap) / 2;
@@ -183,48 +201,52 @@ export default function SocialAnimatedCanvas({
     };
     const drawAt = (elapsedSeconds: number) => {
       const count = frames.length;
-      const perSlide = Math.max(1.2, seconds / count);
-      const phase = Math.max(0, elapsedSeconds) % (perSlide * count);
-      const active = Math.floor(phase / perSlide) % count;
+      const dwell = Math.max(0.5, transitionDelay);
+      const duration = Math.max(0.2, transitionDuration);
+      const cycle = dwell + duration;
+      const phase = Math.max(0, elapsedSeconds) % (cycle * count);
+      const active = Math.floor(phase / cycle) % count;
       const next = (active + 1) % count;
-      const local = phase % perSlide;
-      const windowSize = Math.min(0.9, perSlide * 0.36);
-      const progress = local > perSlide - windowSize ? Math.min(1, (local - (perSlide - windowSize)) / windowSize) : 0;
-      drawFrame(offscreen[0], active, elapsedSeconds, local / perSlide);
+      const local = phase % cycle;
+      const progress = local > dwell ? Math.min(1, (local - dwell) / duration) : 0;
+      const activePalette = THEMES[frameThemes[active]] || palette;
+      const nextPalette = THEMES[frameThemes[next]] || palette;
+      const activeTransition = frameTransitions[active] || transition;
+      drawFrame(offscreen[0], active, elapsedSeconds, local / cycle, activePalette);
       if (!progress || count === 1) {
         context.clearRect(0, 0, w, h); context.drawImage(frameCanvases[0], 0, 0); return;
       }
-      drawFrame(offscreen[1], next, elapsedSeconds);
+      drawFrame(offscreen[1], next, elapsedSeconds, 0, nextPalette);
       context.clearRect(0, 0, w, h);
-      if (transition === 'slide') {
+      if (activeTransition === 'slide') {
         context.drawImage(frameCanvases[0], -progress * w, 0);
         context.drawImage(frameCanvases[1], (1 - progress) * w, 0);
-      } else if (transition === 'cube') {
+      } else if (activeTransition === 'cube') {
         context.save(); context.globalAlpha = 1 - progress; context.translate(w / 2, h / 2); context.scale(Math.max(0.02, 1 - progress), 1); context.translate(-w / 2, -h / 2); context.drawImage(frameCanvases[0], 0, 0); context.restore();
         context.save(); context.globalAlpha = progress; context.translate(w / 2, h / 2); context.scale(Math.max(0.02, progress), 1); context.translate(-w / 2, -h / 2); context.drawImage(frameCanvases[1], 0, 0); context.restore();
-      } else if (transition === 'zoom') {
+      } else if (activeTransition === 'zoom') {
         context.save(); context.globalAlpha = 1 - progress; context.translate(w / 2, h / 2); context.scale(1 + progress * 0.08, 1 + progress * 0.08); context.drawImage(frameCanvases[0], -w / 2, -h / 2); context.restore();
         context.save(); context.globalAlpha = progress; context.translate(w / 2, h / 2); context.scale(0.92 + progress * 0.08, 0.92 + progress * 0.08); context.drawImage(frameCanvases[1], -w / 2, -h / 2); context.restore();
-      } else if (transition === 'flip') {
+      } else if (activeTransition === 'flip') {
         const firstHalf = progress < 0.5;
         const scaleX = Math.max(0.015, firstHalf ? 1 - progress * 2 : (progress - 0.5) * 2);
         context.save(); context.translate(w / 2, h / 2); context.scale(scaleX, 1); context.drawImage(firstHalf ? frameCanvases[0] : frameCanvases[1], -w / 2, -h / 2); context.restore();
-      } else if (transition === 'rotate') {
+      } else if (activeTransition === 'rotate') {
         context.save(); context.globalAlpha = 1 - progress; context.translate(w / 2, h / 2); context.rotate(progress * Math.PI / 2); context.scale(1 - progress * 0.35, 1 - progress * 0.35); context.drawImage(frameCanvases[0], -w / 2, -h / 2); context.restore();
         context.save(); context.globalAlpha = progress; context.translate(w / 2, h / 2); context.rotate(-(1 - progress) * Math.PI / 2); context.scale(0.65 + progress * 0.35, 0.65 + progress * 0.35); context.drawImage(frameCanvases[1], -w / 2, -h / 2); context.restore();
-      } else if (transition === 'blur') {
+      } else if (activeTransition === 'blur') {
         context.save(); context.globalAlpha = 1 - progress; context.filter = `blur(${progress * short * 0.04}px)`; context.drawImage(frameCanvases[0], 0, 0); context.restore();
         context.save(); context.globalAlpha = progress; context.filter = `blur(${(1 - progress) * short * 0.04}px)`; context.drawImage(frameCanvases[1], 0, 0); context.restore();
-      } else if (transition === 'wipe') {
+      } else if (activeTransition === 'wipe') {
         context.drawImage(frameCanvases[0], 0, 0); context.save(); context.beginPath(); context.rect(0, 0, w * progress, h); context.clip(); context.drawImage(frameCanvases[1], 0, 0); context.restore();
-      } else if (transition === 'diagonal') {
+      } else if (activeTransition === 'diagonal') {
         context.drawImage(frameCanvases[0], 0, 0); context.save(); const edge = progress * (w + h); context.beginPath(); context.moveTo(0, 0); context.lineTo(Math.min(w, edge), 0); context.lineTo(Math.max(0, edge - h), h); context.lineTo(0, h); context.closePath(); context.clip(); context.drawImage(frameCanvases[1], 0, 0); context.restore();
-      } else if (transition === 'bars') {
+      } else if (activeTransition === 'bars') {
         context.drawImage(frameCanvases[0], 0, 0); context.save(); const bars = 12; for (let bar = 0; bar < bars; bar += 1) { const y = (h / bars) * bar; const visible = Math.max(0, Math.min(h / bars, h * progress - y)); if (visible > 0) context.drawImage(frameCanvases[1], 0, y, w, visible, 0, y, w, visible); } context.restore();
-      } else if (transition === 'grid' || transition === 'pixel') {
+      } else if (activeTransition === 'grid' || activeTransition === 'pixel') {
         context.drawImage(frameCanvases[0], 0, 0);
-        const cols = transition === 'grid' ? 8 : 24;
-        const rows = transition === 'grid' ? 5 : 14;
+        const cols = activeTransition === 'grid' ? 8 : 24;
+        const rows = activeTransition === 'grid' ? 5 : 14;
         const cellW = w / cols; const cellH = h / rows;
         const countCells = Math.ceil(cols * rows * progress);
         for (let cell = 0; cell < countCells; cell += 1) {
@@ -243,7 +265,7 @@ export default function SocialAnimatedCanvas({
     const render = (now: number) => { drawAt((now - start) / 1000); animation = requestAnimationFrame(render); };
     animation = requestAnimationFrame(render);
     return () => { cancelAnimationFrame(animation); posterRef.current = () => undefined; };
-  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, gradientStart, gradientMiddle, gradientEnd]);
+  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, gradientStart, gradientMiddle, gradientEnd, randomAmbiance, frameThemes, frameTransitions, transitionDelay, transitionDuration]);
 
   const exportPoster = useCallback(() => {
     const canvas = canvasRef.current;
@@ -307,7 +329,9 @@ export default function SocialAnimatedCanvas({
         if (audioUrl) musicElement = attachAudio(audioUrl, audioLoop, audioVolume);
         if (effectUrl) effectElement = attachAudio(effectUrl, false, effectVolume);
         destination.stream.getAudioTracks().forEach((track) => stream!.addTrack(track));
+        const musicStart = musicElement?.play();
         await audioContext.resume();
+        if (musicStart) await musicStart;
       }
       const chunks: BlobPart[] = [];
       const recorder = new MediaRecorder(stream, { mimeType });
@@ -321,28 +345,30 @@ export default function SocialAnimatedCanvas({
         cleanup(); onVideoReady?.(file); setExporting(false);
       };
       recorder.start();
-      if (musicElement) void musicElement.play().catch(() => setError('Lecture de la musique bloquée. Réessayez après avoir autorisé la lecture audio dans le navigateur.'));
       if (effectElement) {
-        const perSlide = Math.max(1.2, seconds / Math.max(1, frames.length));
+        const perSlide = Math.max(0.5, transitionDelay) + Math.max(0.2, transitionDuration);
         effectTimer = window.setInterval(() => { effectElement!.currentTime = 0; void effectElement!.play().catch(() => undefined); }, perSlide * 1000);
       }
       stopTimer = window.setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, Math.max(3, Math.min(30, seconds)) * 1000);
     } catch (cause) {
       cleanup(); setExporting(false);
-      setError(cause instanceof Error ? `${cause.message} Le média audio doit autoriser l’accès CORS si son URL est externe.` : 'Impossible de préparer la piste audio.');
+      const blockedByPlaybackPolicy = cause instanceof Error && cause.name === 'NotAllowedError';
+      setError(blockedByPlaybackPolicy
+        ? 'Le navigateur exige un geste de lecture audio. Dans le lecteur API, cliquez d’abord sur « Activer le son »; puis relancez l’export depuis le bouton.'
+        : cause instanceof Error ? `${cause.message} Vérifiez aussi que les médias audio externes autorisent le partage CORS.` : 'Impossible de préparer la piste audio.');
     }
-  }, [seconds, frames.length, onVideoReady, outputFormat, audioUrl, effectUrl, audioLoop, audioVolume, effectVolume]);
+  }, [seconds, onVideoReady, outputFormat, audioUrl, effectUrl, audioLoop, audioVolume, effectVolume, transitionDelay, transitionDuration]);
 
   return (
     <div className="space-y-2">
-      <canvas ref={canvasRef} className="block w-full rounded-xl border border-[var(--ad-line)]" style={{ aspectRatio: `${width} / ${height}` }} aria-label={`Aperçu diaporama animé · transition ${TRANSITION_LABELS[transition]}`} />
+      <canvas ref={canvasRef} className="block w-full rounded-xl border border-[var(--ad-line)]" style={{ aspectRatio: `${width} / ${height}` }} aria-label={`Aperçu diaporama animé · transition ${randomTransitions ? 'aléatoire' : TRANSITION_LABELS[transition]}`} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="ad-btn ad-btn-ghost" onClick={exportPoster}><ImageIcon className="h-4 w-4" /><Download className="h-4 w-4" /> PNG</button>
         <button type="button" className="ad-btn ad-btn-ghost" onClick={() => void exportAnimation()} disabled={exporting}>
           {exporting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <><Film className="h-4 w-4" /><Download className="h-4 w-4" /> {outputFormat.toUpperCase()} · {seconds} s</>}
           {exporting && 'Enregistrement…'}
         </button>
-        <span className="text-xs opacity-70">{frames.length} diapo(s) · transition {TRANSITION_LABELS[transition]}. Vidéo {outputFormat.toUpperCase()} générée par l’encodeur natif du navigateur.</span>
+        <span className="text-xs opacity-70">{frames.length} diapo(s) · transition {randomTransitions ? 'aléatoire' : TRANSITION_LABELS[transition]}. Ambiance {randomAmbiance ? 'aléatoire' : theme}. Vidéo {outputFormat.toUpperCase()} générée par l’encodeur natif du navigateur.</span>
       </div>
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
     </div>

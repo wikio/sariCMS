@@ -42,7 +42,7 @@ export type {
 } from '@/lib/ged/types';
 
 /** Les types que la GED connaît — extensible par la table de préfixes, sans code. */
-export type GedKindFilter = 'image' | 'svg' | 'canvas' | 'doc' | 'video';
+export type GedKindFilter = 'image' | 'svg' | 'canvas' | 'doc' | 'video' | 'audio';
 
 /**
  * Ce qu'un composant de page stocke pour pointer un asset : l'URL à afficher, la
