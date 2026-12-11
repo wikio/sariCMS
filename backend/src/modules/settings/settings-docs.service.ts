@@ -117,7 +117,7 @@ export const DOC_SPECS: Record<string, DocSpec> = {
   /** Paramètres et file de programmation des publications sociales. Aucun secret de plateforme n'y est admis. */
   'social-publishing': {
     shape: 'fields',
-    fields: ['channels', 'templates', 'queue', 'rules', 'defaults', 'animation'],
+    fields: ['channels', 'templates', 'queue', 'rules', 'defaults', 'animation', 'visualDesigns'],
   },
 };
 

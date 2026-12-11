@@ -114,14 +114,14 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
       </div>}
 
       <div className="space-y-2">
-        <h3 className="text-sm font-bold">Modèles intégrés · cloner pour personnaliser</h3>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{SOCIAL_BASE_DESIGNS.map((style) => <div key={style.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ad-line)] p-2"><span className="min-w-0"><strong className="block truncate text-sm">{style.label}</strong><small className="opacity-65">{style.id}</small></span><button type="button" className="ad-btn ad-btn-ghost shrink-0" onClick={() => cloneBase(style.id, style.label)}>Cloner</button></div>)}</div>
-      </div>
-
-      <div className="space-y-2">
         <h3 className="text-sm font-bold">Mes modèles · {designs.length}</h3>
         {designs.length ? <div className="grid gap-2 sm:grid-cols-2">{designs.map((design) => <div key={design.id} className="rounded-lg border border-[var(--ad-line)] p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><strong className="block truncate">{design.name}</strong><small className="opacity-65">{design.style} · {design.variants.length} variante(s)</small></div><div className="flex gap-1"><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => editDesign(design)}>Modifier</button><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => cloneDesign(design)}>Cloner</button><button type="button" className="ad-btn ad-btn-ghost !px-2" disabled={busy} onClick={() => void removeDesign(design.id)}>Supprimer</button></div></div></div>)}</div> : <p className="rounded-lg bg-black/5 p-3 text-sm opacity-75">Aucun modèle personnalisé pour le moment. Choisissez un modèle intégré et cliquez sur « Cloner ».</p>}
       </div>
+
+      <details className="rounded-xl border border-[var(--ad-line)] p-3">
+        <summary className="cursor-pointer text-sm font-bold">Modèles intégrés · cloner pour personnaliser ({SOCIAL_BASE_DESIGNS.length})</summary>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{SOCIAL_BASE_DESIGNS.map((style) => <div key={style.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ad-line)] p-2"><span className="min-w-0"><strong className="block truncate text-sm">{style.label}</strong><small className="opacity-65">{style.id}</small></span><button type="button" className="ad-btn ad-btn-ghost shrink-0" onClick={() => cloneBase(style.id, style.label)}>Cloner</button></div>)}</div>
+      </details>
     </section>
   );
 }

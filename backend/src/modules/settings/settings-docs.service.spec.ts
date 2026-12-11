@@ -64,6 +64,12 @@ describe('SettingsDocsService — garde-fous', () => {
       rules: [{ id: 'r1', name: 'articles santé', cron: '0 9 * * *', filters: { keyword: 'santé', dateFrom: '2026-01-01' } }],
       defaults: { timezone: 'America/Montreal' },
       animation: { theme: 'aurora' },
+      visualDesigns: [{
+        id: 'modele-atelier-01', name: 'Carte personnalisée', style: 'glass-article-simple',
+        colors: { background: '#0B6470', primary: '#169EC9' },
+        variants: [{ key: 'publisher:linkedin', label: 'LinkedIn', width: 1200, height: 627 }],
+        accessToken: 'must-not-be-stored',
+      }],
     });
     const stored = JSON.stringify(repo.row?.value);
     expect(stored).toContain('@sari');
@@ -71,8 +77,13 @@ describe('SettingsDocsService — garde-fous', () => {
     expect(stored).toContain('0 9 * * *');
     expect(stored).not.toContain('secret');
     expect(stored).not.toContain('never-store');
+    expect(stored).not.toContain('must-not-be-stored');
     const status = await service.status('social-publishing');
     expect(JSON.stringify(status.payload)).not.toMatch(/token|secret/i);
+    const payload = status.payload as { visualDesigns?: Array<{ name: string; variants: Array<{ width: number }> }> };
+    expect(payload.visualDesigns).toHaveLength(1);
+    expect(payload.visualDesigns?.[0].name).toBe('Carte personnalisée');
+    expect(payload.visualDesigns?.[0].variants[0].width).toBe(1200);
   });
 
   /**
