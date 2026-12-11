@@ -1,0 +1,137 @@
+<style>
+  #sari-about-content{--sari-blue:#169ec9;--sari-blue-dark:#0d7a9e;--sari-teal:#0b6470;--sari-lime:#c6da34;--sari-ink:#0b1220;--sari-text:#425466;--sari-soft:#f2f8fa;--sari-line:#dce8ec;color:var(--sari-text);font-family:inherit;line-height:1.75}
+  #sari-about-content *{box-sizing:border-box}
+  #sari-about-content .sa-wrap{max-width:1120px;margin:0 auto}
+  #sari-about-content .sa-intro{position:relative;overflow:hidden;padding:clamp(24px,5vw,52px);border:1px solid var(--sari-line);border-radius:26px;background:linear-gradient(135deg,#f2f8fa 0%,#fff 66%,#f5f8e8 100%);box-shadow:0 18px 50px rgba(11,100,112,.08)}
+  #sari-about-content .sa-kicker{display:inline-flex;align-items:center;gap:9px;margin:0 0 14px;color:var(--sari-teal);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+  #sari-about-content .sa-kicker:before{width:24px;height:3px;border-radius:3px;background:var(--sari-lime);content:""}
+  #sari-about-content h2,#sari-about-content h3,#sari-about-content p{margin-top:0}
+  #sari-about-content h2{margin-bottom:14px;color:var(--sari-ink);font-size:clamp(25px,3.4vw,38px);font-weight:800;line-height:1.2;letter-spacing:-.025em}
+  #sari-about-content h3{margin-bottom:8px;color:var(--sari-ink);font-size:19px;font-weight:750;line-height:1.35}
+  #sari-about-content p{margin-bottom:14px}
+  #sari-about-content .sa-lead{max-width:850px;margin-bottom:0;font-size:clamp(16px,1.8vw,19px);line-height:1.8}
+  #sari-about-content .sa-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}
+  #sari-about-content .sa-stat{padding:16px 18px;border:1px solid rgba(22,158,201,.18);border-radius:16px;background:rgba(255,255,255,.82)}
+  #sari-about-content .sa-stat strong{display:block;color:var(--sari-teal);font-size:22px;font-weight:850;line-height:1.2}
+  #sari-about-content .sa-stat span{display:block;margin-top:4px;color:#607583;font-size:13px}
+  #sari-about-content .sa-section{margin-top:clamp(44px,7vw,76px)}
+  #sari-about-content .sa-section-head{max-width:760px;margin-bottom:22px}
+  #sari-about-content .sa-section-head p{margin-bottom:0}
+  #sari-about-content .sa-grid{display:grid;gap:16px}
+  #sari-about-content .sa-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sari-about-content .sa-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sari-about-content .sa-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #sari-about-content .sa-card{height:100%;padding:24px;border:1px solid var(--sari-line);border-radius:20px;background:#fff;box-shadow:0 8px 26px rgba(11,18,32,.045)}
+  #sari-about-content .sa-card p:last-child{margin-bottom:0}
+  #sari-about-content .sa-card--soft{background:var(--sari-soft)}
+  #sari-about-content .sa-icon{display:grid;width:48px;height:48px;place-items:center;margin-bottom:16px;border-radius:15px;background:rgba(22,158,201,.11);color:var(--sari-blue-dark)}
+  #sari-about-content .sa-icon svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #sari-about-content .sa-check{display:grid;width:30px;height:30px;flex:none;place-items:center;border-radius:50%;background:rgba(198,218,52,.25);color:var(--sari-teal);font-weight:900}
+  #sari-about-content .sa-feature{display:flex;gap:12px;padding:18px;border:1px solid var(--sari-line);border-radius:16px;background:#fff}
+  #sari-about-content .sa-feature p{margin:4px 0 0;font-size:14px}
+  #sari-about-content .sa-process{counter-reset:sa-step}
+  #sari-about-content .sa-step{position:relative;padding:22px 18px 20px;border:1px solid var(--sari-line);border-radius:18px;background:#fff}
+  #sari-about-content .sa-step:before{counter-increment:sa-step;content:"0" counter(sa-step);display:grid;width:38px;height:38px;place-items:center;margin-bottom:14px;border-radius:12px;background:var(--sari-teal);color:#fff;font-size:13px;font-weight:850}
+  #sari-about-content .sa-step p{margin:0;font-size:14px}
+  #sari-about-content .sa-commit{position:relative;overflow:hidden;margin-top:clamp(44px,7vw,76px);padding:clamp(26px,5vw,48px);border-radius:24px;background:linear-gradient(120deg,var(--sari-ink),var(--sari-teal));color:#e8f4f7}
+  #sari-about-content .sa-commit h2{color:#fff}
+  #sari-about-content .sa-commit p{max-width:850px;margin-bottom:18px}
+  #sari-about-content .sa-button{display:inline-flex;align-items:center;gap:9px;padding:12px 19px;border:0;border-radius:999px;background:var(--sari-lime);color:#20280a;font-weight:800;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease}
+  #sari-about-content .sa-button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.2)}
+  #sari-about-content .sa-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  @media(max-width:850px){#sari-about-content .sa-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:650px){#sari-about-content .sa-three,#sari-about-content .sa-two{grid-template-columns:1fr}#sari-about-content .sa-stats{gap:8px}#sari-about-content .sa-stat{padding:13px 10px}#sari-about-content .sa-stat strong{font-size:18px}#sari-about-content .sa-stat span{font-size:11px}#sari-about-content .sa-four{grid-template-columns:1fr 1fr}}
+  @media(max-width:420px){#sari-about-content .sa-four{grid-template-columns:1fr}}
+</style>
+
+<section id="sari-about-content" aria-label="À propos de Solution Sari Système">
+  <div class="sa-wrap">
+    <section class="sa-intro" aria-labelledby="sa-intro-title">
+      <p class="sa-kicker">Solution Sari Système · Alger, Algérie</p>
+      <h2 id="sa-intro-title">Une expertise de proximité, au service de la santé en Algérie</h2>
+      <p class="sa-lead">Fondée en 2011 et implantée à Alger, <strong>Solution Sari Système</strong> est spécialisée dans l’importation, la distribution et la maintenance d’équipements médicaux, de consommables spécialisés et de solutions d’informatique médicale. Depuis plus d’une décennie, nous accompagnons les cliniques privées, les établissements hospitaliers publics, les laboratoires d’analyses et les cabinets spécialisés à travers le territoire national.</p>
+      <div class="sa-stats" aria-label="Repères clés">
+        <div class="sa-stat"><strong>Depuis 2011</strong><span>Une présence durable dans le secteur de la santé</span></div>
+        <div class="sa-stat"><strong>Alger</strong><span>Une entreprise ancrée en Algérie</span></div>
+        <div class="sa-stat"><strong>3 pôles</strong><span>Des expertises complémentaires et connectées</span></div>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-vision-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">Notre histoire et notre vision</p>
+        <h2 id="sa-vision-title">Faire progresser l’accès aux technologies de santé</h2>
+      </div>
+      <div class="sa-grid sa-two">
+        <article class="sa-card sa-card--soft">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h3>Une double compétence</h3>
+          <p>Née de la volonté de moderniser l’accès aux technologies de santé en Algérie, notre entreprise associe la maîtrise des dispositifs médico-chirurgicaux à l’ingénierie informatique appliquée au secteur médical.</p>
+        </article>
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Des solutions adaptées au terrain</h3>
+          <p>Dans un secteur en évolution, nous nous engageons à proposer aux praticiens des outils fiables, conformes aux normes internationales et adaptés aux réalités opérationnelles des établissements de santé algériens.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-expertise-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">Nos pôles d’expertise</p>
+        <h2 id="sa-expertise-title">Trois métiers complémentaires pour un accompagnement global</h2>
+        <p>De l’équipement au numérique, nous aidons les professionnels à répondre aux exigences de leurs activités quotidiennes.</p>
+      </div>
+      <div class="sa-grid sa-three">
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-5 8 5v12H4Z"/><path d="M9 20v-6h6v6M12 7v5M9.5 9.5h5"/></svg></div>
+          <h3>Équipements médicaux et de laboratoire</h3>
+          <p>Sélection et distribution d’appareils de diagnostic, notamment en cardiologie et explorations fonctionnelles, d’équipements de bloc opératoire, de matériel de laboratoire et d’aménagement technique.</p>
+        </article>
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15h8M9 18h6"/></svg></div>
+          <h3>Consommables médicaux et réactifs</h3>
+          <p>Approvisionnement régulier en consommables spécialisés, dispositifs à usage unique et produits de laboratoire essentiels à la continuité et à la sécurité des soins.</p>
+        </article>
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 10h3l2-3 2 6 2-3h1"/></svg></div>
+          <h3>Informatique médicale et solutions connectées</h3>
+          <p>Conception, intégration et déploiement de logiciels métiers, réseaux sécurisés, systèmes de traitement des données médicales et infrastructures numériques pour optimiser la gestion des structures de santé.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-why-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">Pourquoi nous choisir ?</p>
+        <h2 id="sa-why-title">Un partenaire engagé à chaque étape</h2>
+      </div>
+      <div class="sa-grid sa-two">
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>Expérience et savoir-faire</h3><p>Plus de 15 ans d’ancrage dans l’écosystème médical algérien et une connaissance des contraintes réglementaires, logistiques et techniques du secteur.</p></div></article>
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>Exigence de qualité</h3><p>Une collaboration étroite avec des fabricants reconnus à l’international pour privilégier la fiabilité, la précision et la durabilité des équipements.</p></div></article>
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>Innovation continue</h3><p>Une veille technologique permanente pour introduire sur le marché national les avancées du diagnostic médical et de la santé numérique.</p></div></article>
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>Réactivité et service après-vente</h3><p>Une équipe technique dédiée assure l’installation, la formation des utilisateurs, la maintenance préventive et un support réactif dans l’ensemble des wilayas, pour favoriser la disponibilité des équipements.</p></div></article>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-process-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">Notre méthode</p>
+        <h2 id="sa-process-title">Un accompagnement clair, du besoin au suivi</h2>
+      </div>
+      <div class="sa-grid sa-four sa-process">
+        <article class="sa-step"><h3>Écouter</h3><p>Comprendre le contexte, les usages et les priorités de votre établissement.</p></article>
+        <article class="sa-step"><h3>Conseiller</h3><p>Identifier les équipements, consommables ou solutions numériques adaptés.</p></article>
+        <article class="sa-step"><h3>Installer et former</h3><p>Mettre en service les solutions et accompagner leur prise en main par les équipes.</p></article>
+        <article class="sa-step"><h3>Suivre et maintenir</h3><p>Rester disponible pour la maintenance, le support et le suivi de vos projets.</p></article>
+      </div>
+    </section>
+
+    <section class="sa-commit" aria-labelledby="sa-commit-title">
+      <p class="sa-kicker" style="color:#d9e98a">Notre engagement au quotidien</p>
+      <h2 id="sa-commit-title">Plus qu’un fournisseur : un partenaire de performance</h2>
+      <p>Au-delà de la fourniture de matériel, <strong>Solution Sari Système</strong> accompagne les acteurs de la santé dans leurs projets d’équipement. Notre plateforme numérique dédiée et notre équipe de conseillers techniques facilitent l’accès à l’information produit, accélèrent le traitement des demandes et assurent un suivi personnalisé à chaque étape.</p>
+      <a class="sa-button" href="/fr/contact">Parlons de votre projet <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg></a>
+    </section>
+  </div>
+</section>

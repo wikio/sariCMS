@@ -55,31 +55,10 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         </div>
       </div>
 
-      <div className="container mx-auto px-6 py-16 max-w-4xl">
+      <div className={`container mx-auto px-6 py-16 ${page?.content ? 'max-w-6xl' : 'max-w-4xl'}`}>
         <Breadcrumb items={breadcrumbItems} />
         
-        <SectionTitle 
-          subtitle={t('historySubtitle')}
-          title={t('historyTitle')}
-          description={t('historyDescription')}
-        />
-
-        <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 text-lg leading-relaxed mb-12">
-          <p>{t('historyP1')}</p>
-          <p>{t('historyP2')}</p>
-          <Link href={`/${locale}/content/1`} className="text-sari-blue hover:underline">
-            {t('qualityLink')}
-          </Link>
-        </div>
-
-        {/*
-          Le texte long rédigé dans l'administration se pose ici, après
-          l'introduction traduite : les deux vivent l'un à côté de l'autre plutôt
-          que l'un sur l'autre, pour qu'une fiche à moitié remplie ne fasse pas
-          disparaître le texte du fichier. Le HTML est celui du champ « Contenu
-          HTML », nettoyé par les mêmes règles qu'un document légal.
-        */}
-        {page?.content && (
+        {page?.content ? (
           <div className="mb-12">
             {page.lastUpdate && (
               <p className="text-sm text-gray-400 mb-3">{t('lastUpdate')} : {page.lastUpdate}</p>
@@ -89,28 +68,44 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
               dangerouslySetInnerHTML={{ __html: page.content }}
             />
           </div>
+        ) : (
+          <>
+            <SectionTitle
+              subtitle={t('historySubtitle')}
+              title={t('historyTitle')}
+              description={t('historyDescription')}
+            />
+
+            <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 text-lg leading-relaxed mb-12">
+              <p>{t('historyP1')}</p>
+              <p>{t('historyP2')}</p>
+              <Link href={`/${locale}/content/1`} className="text-sari-blue hover:underline">
+                {t('qualityLink')}
+              </Link>
+            </div>
+
+            <Divider text={t('valuesTitle')} />
+
+            <div className="grid md:grid-cols-3 gap-6 mt-12">
+              {values.map((value, i) => {
+                const IconComponent = value.icon;
+                return (
+                  <div key={i} className="bg-white dark:bg-[#1a1a1a] p-8 border border-gray-200 dark:border-gray-800 rounded-xl text-center hover:shadow-lg transition-all">
+                    <div className="w-16 h-16 bg-sari-blue/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <IconComponent className="w-8 h-8 text-sari-blue" />
+                    </div>
+                    <h3 className="text-xl font-bold text-sari-dark dark:text-white mb-2">
+                      {value.title}
+                    </h3>
+                    <p className="text-gray-600 dark:text-gray-400">
+                      {value.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
-
-        <Divider text={t('valuesTitle')} />
-
-        <div className="grid md:grid-cols-3 gap-6 mt-12">
-          {values.map((value, i) => {
-            const IconComponent = value.icon;
-            return (
-              <div key={i} className="bg-white dark:bg-[#1a1a1a] p-8 border border-gray-200 dark:border-gray-800 rounded-xl text-center hover:shadow-lg transition-all">
-                <div className="w-16 h-16 bg-sari-blue/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <IconComponent className="w-8 h-8 text-sari-blue" />
-                </div>
-                <h3 className="text-xl font-bold text-sari-dark dark:text-white mb-2">
-                  {value.title}
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400">
-                  {value.desc}
-                </p>
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
     </PageVisibilityGuard>
