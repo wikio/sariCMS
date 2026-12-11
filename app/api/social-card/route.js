@@ -1,5 +1,7 @@
 import { convertThemeConfig } from '../../../config/socialTheme.js';
 import { renderSocialCard } from '../../../lib/canvasRenderer.js';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -79,6 +81,7 @@ function requestInput(requestUrl, body = {}) {
     showLogo: showLogoValue == null ? true : parseBoolean(showLogoValue),
     includeQr: includeQrValue == null ? true : parseBoolean(includeQrValue),
     textScale: Number(read('textScale')) || 1,
+    canvasTemplateId: String(read('canvasTemplateId') || '').slice(0, 64),
     theme: { ...theme, transparent: parseBoolean(transparentValue) },
   };
 }
@@ -158,11 +161,14 @@ async function createResponse(request, input, method) {
   }
   try {
     validateInput(input);
-    const [image, logo] = await Promise.all([
+    const [image, logo, canvasDocument] = await Promise.all([
       resolveImage(input.imageUrl, request),
       resolveImage(input.logoUrl, request),
+      input.canvasTemplateId && /^[a-z0-9][a-z0-9-]{1,63}$/.test(input.canvasTemplateId)
+        ? readFile(path.join(process.cwd(), 'public', 'canvas', 'templates', `${input.canvasTemplateId}.json`), 'utf8').then((raw) => JSON.parse(raw)).catch(() => null)
+        : Promise.resolve(null),
     ]);
-    const png = await renderSocialCard({ ...input, image, logo });
+    const png = await renderSocialCard({ ...input, image, logo, canvasDocument });
     const dimensions = convertThemeConfig(input.theme, input.format, input);
     const headers = {
       ...cors,

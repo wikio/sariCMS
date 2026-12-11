@@ -399,6 +399,7 @@ export default function SocialGraphicsStudio() {
           transparent: false,
         }),
       });
+      if (designVariant?.canvasTemplateId) params.set('canvasTemplateId', designVariant.canvasTemplateId);
       params.set('effect', effect);
       params.set('effectColor', effectColor);
       params.set('effectOpacity', effectOpacity);

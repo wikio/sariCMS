@@ -101,6 +101,8 @@ export function CanvasStudio({
   allowInsert = true,
   document: initialDocument,
   artboard,
+  onTemplateSave,
+  embedded = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -114,6 +116,10 @@ export function CanvasStudio({
   allowInsert?: boolean;
   document?: unknown;
   artboard?: { width: number; height: number };
+  /** Save this design back to its owning social template instead of only the general GED catalog. */
+  onTemplateSave?: (input: { document: unknown; width: number; height: number; name: string }) => Promise<void>;
+  /** Render inside a host dialog instead of taking over the entire viewport. */
+  embedded?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
@@ -255,6 +261,7 @@ export function CanvasStudio({
         instance.fitTo({ width: rect.width || 900, height: rect.height || 620 });
 
         const loaded = await pickSource({ instance, asset, templateId, document: initialDocument });
+        if (artboard) instance.setArtboard(artboard.width, artboard.height);
         // Le format peut avoir changé sous le plan (gabarit A3, story 1080×1920) : sans
         // ce second ajustement, on ouvrait une affiche par le haut et le bas restait hors
         // de l'écran — le repositionnement de la vue n'existait pas encore.
@@ -759,6 +766,19 @@ export function CanvasStudio({
     };
   }, [open]);
 
+  const saveSocialTemplate = async () => {
+    const instance = engineRef.current;
+    if (!instance || !onTemplateSave) return;
+    try {
+      const artboard = instance.getArtboard();
+      await onTemplateSave({ document: JSON.parse(instance.serialize()), width: artboard.width, height: artboard.height, name });
+      instance.markSaved();
+      setNotice({ kind: 'info', text: `Composition enregistrée dans le modèle social « ${name} ».` });
+    } catch (error) {
+      setNotice({ kind: 'warn', text: error instanceof Error ? error.message : 'Enregistrement du modèle social impossible.' });
+    }
+  };
+
   const publishTemplate = async () => {
     const instance = engineRef.current;
     if (!instance) return;
@@ -809,7 +829,7 @@ export function CanvasStudio({
 
 
   const body = (
-    <div className="sc-shell" role="dialog" aria-modal="true" aria-label="Atelier graphique">
+    <div className={embedded ? 'sc-shell sc-shell--pick' : 'sc-shell'} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true} aria-label={embedded ? undefined : 'Atelier graphique'}>
       <header className="sc-bar">
         <button type="button" className="sc-btn sc-btn--ghost" title="Fermer (Échap)" onClick={leave}>
           <ArrowLeft size={14} /> Fermer
@@ -853,6 +873,7 @@ export function CanvasStudio({
           <div className="sc-menu__sep" />
           <MenuItem onClick={() => void copyHtml()}>Copier le bloc HTML</MenuItem>
           <MenuItem onClick={() => void openEmbedEditor()}><Code2 size={13} /> Éditer le code HTML/CSS</MenuItem>
+          {onTemplateSave ? <MenuItem onClick={() => void saveSocialTemplate()}>Enregistrer dans le modèle social</MenuItem> : null}
           <MenuItem onClick={() => void publishTemplate()}>Publier comme gabarit</MenuItem>
         </Menu>
         <Menu label="Enregistrer" icon={<Save size={14} />} className="sc-menu">

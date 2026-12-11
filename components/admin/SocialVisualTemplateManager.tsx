@@ -1,6 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { CanvasStudio } from '@/components/canvas/CanvasStudio';
+import { resolveSlots } from '@/lib/canvas/document';
+import { saveGedTemplate } from '@/lib/ged/client';
 import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS, SOCIAL_DEFAULT_DESIGN_LAYOUT, SOCIAL_STUDIO_VARIANTS } from '@/config/socialVisualDesigns.js';
 import type { SocialDesignVariant, SocialVisualDesign, SocialVisualLayout } from '@/lib/social-publishing';
 
@@ -21,6 +24,8 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
   const [draft, setDraft] = useState<SocialVisualDesign | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [canvasVariantIndex, setCanvasVariantIndex] = useState<number | null>(null);
+  const [canvasDocument, setCanvasDocument] = useState<unknown>(null);
   const profiles = useMemo(() => [
     ...SOCIAL_STUDIO_VARIANTS,
     ...publishingProfiles.map((profile) => ({ key: `publisher:${profile.id}`, label: `Programmation · ${profile.label}`, width: profile.width, height: profile.height })),
@@ -91,6 +96,49 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
     setDraft({ ...draft, layout: { ...draft.layout, [key]: value } });
   };
 
+  const openCanvasEditor = async (index: number) => {
+    const variant = draft?.variants[index];
+    if (!variant) return;
+    setError('');
+    if (!variant.canvasTemplateId) {
+      setCanvasDocument(null);
+      setCanvasVariantIndex(index);
+      return;
+    }
+    try {
+      const response = await fetch(`/api/admin/ged/templates?id=${encodeURIComponent(variant.canvasTemplateId)}`, { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload?.template) throw new Error(payload?.error || 'Impossible de charger la composition Canvas.');
+      setCanvasDocument(payload.template);
+      setCanvasVariantIndex(index);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Impossible de charger la composition Canvas.');
+    }
+  };
+
+  const saveCanvasVariant = async ({ document, width, height, name }: { document: unknown; width: number; height: number; name: string }) => {
+    if (!draft || canvasVariantIndex == null) throw new Error('Aucun format Canvas sélectionné.');
+    const variant = draft.variants[canvasVariantIndex];
+    if (!variant) throw new Error('Cette variante de format n’existe plus.');
+    const templateId = variant.canvasTemplateId || `social-${draft.id.slice(0, 25)}-${variant.key.slice(variant.key.indexOf(':') + 1, variant.key.indexOf(':') + 26)}`.replace(/-+$/g, '');
+    const slots = resolveSlots(document).slice(0, 50).map((slot) => ({ id: slot.id, type: slot.type, label: slot.label, target: slot.id, default: slot.current, maxLength: slot.maxLength }));
+    await saveGedTemplate({
+      id: templateId,
+      meta: {
+        title: `${name || draft.name} · ${variant.label}`.slice(0, 120),
+        description: 'Composition libre liée à la bibliothèque des modèles sociaux.',
+        category: 'Social',
+        format: { width, height, name: variant.label.slice(0, 80), orientation: width === height ? 'carré' : width > height ? 'paysage' : 'portrait' },
+        palette: Object.values(draft.colors), preview: null, tags: ['social', 'canvas'], slots,
+      },
+      template: document,
+    });
+    const nextDraft = { ...draft, variants: draft.variants.map((item, index) => index === canvasVariantIndex ? { ...item, canvasTemplateId: templateId, width, height } : item), updatedAt: new Date().toISOString() };
+    await onSave([...designs.filter((item) => item.id !== nextDraft.id), nextDraft]);
+    setDraft(nextDraft);
+    setError('');
+  };
+
   return (
     <section className="ad-card space-y-4 p-4" aria-labelledby="social-design-library-title">
       <div>
@@ -119,16 +167,24 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Variantes de format / dimensions</strong><button type="button" className="ad-btn ad-btn-ghost" disabled={draft.variants.length >= 30} onClick={() => { const key = `custom:${newId(draft.name)}`; setDraft({ ...draft, variants: [...draft.variants, { key, label: 'Format personnalisé', width: 1200, height: 630 }] }); }}>Ajouter une dimension</button></div>
           <div className="max-h-80 space-y-2 overflow-auto">
-            {draft.variants.map((variant, index) => <div key={variant.key} className="grid gap-2 rounded-lg bg-black/5 p-2 sm:grid-cols-[minmax(0,1fr)_110px_110px_auto]">
+            {draft.variants.map((variant, index) => <div key={variant.key} className="grid gap-2 rounded-lg bg-black/5 p-2 sm:grid-cols-[minmax(0,1fr)_110px_110px_auto_auto]">
               <label className="space-y-1 text-xs"><span>Profil / nom</span><input className="ad-input w-full" maxLength={80} value={variant.label} onChange={(event) => updateVariant(index, { label: event.target.value })} /></label>
               <label className="space-y-1 text-xs"><span>Largeur px</span><input className="ad-input w-full" type="number" min={320} max={2560} step={1} value={variant.width} onChange={(event) => updateVariant(index, { width: Math.max(320, Math.min(2560, Number(event.target.value) || 320)) })} /></label>
               <label className="space-y-1 text-xs"><span>Hauteur px</span><input className="ad-input w-full" type="number" min={320} max={2560} step={1} value={variant.height} onChange={(event) => updateVariant(index, { height: Math.max(320, Math.min(2560, Number(event.target.value) || 320)) })} /></label>
+              <button type="button" className="ad-btn ad-btn-primary self-end" onClick={() => void openCanvasEditor(index)}>Éditer dans Canvas{variant.canvasTemplateId ? ' · configuré' : ''}</button>
               <button type="button" className="ad-btn ad-btn-ghost self-end" aria-label={`Retirer ${variant.label}`} disabled={draft.variants.length <= 1} onClick={() => setDraft({ ...draft, variants: draft.variants.filter((_, itemIndex) => itemIndex !== index) })}>Retirer</button>
             </div>)}
           </div>
         </div>
         <button type="button" className="ad-btn ad-btn-primary" disabled={busy} onClick={() => void saveDraft()}>{busy ? 'Enregistrement…' : designs.some((item) => item.id === editingId) ? 'Enregistrer les modifications' : 'Créer le modèle'}</button>
       </div>}
+
+      {canvasVariantIndex != null && draft ? <div className="fixed inset-0 z-[100] bg-slate-950/80 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label="Éditeur Canvas du modèle social">
+        <div className="mx-auto flex h-full max-w-[1600px] flex-col overflow-hidden rounded-xl bg-white">
+          <div className="flex items-center justify-between gap-3 border-b px-4 py-3"><div><strong>Canvas libre · {draft.name}</strong><p className="m-0 text-xs opacity-70">{draft.variants[canvasVariantIndex]?.label} · déplacez, redimensionnez et liez chaque objet aux données du contenu.</p></div><button type="button" className="ad-btn ad-btn-ghost" onClick={() => { setCanvasVariantIndex(null); setCanvasDocument(null); }}>Fermer</button></div>
+          <div className="min-h-0 flex-1"><CanvasStudio open onClose={() => { setCanvasVariantIndex(null); setCanvasDocument(null); }} document={canvasDocument} artboard={{ width: draft.variants[canvasVariantIndex]?.width || 1200, height: draft.variants[canvasVariantIndex]?.height || 630 }} allowInsert={false} onTemplateSave={saveCanvasVariant} embedded /></div>
+        </div>
+      </div> : null}
 
       <div className="space-y-2">
         <h3 className="text-sm font-bold">Mes modèles · {designs.length}</h3>

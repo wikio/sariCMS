@@ -202,6 +202,7 @@ export default function SocialPublishingStudio() {
     ? settings.visualDesigns.find((design) => `design:${design.id}` === animationTheme) || null
     : null;
   const activeAnimatedColors = selectedAnimationDesign?.colors || null;
+  const activeAnimationVariant = selectedAnimationDesign?.variants.find((variant) => variant.key === `publisher:${selectedPlatform}`);
   const effectiveThemeConfig = useMemo(() => selectedVisualDesign ? {
     background: selectedVisualDesign.colors.background,
     primary: selectedVisualDesign.colors.primary,
@@ -225,9 +226,10 @@ export default function SocialPublishingStudio() {
       title: title || 'Publication sociale', summary: summary || '', brand: 'SARI', showLogo: 'true', includeQr: 'false',
       themeConfig: JSON.stringify({ style: effectiveVisualStyle, ...effectiveThemeConfig, glassLogoPanel: false }),
     });
+    if (activePublishingVariant?.canvasTemplateId) params.set('canvasTemplateId', activePublishingVariant.canvasTemplateId);
     if (sourceImage) params.set('imageUrl', sourceImage);
     return `/api/social-card?${params.toString()}`;
-  }, [source, format.width, format.height, title, summary, effectiveVisualStyle, sourceImage, effectiveThemeConfig]);
+  }, [source, format.width, format.height, title, summary, effectiveVisualStyle, sourceImage, effectiveThemeConfig, activePublishingVariant]);
   const slideshowApiLinks = useMemo(() => {
     const apiSlides = activeSlides.slice(0, 12).map((slide) => ({ t: String(slide.title || '').slice(0, 120), d: String(slide.description || '').slice(0, 220), i: slide.imageUrl?.startsWith('data:') ? '' : String(slide.imageUrl || '').slice(0, 900) }));
     if (!apiSlides.length) return { image: '', player: '' };
@@ -242,12 +244,13 @@ export default function SocialPublishingStudio() {
       themeConfig: JSON.stringify(playerTheme), slideSeconds: String(transitionDelay), transitionSeconds: String(transitionDuration),
       randomTransitions: String(randomTransitions), randomAmbiance: String(randomAmbiance), audioLoop: String(audioLoop),
       audioVolume: String(audioVolume / 100), effectVolume: String(effectVolume / 100) });
+    if (activeAnimationVariant?.canvasTemplateId || activePublishingVariant?.canvasTemplateId) shared.set('canvasTemplateId', activeAnimationVariant?.canvasTemplateId || activePublishingVariant!.canvasTemplateId!);
     if (musicAssetUrl) shared.set('musicUrl', musicAssetUrl);
     if (effectAssetUrl) shared.set('effectUrl', effectAssetUrl);
     const image = new URLSearchParams(shared); image.set('mode', 'image');
     const player = new URLSearchParams(shared); player.set('mode', 'player');
     return { image: `${base}/api/social-slideshow?${image.toString()}`, player: `${base}/api/social-slideshow?${player.toString()}` };
-  }, [activeSlides, format.width, format.height, effectiveVisualStyle, activeAnimatedColors, selectedVisualDesign, selectedAnimationDesign, source, animationTransition, animationTheme, gradientStart, gradientMiddle, gradientEnd, transitionDelay, transitionDuration, randomTransitions, randomAmbiance, audioLoop, audioVolume, effectVolume, musicAssetUrl, effectAssetUrl]);
+  }, [activeSlides, format.width, format.height, effectiveVisualStyle, activeAnimatedColors, activePublishingVariant, activeAnimationVariant, selectedVisualDesign, selectedAnimationDesign, source, animationTransition, animationTheme, gradientStart, gradientMiddle, gradientEnd, transitionDelay, transitionDuration, randomTransitions, randomAmbiance, audioLoop, audioVolume, effectVolume, musicAssetUrl, effectAssetUrl]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -581,6 +584,7 @@ export default function SocialPublishingStudio() {
     const width = variant?.width || spec.width;
     const height = variant?.height || spec.height;
     const params = new URLSearchParams({ kind: post.sourceType === 'events' ? 'event' : post.sourceType === 'products' ? 'product' : 'article', format: 'custom', width: String(width), height: String(height), style: post.visualDesign?.style || post.visualStyle, title: post.title, summary: String(post.summary || ''), brand: 'SARI', showLogo: 'true', includeQr: 'false', themeConfig: JSON.stringify({ style: post.visualDesign?.style || post.visualStyle, ...post.themeConfig, glassLogoPanel: false }) });
+    if (variant?.canvasTemplateId) params.set('canvasTemplateId', variant.canvasTemplateId);
     if (post.sourceImage) params.set('imageUrl', String(post.sourceImage));
     return `${window.location.origin}/api/social-card?${params.toString()}`;
   };

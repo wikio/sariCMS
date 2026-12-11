@@ -56,7 +56,7 @@ function safeMediaUrl(value, requestUrl) {
   } catch { return ''; }
 }
 
-function cardUrl(requestUrl, slide, width, height, kind, style, theme) {
+function cardUrl(requestUrl, slide, width, height, kind, style, theme, canvasTemplateId = '') {
   const url = new URL('/api/social-card', requestUrl);
   const params = url.searchParams;
   params.set('kind', kind);
@@ -70,6 +70,7 @@ function cardUrl(requestUrl, slide, width, height, kind, style, theme) {
   params.set('brand', 'SARI');
   params.set('showLogo', 'true');
   params.set('includeQr', 'false');
+  if (/^[a-z0-9][a-z0-9-]{1,63}$/.test(canvasTemplateId)) params.set('canvasTemplateId', canvasTemplateId);
   if (slide.imageUrl) params.set('imageUrl', slide.imageUrl);
   return `${url.pathname}${url.search}`;
 }
@@ -88,11 +89,12 @@ export async function GET(request) {
   const width = clamp(url.searchParams.get('width'), 320, 2560, 1280);
   const height = clamp(url.searchParams.get('height'), 320, 2560, 720);
   const style = String(url.searchParams.get('style') || 'glass-article-simple').slice(0, 48);
+  const canvasTemplateId = String(url.searchParams.get('canvasTemplateId') || '').slice(0, 64);
   const requestedKind = url.searchParams.get('kind');
   const kind = ['article', 'event', 'product'].includes(requestedKind) ? requestedKind : 'article';
   const mode = url.searchParams.get('mode') === 'image' ? 'image' : 'player';
   const selectedTheme = safeThemeConfig(url.searchParams, style);
-  if (mode === 'image') return Response.redirect(new URL(cardUrl(request.url, slides[0], width, height, kind, style, selectedTheme), request.url), 302);
+  if (mode === 'image') return Response.redirect(new URL(cardUrl(request.url, slides[0], width, height, kind, style, selectedTheme, canvasTemplateId), request.url), 302);
 
   const requestedTransition = String(url.searchParams.get('transition') || 'slide');
   const transition = TRANSITION_SET.has(requestedTransition) ? requestedTransition : 'slide';
@@ -103,7 +105,7 @@ export async function GET(request) {
   const themes = randomAmbiance
     ? [selectedTheme, ...PALETTES.map((palette) => ({ ...palette, style }))]
     : [selectedTheme];
-  const cards = slides.map((slide) => themes.map((theme) => cardUrl(request.url, slide, width, height, kind, style, theme)));
+  const cards = slides.map((slide) => themes.map((theme) => cardUrl(request.url, slide, width, height, kind, style, theme, canvasTemplateId)));
   const data = {
     cards,
     transition,

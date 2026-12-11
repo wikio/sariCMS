@@ -17,7 +17,7 @@ export type SocialPublishingSlide = { imageUrl?: string; title?: string; descrip
 export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom' | 'wipe' | 'flip' | 'rotate' | 'blur' | 'diagonal' | 'bars';
 export type SocialTextEffect = 'fade' | 'rise' | 'zoom' | 'blur' | 'typewriter' | 'drop';
 export type SocialAnimationOptions = { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition; titleEffect?: SocialTextEffect; descriptionEffect?: SocialTextEffect; exitEffect?: SocialTextEffect; template?: string; gradientStart?: string; gradientMiddle?: string; gradientEnd?: string; audioLoop?: boolean; audioVolume?: number; effectVolume?: number; outputFormat?: 'webm' | 'mp4'; randomTransitions?: boolean; randomAmbiance?: boolean; transitionDelay?: number; transitionDuration?: number; musicAssetUrl?: string; effectAssetUrl?: string };
-export type SocialDesignVariant = { key: string; label: string; width: number; height: number };
+export type SocialDesignVariant = { key: string; label: string; width: number; height: number; canvasTemplateId?: string };
 export type SocialVisualLayout = {
   blocks: { image: boolean; logo: boolean; title: boolean; summary: boolean; topic: boolean; metadata: boolean };
   panelPosition: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
@@ -174,7 +174,8 @@ function sanitizeVisualDesigns(value: unknown): SocialVisualDesign[] {
       const width = Math.round(Number(item.width));
       const height = Math.round(Number(item.height));
       if (!/^(?:studio|publisher|custom):[a-z0-9-]{1,64}$/i.test(key) || !label || !Number.isFinite(width) || !Number.isFinite(height) || width < 320 || width > 2560 || height < 320 || height > 2560) return [];
-      return [{ key, label, width, height }];
+      const canvasTemplateId = typeof item.canvasTemplateId === 'string' && /^[a-z0-9][a-z0-9-]{1,63}$/.test(item.canvasTemplateId) ? item.canvasTemplateId : undefined;
+      return [{ key, label, width, height, ...(canvasTemplateId ? { canvasTemplateId } : {}) }];
     }) : [];
     const sourceColors = colors as Partial<SocialVisualDesign['colors']>;
     const safeColor = (candidate: unknown, fallback: string) => typeof candidate === 'string' && SAFE_HEX_COLOR.test(candidate) ? candidate : fallback;

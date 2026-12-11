@@ -109,6 +109,29 @@ export function ObjectPanel({ engine, props, canUngroup }: { engine: Engine; pro
   }
   const isText = props.text !== undefined;
   const isImage = props.src !== undefined;
+  const bindingOptions = isText
+    ? [
+      { value: '', label: 'Texte fixe · non remplacé' },
+      { value: 'title', label: 'Titre du contenu' },
+      { value: 'summary', label: 'Résumé / description' },
+      { value: 'topic', label: 'Sujet / catégorie' },
+      { value: 'date', label: 'Date' },
+      { value: 'location', label: 'Lieu' },
+      { value: 'brand', label: 'Nom de la marque' },
+      { value: 'url', label: 'Adresse / URL' },
+      { value: 'price', label: 'Prix' },
+      { value: 'author', label: 'Auteur' },
+    ]
+    : isImage
+      ? [{ value: '', label: 'Image fixe' }, { value: 'image', label: 'Image du contenu' }, { value: 'logo', label: 'Logo de la marque' }]
+      : [
+        { value: '', label: 'Couleur fixe' },
+        { value: 'background', label: 'Fond' },
+        { value: 'primary', label: 'Couleur principale' },
+        { value: 'secondary', label: 'Couleur secondaire' },
+        { value: 'accent', label: 'Accent' },
+        { value: 'foreground', label: 'Texte / premier plan' },
+      ];
   return (
     <>
       <Card
@@ -126,6 +149,8 @@ export function ObjectPanel({ engine, props, canUngroup }: { engine: Engine; pro
         }
       >
         <TextField label="Nom du calque" value={props.name} onChange={(name) => engine.rename(name, props.slotId, props.slotLabel)} />
+        <SelectField label={isText ? 'Contenu du bloc' : isImage ? 'Source du visuel' : 'Jeton de couleur'} value={props.slotId || ''} options={bindingOptions} onChange={(slotId) => engine.setSlot(slotId, bindingOptions.find((option) => option.value === slotId)?.label || slotId)} />
+        <p style={{ color: '#93a1b8', margin: '-4px 0 8px', fontSize: 11, lineHeight: 1.45 }}>Une liaison dynamique reçoit la valeur du post; « fixe » conserve le texte, l’image ou la couleur du modèle.</p>
         <Row>
           <NumberField label="X" value={props.left} onChange={(left) => engine.update({ left }, 'position')} />
           <NumberField label="Y" value={props.top} onChange={(top) => engine.update({ top }, 'position')} />

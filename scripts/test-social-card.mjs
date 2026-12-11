@@ -23,6 +23,15 @@ assert.equal(parseColor('rgb(15, 159, 110)', '#000'), 'rgba(15, 159, 110, 1)');
 assert.equal(parseColor('#abc', '#000'), 'rgba(170, 187, 204, 1)');
 const lightTheme = convertThemeConfig({ mode: 'light', background: '#FFFFFF', foreground: '#FFFFFF' });
 assert.equal(convertThemeConfig({}).visualLayout, null, 'built-in compositions retain their existing layout controls');
+const canvasDoc = { sariStudio: { width: 320, height: 320, background: { mode: 'solid', color: '#ffffff' } }, objects: [
+  { type: 'rect', left: 0, top: 0, width: 320, height: 320, fill: '#ffffff' },
+  { type: 'textbox', left: 24, top: 24, width: 272, height: 72, fontSize: 28, fill: '#102b3a', text: 'Fixed text' },
+  { type: 'textbox', left: 24, top: 120, width: 272, height: 72, fontSize: 28, fill: '#102b3a', text: 'Default title', slotId: 'title' },
+] };
+const canvasPng = await renderSocialCard({ kind: 'article', width: 320, height: 320, title: 'Dynamic title', canvasDocument: canvasDoc });
+assert.ok(canvasPng.subarray(0, 8).equals(pngSignature), 'saved free-canvas templates render as PNG');
+const canvasPngChanged = await renderSocialCard({ kind: 'article', width: 320, height: 320, title: 'Different dynamic value', canvasDocument: canvasDoc });
+assert.notDeepEqual(canvasPng, canvasPngChanged, 'dynamic text slots reflect content while fixed text remains part of the template');
 const editedVisualLayout = convertThemeConfig({ visualLayout: { blocks: { title: false, image: false }, panelPosition: 'center', summaryPosition: 'not-a-position', panelShape: 'pill', panelOpacity: 2, titleScale: 0.4 } }).visualLayout;
 assert.equal(editedVisualLayout.blocks.title, false);
 assert.equal(editedVisualLayout.blocks.image, false);

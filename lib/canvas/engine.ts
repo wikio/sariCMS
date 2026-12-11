@@ -186,6 +186,7 @@ export interface Engine {
   setLocked(locked: boolean): void;
   setVisible(visible: boolean): void;
   rename(name: string, slotId?: string, slotLabel?: string): void;
+  setSlot(slotId: string, slotLabel?: string): void;
   layers(): LayerInfo[];
   selectIndex(index: number): void;
   /** Tous les calques sélectionnés, sauf les aides et les verrous : `Ctrl+A`. */
@@ -2038,6 +2039,9 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     },
     rename(name, slotId, slotLabel) {
       applyToSelected({ name, ...(slotId ? { slotId, slotLabel: slotLabel || name } : {}) }, 'nommer');
+    },
+    setSlot(slotId, slotLabel) {
+      applyToSelected({ slotId: slotId || undefined, slotLabel: slotId ? (slotLabel || slotId) : undefined }, 'liaison de contenu');
     },
     layers,
     loadResilient,
