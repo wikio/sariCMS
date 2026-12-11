@@ -100,6 +100,8 @@ export interface LayerInfo {
   locked: boolean;
   opacity: number;
   selected: boolean;
+  slotId?: string;
+  slotLabel?: string;
 }
 
 /** L'état de la sélection, tel que les panneaux l'affichent. */

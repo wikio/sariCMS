@@ -55,7 +55,7 @@ import { htmlBlockToSvg, sanitizeCanvasCss, sanitizeCanvasHtml } from '@/lib/can
 import type { BackgroundSpec, CanvasReference, LayerInfo, ObjectProps, SelectionState, ToolId } from '@/lib/canvas/types';
 import { deleteGedAsset, exportCanvas, listGedTemplates, loadImageSize, readGedAsset, readGedAssetState, readGedTemplate, saveGedTemplate, uploadGedAsset, type GedAssetSummary, type GedTemplateSummary } from '@/lib/ged/client';
 import { Card, ColorField, Field, Icon, Menu, MenuItem, MenuLabel, NumberField, Row, Segmented, SelectField, SliderField, TextField } from './widgets';
-import { BackgroundPanel, ChartPanel, ImagePanel, LayerPanel, ObjectPanel, PathPanel, TextPanel } from './panels';
+import { BackgroundPanel, ChartPanel, ContentBlocksPanel, ImagePanel, LayerPanel, ObjectPanel, PathPanel, TextPanel } from './panels';
 import { GedAssetBrowser } from './GedAssetBrowser';
 import '@/components/canvas/canvas.css';
 
@@ -89,7 +89,7 @@ const CANVAS_ICONS = [
   { id: 'heart', label: 'Favori', svg: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><path d="M24 41 7 24C-2 8 16 1 24 13 32 1 50 8 41 24z" fill="none" stroke="#EAB616" stroke-width="2.5" stroke-linejoin="miter"/></svg>' },
 ];
 
-type Tab = 'objet' | 'calques' | 'fond' | 'graphique' | 'ged';
+type Tab = 'objet' | 'calques' | 'fond' | 'graphique' | 'ged' | 'contenu';
 
 export function CanvasStudio({
   open,
@@ -843,12 +843,12 @@ export function CanvasStudio({
           </small>
         </span>
         <span className="sc-bar__spacer" />
-        <Icon label="Annuler (Ctrl+Z)" disabled={!snap.history.past} onClick={() => (engineRef.current?.undo(), refresh())}>
-          <Undo2 size={14} />
-        </Icon>
-        <Icon label="Rétablir (Ctrl+Maj+Z)" disabled={!snap.history.future} onClick={() => (engineRef.current?.redo(), refresh())}>
-          <Redo2 size={14} />
-        </Icon>
+        <button type="button" className="sc-btn sc-btn--sm sc-history-action" aria-label="Annuler la dernière modification (Ctrl+Z)" title="Annuler la dernière modification (Ctrl+Z)" disabled={!snap.history.past} onClick={() => { engineRef.current?.undo(); refresh(); }}>
+          <Undo2 size={14} /><span>Annuler</span>
+        </button>
+        <button type="button" className="sc-btn sc-btn--sm sc-history-action" aria-label="Rétablir la modification (Ctrl+Maj+Z)" title="Rétablir la modification (Ctrl+Maj+Z)" disabled={!snap.history.future} onClick={() => { engineRef.current?.redo(); refresh(); }}>
+          <Redo2 size={14} /><span>Rétablir</span>
+        </button>
         <span className="sc-seg" role="group" aria-label="Zoom">
           <button type="button" title="Zoom arrière" onClick={() => engine?.setZoom(engine.getZoom() / 1.2)}>
             <ZoomOut size={13} />
@@ -1051,6 +1051,7 @@ export function CanvasStudio({
                     { value: 'fond', label: 'Fond' },
                     { value: 'graphique', label: 'Graphique' },
                     { value: 'ged', label: 'GED' },
+                    { value: 'contenu', label: 'Blocs' },
                   ]}
                 />
                 <Icon label="Grille" pressed={snap.grid.show} onClick={() => (engine?.setGrid({ show: !snap.grid.show, snap: !snap.grid.snap }), refresh())}>
@@ -1127,6 +1128,7 @@ export function CanvasStudio({
             </>
           ) : null}
           {tab === 'calques' && engine ? <LayerPanel engine={engine} layers={snap.layers} /> : null}
+          {tab === 'contenu' && engine ? <ContentBlocksPanel engine={engine} layers={snap.layers} /> : null}
           {tab === 'fond' && engine ? <BackgroundPanel engine={engine} background={snap.background} /> : null}
           {tab === 'graphique' && engine ? <ChartPanel engine={engine} props={props} /> : null}
           {tab === 'ged' ? (

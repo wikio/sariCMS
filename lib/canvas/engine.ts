@@ -160,9 +160,9 @@ export interface Engine {
   setGrid(options: { show?: boolean; size?: number; snap?: boolean }): void;
   getGrid(): { show: boolean; size: number; snap: boolean };
 
-  addText(text?: string, at?: { x: number; y: number }): FabricObject;
+  addText(text?: string, at?: { x: number; y: number }, binding?: { id: string; label?: string }): FabricObject;
   addShape(kind: 'rect' | 'ellipse' | 'line' | 'triangle' | 'polygon' | 'star' | 'arrow', at?: { x: number; y: number }): FabricObject;
-  addImage(src: string, options?: { fit?: 'contain' | 'cover'; slotId?: string; at?: { x: number; y: number }; insetSize?: boolean }): Promise<FabricObject>;
+  addImage(src: string, options?: { fit?: 'contain' | 'cover'; slotId?: string; slotLabel?: string; at?: { x: number; y: number }; insetSize?: boolean; maxWidth?: number; maxHeight?: number }): Promise<FabricObject>;
   addSvg(svg: string, options?: { as?: 'objects' | 'image'; width?: number; height?: number; at?: { x: number; y: number } }): Promise<FabricObject | null>;
   addChart(spec: ChartSpec, mode?: 'objects' | 'image'): Promise<FabricObject | null>;
 
@@ -185,6 +185,7 @@ export interface Engine {
   scaleBy(factor: number): void;
   setLocked(locked: boolean): void;
   setVisible(visible: boolean): void;
+  setSlotVisibility(slotIds: string[], visible: boolean): void;
   rename(name: string, slotId?: string, slotLabel?: string): void;
   setSlot(slotId: string, slotLabel?: string): void;
   layers(): LayerInfo[];
@@ -379,7 +380,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
    * l'écran. La fiche garde donc aussi `sariCurve` (la description du tracé), et c'est
    * elle qui reconstruit l'objet `Path`.
    */
-  async function load(stateValue: unknown, options: { strict?: boolean } = {}) {
+  async function load(stateValue: unknown, options: { strict?: boolean; preserveHistory?: boolean } = {}) {
     const source = typeof stateValue === 'string' ? parseState(stateValue) : ((stateValue ?? {}) as Record<string, unknown>);
     const envelope = source.sariStudio as { width?: number; height?: number; background?: BackgroundSpec } | undefined;
     if (envelope?.width && envelope?.height) {
@@ -434,10 +435,16 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     render();
     await applyBackground(background, options.strict);
     const snapshot = JSON.stringify(state());
-    history.reset(snapshot);
-    dirty = false;
-    emit({ type: 'dirty', value: false });
-    emit({ type: 'history', canUndo: false, canRedo: false });
+    if (!options.preserveHistory) {
+      history.reset(snapshot);
+      dirty = false;
+      emit({ type: 'dirty', value: false });
+      emit({ type: 'history', canUndo: false, canRedo: false });
+    } else {
+      dirty = true;
+      emit({ type: 'dirty', value: true });
+      emit({ type: 'history', canUndo: history.canUndo(), canRedo: history.canRedo() });
+    }
     emitSelection();
   }
 
@@ -757,7 +764,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     return object;
   }
 
-  function addText(text = 'Votre texte', at?: { x: number; y: number }) {
+  function addText(text = 'Votre texte', at?: { x: number; y: number }, binding?: { id: string; label?: string }) {
     const box = new Textbox(text, {
       width: Math.max(180, Math.round(canvas.getWidth() * 0.6)),
       fontFamily: fontStackOf('Inter'),
@@ -768,7 +775,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       lineHeight: 1.24,
       charSpacing: 0,
       editable: true,
-      slotLabel: 'Texte',
+      slotLabel: binding?.label || binding?.id || 'Texte',
+      ...(binding?.id ? { slotId: binding.id } : {}),
     } as never);
     place(box, at);
     commit('texte');
@@ -854,7 +862,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     return `M ${-half} ${-shaft / 2} L ${half * 0.3} ${-shaft / 2} L ${half * 0.3} ${-shaft * 1.7} L ${half} 0 L ${half * 0.3} ${shaft * 1.7} L ${half * 0.3} ${shaft / 2} L ${-half} ${shaft / 2} Z`;
   }
 
-  async function addImage(src: string, imageOptions: { fit?: 'contain' | 'cover'; slotId?: string; at?: { x: number; y: number }; insetSize?: boolean } = {}) {
+  async function addImage(src: string, imageOptions: { fit?: 'contain' | 'cover'; slotId?: string; slotLabel?: string; at?: { x: number; y: number }; insetSize?: boolean; maxWidth?: number; maxHeight?: number } = {}) {
     let image: FabricImage;
     try {
       image = await FabricImage.fromURL(src, { crossOrigin: crossOriginFor(src) });
@@ -870,11 +878,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     // image importée remplissait 1080×1080 au pixel près, et le premier geste du
     // nouvel arrivant était « je ne peux pas la déplacer » — il n'y avait plus où
     // attraper. `insetSize` laisse la marge ; une case d'image (gabarit) s'en passe.
-    const frame = imageOptions.insetSize
-      ? { width: Math.round(canvas.getWidth() * 0.8), height: Math.round(canvas.getHeight() * 0.8) }
-      : { width: canvas.getWidth(), height: canvas.getHeight() };
+    const frame = imageOptions.maxWidth && imageOptions.maxHeight
+      ? { width: Math.round(imageOptions.maxWidth), height: Math.round(imageOptions.maxHeight) }
+      : imageOptions.insetSize
+        ? { width: Math.round(canvas.getWidth() * 0.8), height: Math.round(canvas.getHeight() * 0.8) }
+        : { width: canvas.getWidth(), height: canvas.getHeight() };
     const scale = fitScale({ width: image.width || 1, height: image.height || 1 }, frame, imageOptions.fit || 'contain');
-    image.set({ scaleX: scale, scaleY: scale, opacity: 1, ...(imageOptions.slotId ? { slotId: imageOptions.slotId, slotLabel: imageOptions.slotId } : {}) } as never);
+    image.set({ scaleX: scale, scaleY: scale, opacity: 1, ...(imageOptions.slotId ? { slotId: imageOptions.slotId, slotLabel: imageOptions.slotLabel || imageOptions.slotId } : {}) } as never);
     place(image, imageOptions.at);
     commit('image');
     return image;
@@ -1040,6 +1050,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
           locked: Boolean(raw.locked),
           opacity: Math.round((object.opacity ?? 1) * 100),
           selected: active.includes(object),
+          slotId: raw.slotId ? String(raw.slotId) : undefined,
+          slotLabel: raw.slotLabel ? String(raw.slotLabel) : undefined,
         };
       })
       // Le panneau affiche le calque du haut en premier : c'est l'ordre visuel, pas
@@ -1879,14 +1891,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     undo() {
       const restored = history.undo(JSON.stringify(state()));
       if (!restored) return;
-      void load(restored);
+      void load(restored, { preserveHistory: true });
       dirty = true;
       emit({ type: 'dirty', value: true });
     },
     redo() {
       const restored = history.redo(JSON.stringify(state()));
       if (!restored) return;
-      void load(restored);
+      void load(restored, { preserveHistory: true });
       emit({ type: 'history', canUndo: history.canUndo(), canRedo: history.canRedo() });
     },
     historyStats: () => history.stats(),
@@ -2037,6 +2049,15 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       selected().forEach((object) => object.set({ visible } as never));
       render();
       commit('visibilité');
+    },
+    setSlotVisibility(slotIds, visible) {
+      const allowed = new Set(slotIds);
+      const matches = canvas.getObjects().filter((object) => allowed.has(String((object as unknown as LooseObject).slotId || '')));
+      if (!matches.length) return;
+      matches.forEach((object) => object.set({ visible } as never));
+      render();
+      commit(visible ? 'afficher blocs' : 'masquer blocs');
+      emitSelection();
     },
     rename(name, slotId, slotLabel) {
       applyToSelected({ name, ...(slotId ? { slotId, slotLabel: slotLabel || name } : {}) }, 'nommer');

@@ -308,6 +308,50 @@ export function ObjectPanel({ engine, props, canUngroup }: { engine: Engine; pro
   );
 }
 
+export function ContentBlocksPanel({ engine, layers }: { engine: Engine; layers: LayerInfo[] }) {
+  const artboard = engine.getArtboard();
+  const centerX = artboard.width / 2;
+  const entries = [
+    { id: 'image', label: 'Image', slots: ['image'] },
+    { id: 'logo', label: 'Logo / marque', slots: ['logo', 'brand'] },
+    { id: 'title', label: 'Titre', slots: ['title'] },
+    { id: 'summary', label: 'Résumé', slots: ['summary'] },
+    { id: 'topic', label: 'Sujet / catégorie', slots: ['topic'] },
+    { id: 'metadata', label: 'Date, lieu et détails', slots: ['date', 'location', 'author', 'price'] },
+  ];
+  const addTextBlock = (slotId: string, label: string, text: string, y: number) => {
+    engine.addText(text, { x: centerX, y }, { id: slotId, label });
+  };
+  const addBlock = async (id: string) => {
+    if (id === 'image') {
+      await engine.addImage('/canvas/placeholder.svg', { fit: 'contain', slotId: 'image', slotLabel: 'Image', at: { x: centerX, y: artboard.height * 0.46 }, insetSize: true });
+    } else if (id === 'logo') {
+      await engine.addImage('/canvas/placeholder.svg', { fit: 'contain', slotId: 'logo', slotLabel: 'Logo / marque', at: { x: artboard.width * 0.82, y: artboard.height * 0.14 }, maxWidth: artboard.width * 0.24, maxHeight: artboard.height * 0.12 });
+    } else if (id === 'title') addTextBlock('title', 'Titre', 'Titre du contenu', artboard.height * 0.63);
+    else if (id === 'summary') addTextBlock('summary', 'Résumé', 'Résumé du contenu', artboard.height * 0.76);
+    else if (id === 'topic') addTextBlock('topic', 'Sujet / catégorie', 'Sujet ou catégorie', artboard.height * 0.53);
+    else {
+      addTextBlock('date', 'Date', 'Date', artboard.height * 0.83);
+      addTextBlock('location', 'Lieu', 'Lieu', artboard.height * 0.89);
+      addTextBlock('author', 'Détails', 'Détails / auteur', artboard.height * 0.95);
+    }
+  };
+  return <Card title="Blocs de contenu · afficher / masquer" icon={<Layers size={12} />}>
+    <p style={{ color: '#93a1b8', margin: '0 0 10px', fontSize: 11, lineHeight: 1.45 }}>Ajoutez un bloc lié au post. Dans Objet, choisissez un champ dynamique ou conservez le texte fixe. Les calques déjà posés peuvent être masqués ou réaffichés ici.</p>
+    <div style={{ display: 'grid', gap: 6 }}>
+      {entries.map((entry) => {
+        const matching = layers.filter((layer) => entry.slots.includes(layer.slotId || ''));
+        const allVisible = matching.length > 0 && matching.every((layer) => layer.visible);
+        return <div key={entry.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ flex: 1, color: '#dbe4f0', fontSize: 12 }}>{entry.label}{matching.length ? ` · ${matching.length}` : ''}</span>
+          {matching.length ? <button type="button" className="sc-btn sc-btn--icon" title={allVisible ? `Masquer ${entry.label}` : `Afficher ${entry.label}`} aria-label={allVisible ? `Masquer ${entry.label}` : `Afficher ${entry.label}`} onClick={() => engine.setSlotVisibility(entry.slots, !allVisible)}>{allVisible ? <Eye size={13} /> : <EyeOff size={13} />}</button> : null}
+          <button type="button" className="sc-btn sc-btn--sm" onClick={() => void addBlock(entry.id)}>Ajouter</button>
+        </div>;
+      })}
+    </div>
+  </Card>;
+}
+
 export function TextPanel({ engine, props }: { engine: Engine; props: ObjectProps }) {
   const groups = useMemo(() => fontGroups(), []);
   // Un `setText` écrit directement dans Fabric : le moteur coalesce les entrées
