@@ -49,7 +49,8 @@ import {
 import { createEngine } from '@/lib/canvas/engine';
 import type { Engine } from '@/lib/canvas/engine';
 import { ensureFonts } from '@/lib/canvas/fonts';
-import { resolveSlots } from '@/lib/canvas/document';
+import { ARTBOARDS, resolveSlots } from '@/lib/canvas/document';
+import { SOCIAL_PLATFORM_FORMATS } from '@/config/socialFormats.js';
 import { htmlBlockToSvg, sanitizeCanvasCss, sanitizeCanvasHtml } from '@/lib/canvas/html-block';
 import type { BackgroundSpec, CanvasReference, LayerInfo, ObjectProps, SelectionState, ToolId } from '@/lib/canvas/types';
 import { deleteGedAsset, exportCanvas, listGedTemplates, loadImageSize, readGedAsset, readGedAssetState, readGedTemplate, saveGedTemplate, uploadGedAsset, type GedAssetSummary, type GedTemplateSummary } from '@/lib/ged/client';
@@ -135,6 +136,7 @@ export function CanvasStudio({
   const [saving, setSaving] = useState(false);
   /** La référence GED en cours : un état, pas une `ref` — l'en-tête l'affiche. */
   const [currentFile, setCurrentFile] = useState<string | null>(asset || null);
+  const [currentTemplateId, setCurrentTemplateId] = useState<string | null>(templateId || null);
   /** Relancer l'atelier après un échec de démarrage : une vie neuve du moteur, pas un rafistolage du canvas marqué. */
   const [retryKey, setRetryKey] = useState(0);
   const [notice, setNotice] = useState<{ kind: 'info' | 'warn'; text: string } | null>(null);
@@ -175,6 +177,7 @@ export function CanvasStudio({
     const instance = engineRef.current;
     if (!instance) return;
     const selected = instance.selectedProps();
+    lastArtboard.current = instance.getArtboard();
     setSnap((value) => ({
       ...value,
       props: selected,
@@ -190,6 +193,16 @@ export function CanvasStudio({
       anchors: instance.pathAnchorCount(),
     }));
   }, []);
+
+  const resizeArtboard = useCallback((width: number, height: number) => {
+    const instance = engineRef.current;
+    if (!instance) return;
+    instance.setArtboard(width, height);
+    const rect = host.current?.getBoundingClientRect();
+    if (rect) instance.fitTo({ width: rect.width || 900, height: rect.height || 620 });
+    lastArtboard.current = instance.getArtboard();
+    refresh();
+  }, [refresh]);
 
   // La fenêtre est détruite à la fermeture : un canvas caché qui continue d'écouter
   // la souris et de rendre coûterait du cadre par seconde pour rien.
@@ -209,6 +222,7 @@ export function CanvasStudio({
     // La référence s'initialise ici et non dans un effet dédié : ouverte sur un asset,
     // la planche sait déjà où elle se réécrit.
     setCurrentFile(asset || null);
+    setCurrentTemplateId(templateId || null);
     void ensureFonts();
 
     (async () => {
@@ -531,6 +545,7 @@ export function CanvasStudio({
       const result = await instance.loadResilient(template);
       setSlots(resolveSlots(template));
       setName(meta.title);
+      setCurrentTemplateId(id);
       setSheet('');
       setNotice({
         kind: result.partial ? 'warn' : 'info',
@@ -551,6 +566,7 @@ export function CanvasStudio({
       setSlots(resolveSlots(direct));
       setSheet('');
       setName(String(id));
+      setCurrentTemplateId(id);
       setNotice({ kind: 'info', text: `Gabarit « ${id} » appliqué en lisant le fichier directement.` });
       refresh();
     }
@@ -603,6 +619,7 @@ export function CanvasStudio({
     } catch {
       asset = fallbackAsset(file);
     }
+    setCurrentTemplateId(null);
     let state: unknown = null;
     try {
       state = (await readGedAssetState(asset.file || file)).state;
@@ -745,26 +762,31 @@ export function CanvasStudio({
   const publishTemplate = async () => {
     const instance = engineRef.current;
     if (!instance) return;
-    const id = slug(name);
-    await saveGedTemplate({
-      id,
-      meta: {
+    const id = currentTemplateId || slug(name);
+    try {
+      await saveGedTemplate({
         id,
-        title: name,
-        description: 'Publié depuis l’atelier.',
-        category: 'Atelier',
-        format: { width: instance.getArtboard().width, height: instance.getArtboard().height, name: 'libre', orientation: instance.getArtboard().width === instance.getArtboard().height ? 'carré' : instance.getArtboard().width > instance.getArtboard().height ? 'paysage' : 'portrait' },
-        palette: ['#0f172a', '#f8fafc'],
-        preview: null,
-        file: `${id}.json`,
-        version: 1,
-        tags: ['atelier'],
-        updatedAt: new Date().toISOString(),
-        slots: slots.length ? slots.map((slot) => ({ id: slot.id, type: slot.type, label: slot.label, target: slot.id, default: slot.current, maxLength: slot.maxLength })) : undefined,
-      } as GedTemplateSummary,
-      template: JSON.parse(instance.serialize()),
-    });
-    setNotice({ kind: 'info', text: `Gabarit « ${name} » publié dans public/canvas/templates/${id}.json.` });
+        meta: {
+          id,
+          title: name,
+          description: 'Publié depuis l’atelier.',
+          category: 'Atelier',
+          format: { width: instance.getArtboard().width, height: instance.getArtboard().height, name: 'libre', orientation: instance.getArtboard().width === instance.getArtboard().height ? 'carré' : instance.getArtboard().width > instance.getArtboard().height ? 'paysage' : 'portrait' },
+          palette: ['#0f172a', '#f8fafc'],
+          preview: null,
+          file: `${id}.json`,
+          tags: ['atelier'],
+          updatedAt: new Date().toISOString(),
+          slots: slots.length ? slots.map((slot) => ({ id: slot.id, type: slot.type, label: slot.label, target: slot.id, default: slot.current, maxLength: slot.maxLength })) : undefined,
+        } as GedTemplateSummary,
+        template: JSON.parse(instance.serialize()),
+      });
+      setCurrentTemplateId(id);
+      setTemplates([]);
+      setNotice({ kind: 'info', text: `Gabarit « ${name} » publié ou révisé dans public/canvas/templates/${id}.json.` });
+    } catch (error) {
+      setNotice({ kind: 'warn', text: error instanceof Error ? error.message : 'Publication du gabarit impossible.' });
+    }
   };
 
   if (!open) return null;
@@ -1242,23 +1264,48 @@ export function CanvasStudio({
             </div>
             <Row wrap>
               <Field label="Format">
-                <SelectField
-                  value={''}
+                <SelectField<string>
+                  value={SOCIAL_PLATFORM_FORMATS.find((preset) => preset.width === snap.artboard.width && preset.height === snap.artboard.height)
+                    ? `social:${SOCIAL_PLATFORM_FORMATS.find((preset) => preset.width === snap.artboard.width && preset.height === snap.artboard.height)?.id}`
+                    : ARTBOARDS.find((preset) => preset.width === snap.artboard.width && preset.height === snap.artboard.height)
+                      ? `atelier:${ARTBOARDS.find((preset) => preset.width === snap.artboard.width && preset.height === snap.artboard.height)?.id}`
+                      : ''}
+                  groups={[
+                    {
+                      label: 'Standards de l’atelier',
+                      options: [
+                        { value: '', label: 'Dimensions personnalisées / autre' },
+                        ...ARTBOARDS.map((preset) => ({ value: `atelier:${preset.id}`, label: `${preset.label} · ${preset.width} × ${preset.height}` })),
+                      ],
+                    },
+                    {
+                      label: 'Réseaux sociaux · profils partagés',
+                      options: SOCIAL_PLATFORM_FORMATS.map((preset) => ({ value: `social:${preset.id}`, label: `${preset.label} · ${preset.width} × ${preset.height}` })),
+                    },
+                  ]}
                   options={[]}
                   onChange={(value) => {
-                    const [width, height] = value.split('x').map(Number);
-                    if (width && height) engine?.setArtboard(width, height);
-                    refresh();
+                    const [family, id] = value.split(':', 2);
+                    const preset = family === 'social'
+                      ? SOCIAL_PLATFORM_FORMATS.find((item) => item.id === id)
+                      : ARTBOARDS.find((item) => item.id === id);
+                    if (preset) {
+                      resizeArtboard(preset.width, preset.height);
+                      setNotice({ kind: 'info', text: 'Format modifié. Les calques existants restent à leur position : vérifiez leur composition pour ce ratio.' });
+                    }
                   }}
                 />
               </Field>
             </Row>
+            <p className="sc-slot" style={{ color: '#94a3b8', fontSize: 11, margin: 0 }}>
+              Les formats de plateformes sont partagés avec l’Atelier social. Le redimensionnement ne réorganise pas automatiquement les calques; ajustez-les et vérifiez les zones de sécurité avant export.
+            </p>
             <Row>
               <Field label="Largeur">
-                <NumberField label="" value={snap.artboard.width} min={64} max={6000} onChange={(width) => engine?.setArtboard(width, snap.artboard.height)} />
+                <NumberField label="" value={snap.artboard.width} min={64} max={6000} onChange={(width) => resizeArtboard(width, snap.artboard.height)} />
               </Field>
               <Field label="Hauteur">
-                <NumberField label="" value={snap.artboard.height} min={64} max={6000} onChange={(height) => engine?.setArtboard(snap.artboard.width, height)} />
+                <NumberField label="" value={snap.artboard.height} min={64} max={6000} onChange={(height) => resizeArtboard(snap.artboard.width, height)} />
               </Field>
             </Row>
           </Card>

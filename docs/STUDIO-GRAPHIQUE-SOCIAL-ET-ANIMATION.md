@@ -16,6 +16,12 @@ L’objectif est qu’un gabarit défini une fois puisse être :
 
 **Décision recommandée :** réutiliser le moteur de l’Atelier graphique pour déplacer et éditer les éléments statiques, mais créer une chronologie de mouvement dédiée qui travaille sur les mêmes identifiants de calques. Éviter de maintenir trois compositions indépendantes pour le PNG, le canvas animé et le lecteur API.
 
+### Première tranche mise en place
+
+Le catalogue `config/socialFormats.js` fournit maintenant un même jeu de profils plateforme à l’Atelier social et au panneau de dimensions de Canvas. Canvas permet toujours la saisie manuelle (64–6000 px), ajuste l’affichage du plan après changement de format et signale que les calques ne sont pas automatiquement remaquettés. La publication des gabarits borne maintenant le poids JSON, le nombre de calques et les dimensions; elle rejette les scripts/propriétés d’événements et les images distantes, `data:` ou hors des dossiers publics `/uploads/` et `/canvas/`. Ces contrôles sont appliqués côté GED Next et Nest.
+
+Cette tranche ne crée **pas encore** un gabarit social à calques à partir d’un preset PNG, ni un éditeur de modèles sans code, une révision visuelle/restauration, ou une chronologie commune au lecteur animé. L’import d’un rendu PNG reste une image unique; les champs et la mise en page ne deviennent pas automatiquement des calques.
+
 ## Outils existants et limites actuelles
 
 | Outil | Ce qu’il fait aujourd’hui | Limite importante pour une édition cohérente |

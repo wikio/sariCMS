@@ -4,6 +4,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { AssetPatchDto, CanvasExportDto, ListAssetsDto, RenameAssetDto, SaveAssetDto, TemplateUpsertDto, WriteStateDto } from './dto/canvas-export.dto';
 import { buildAssetName, extensionOf, isWritableExtension, parseAssetName, PREFIX_TABLE, slugifyModule } from './ged-prefix.policy';
+import templateValidation from '../../../../lib/ged/template-validation.cjs';
 
 /** Au-delà, l'état éditable part dans son propre fichier : une fiche qui gonfle fait gonfler chaque listing. */
 const MAX_INLINE_STATE = 240_000;
@@ -668,10 +669,14 @@ export class GedService {
     if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(String(dto.id || '')) || id !== dto.id) {
       throw new BadRequestException(`Identifiant de gabarit refusé : ${dto.id} (lettres minuscules, chiffres, tirets).`);
     }
+    const documentCheck = templateValidation.validateCanvasTemplate(dto.template);
+    if (!documentCheck.ok) throw new BadRequestException(documentCheck.error);
+    const metaCheck = templateValidation.validateTemplateMetadata(dto.meta);
+    if (!metaCheck.ok) throw new BadRequestException(metaCheck.error);
     const folder = path.join(this.templateRoot, 'templates');
     await fs.mkdir(folder, { recursive: true });
     const file = `templates/${id}.json`;
-    await fs.writeFile(path.join(folder, `${id}.json`), JSON.stringify({ id, ...(dto.template || {}) }, null, 2), 'utf8');
+    await fs.writeFile(path.join(folder, `${id}.json`), JSON.stringify({ id, ...dto.template }, null, 2), 'utf8');
     const catalog = await this.readTemplateIndex();
     const existing = catalog.templates.find((entry) => entry.id === id) || {};
     const meta = {
@@ -680,7 +685,8 @@ export class GedService {
       id,
       title: dto.meta?.title || existing.title || id,
       file,
-      version: dto.meta?.version != null ? Number(dto.meta.version) : Number(existing.version || 1) + 1,
+      // La révision est gérée côté serveur, et ne peut pas être réinitialisée par le client.
+      version: Number(existing.version || 0) + 1,
       updatedAt: new Date().toISOString(),
     };
     await fs.writeFile(path.join(folder, 'index.json'), JSON.stringify({ version: catalog.version + 1, templates: [...catalog.templates.filter((entry) => entry.id !== id), meta] }, null, 2), 'utf8');

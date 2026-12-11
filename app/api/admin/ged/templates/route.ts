@@ -30,11 +30,38 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const maxBodyBytes = 6 * 1024 * 1024;
+  const declaredLength = Number(request.headers.get('content-length') || 0);
+  if (declaredLength > maxBodyBytes) {
+    return NextResponse.json({ error: 'Le corps du gabarit dépasse la limite de 6 Mo.' }, { status: 413 });
+  }
   let body: Record<string, unknown>;
   try {
-    body = await request.json();
+    const reader = request.body?.getReader();
+    if (!reader) throw new Error('empty body');
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        await reader.cancel();
+        return NextResponse.json({ error: 'Le corps du gabarit dépasse la limite de 6 Mo.' }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('object expected');
+    body = parsed as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ error: 'Corps attendu : JSON.' }, { status: 400 });
+    return NextResponse.json({ error: 'Corps attendu : un objet JSON valide de moins de 6 Mo.' }, { status: 400 });
   }
   if (!body.id || !body.template) {
     return NextResponse.json({ error: 'Paramètres attendus : id, template.' }, { status: 400 });

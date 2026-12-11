@@ -130,7 +130,11 @@ relance un rendu complet, ce que React 19 décourage.
 4. Le fond en image d'un gabarit dont le fichier a disparu **ne vide plus la planche** : `loadResilient()`
    rejoue sans ses images et le bandeau nomme ce qui a sauté.
 5. Publier le travail en gabarit : « Réglages » → *Publier comme gabarit* écrit
-   `public/canvas/templates/<id>.json` et met `index.json` à jour.
+   `public/canvas/templates/<id>.json` et met `index.json` à jour. La validation serveur borne le JSON à 5 Mo,
+   500 calques et 6000 px par côté; les médias doivent pointer vers `/uploads/` ou `/canvas/`.
+6. Le panneau « Cette planche » propose les profils sociaux partagés avec l’Atelier social et conserve les
+   dimensions personnalisées (64–6000 px). Changer de ratio ne redistribue pas les calques : vérifier leur
+   composition et les zones de sécurité avant l’export.
 
 ## Déposer, importeur, double-clic
 

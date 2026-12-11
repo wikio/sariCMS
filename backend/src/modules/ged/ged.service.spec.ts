@@ -233,9 +233,13 @@ describe('GedService — lire, corriger et renommer une fiche', () => {
 
     const published = await tmp.service.saveTemplate({ id: 'ma-planche', template: { objects: [] }, meta: { title: 'Ma planche' } } as never);
     expect(published.file).toBe('templates/ma-planche.json');
+    expect(published.version).toBe(1);
+    const revised = await tmp.service.saveTemplate({ id: 'ma-planche', template: { objects: [] }, meta: { title: 'Ma planche v2', version: 1 } } as never);
+    expect(revised.version).toBe(2);
     expect((await tmp.service.listTemplates()).templates).toHaveLength(2);
     expect((await tmp.service.deleteTemplate('ma-planche')).removed).toBe('templates/ma-planche.json');
     expect((await tmp.service.listTemplates()).templates).toHaveLength(1);
+    await expect(tmp.service.saveTemplate({ id: 'unsafe-template', template: { objects: [{ type: 'image', src: 'https://example.com/image.png' }] } } as never)).rejects.toThrow(/médias du gabarit/);
   });
 
   it('un état éditable peut être relu puis rattaché sans nouveau rendu', async () => {

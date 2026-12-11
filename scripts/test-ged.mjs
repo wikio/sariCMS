@@ -375,7 +375,7 @@ await acheck('publier un gabarit écrit le fichier et l’index', async () => {
   const index = JSON.parse(await readFile(path.join(templateRoot, 'templates', 'index.json'), 'utf8'));
   assert.ok(index.templates.filter((entry) => entry.id === 'story-ete').length === 1);
   assert.ok(index.templates.some((entry) => entry.id === 'post-carre'), 'un fichier absent reste déclaré tant qu’on ne l’a pas retiré');
-  const again = await ged.saveTemplate({ id: 'story-ete', meta: { title: 'Story été v2' }, template: { background: '#000' } });
+  const again = await ged.saveTemplate({ id: 'story-ete', meta: { title: 'Story été v2', version: 1 }, template: { background: '#000', objects: [] } });
   assert.equal(again.version, 2);
   assert.equal((await ged.listTemplates()).templates.length, 1, 'mettre à jour ne duplique pas');
   await ged.deleteTemplate('story-ete');
@@ -384,6 +384,17 @@ await acheck('publier un gabarit écrit le fichier et l’index', async () => {
 await acheck('un identifiant de gabarit refusé ne sort pas de la racine', async () => {
   await assert.rejects(() => ged.saveTemplate({ id: '../../evil', template: {} }), /GABARIT/);
   await assert.rejects(() => ged.saveTemplate({ id: 'A_VEC_DES_MAJUSCULES', template: {} }), /GABARIT/);
+});
+await acheck('la publication borne les calques, dimensions, poids et références média', async () => {
+  const good = { objects: [{ type: 'image', src: '/uploads/canvas/logo.png' }], sariStudio: { width: 1080, height: 1080 } };
+  const saved = await ged.saveTemplate({ id: 'gabarit-sur', meta: { title: 'Gabarit sûr', format: { width: 1080, height: 1080 } }, template: good });
+  assert.equal(saved.id, 'gabarit-sur');
+  await assert.rejects(() => ged.saveTemplate({ id: 'gabarit-url', template: { objects: [{ src: 'https://example.com/image.png' }] } }), /GABARIT/);
+  await assert.rejects(() => ged.saveTemplate({ id: 'gabarit-data', template: { objects: [{ src: 'data:image/svg+xml,<svg/>' }] } }), /GABARIT/);
+  await assert.rejects(() => ged.saveTemplate({ id: 'gabarit-calques', template: { objects: Array.from({ length: 501 }, () => ({ type: 'rect' })) } }), /GABARIT/);
+  await assert.rejects(() => ged.saveTemplate({ id: 'gabarit-dimensions', template: { objects: [], sariStudio: { width: 9000, height: 1080 } } }), /GABARIT/);
+  await assert.rejects(() => ged.saveTemplate({ id: 'gabarit-meta', meta: { palette: ['red'] }, template: { objects: [] } }), /GABARIT/);
+  await ged.deleteTemplate('gabarit-sur');
 });
 await acheck('la GED refuse une extension qui n’est pas un média', async () => {
   for (const bad of ['exe', 'html', 'js', 'sh', 'svg\u0000.svg']) {
@@ -602,6 +613,25 @@ await acheck('la main déplace vraiment la vue, et le curseur de brosse montre s
   // Un plan plus haut que la fenêtre doit être ajusté au chargement du format.
   const ui = await readFile('components/canvas/CanvasStudio.tsx', 'utf8');
   assert.ok(ui.includes('instance.fitTo({ width: rect.width || 900, height: rect.height || 620 });'), 'l\'atelier doit recadrer la vue après avoir lu la source');
+});
+
+/* ---------------------------------------------------- formats réutilisables */
+
+console.log('\nLes profils de format partagés');
+await acheck('l’Atelier social et Canvas consomment le même catalogue borné', async () => {
+  const { SOCIAL_PLATFORM_FORMATS } = await import('../config/socialFormats.js');
+  const ids = SOCIAL_PLATFORM_FORMATS.map((profile) => profile.id);
+  assert.equal(new Set(ids).size, ids.length, 'les identifiants de profils sont uniques');
+  assert.ok(ids.includes('instagram-story') && ids.includes('linkedin') && ids.includes('pinterest'));
+  for (const profile of SOCIAL_PLATFORM_FORMATS) {
+    assert.ok(Number.isInteger(profile.width) && profile.width >= 64 && profile.width <= 6000, `${profile.id} largeur bornée`);
+    assert.ok(Number.isInteger(profile.height) && profile.height >= 64 && profile.height <= 6000, `${profile.id} hauteur bornée`);
+  }
+  const socialUi = await readFile(new URL('../components/admin/SocialGraphicsStudio.tsx', import.meta.url), 'utf8');
+  const canvasUi = await readFile(new URL('../components/canvas/CanvasStudio.tsx', import.meta.url), 'utf8');
+  assert.ok(socialUi.includes("from '@/config/socialFormats.js'"));
+  assert.ok(canvasUi.includes("from '@/config/socialFormats.js'"));
+  assert.ok(canvasUi.includes('Dimensions personnalisées / autre'), 'Canvas conserve le réglage manuel des dimensions');
 });
 
 /* ------------------------------------------------- le contrat front ↔ backend */

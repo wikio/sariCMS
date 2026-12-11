@@ -11,6 +11,7 @@ import { uploadGedAsset } from '@/lib/ged/client';
 import { useDateFormat } from '@/lib/use-date-format';
 import { DATE_FORMAT_PRESETS, formatDateRangeWith, previewFormat, type SupportedLocale } from '@/lib/date-format';
 import { SOCIAL_STYLE_PRESETS } from '@/config/socialTemplates.js';
+import { SOCIAL_PLATFORM_FORMATS } from '@/config/socialFormats.js';
 import { entityUrl } from '@/lib/entity-url';
 import { formatSocialProductPrice } from '@/lib/social-price.js';
 import { buildQrPayload, QR_PAYLOAD_TYPES } from '@/lib/qr-payload.js';
@@ -119,13 +120,8 @@ const SOURCES: Array<{ id: SourceKind; label: string; endpoint: string }> = [
   { id: 'solutions', label: 'Solutions', endpoint: 'solutions' },
   { id: 'pages', label: 'Pages', endpoint: 'pages' },
 ];
-const FORMATS = [
-  ['youtube', 'YouTube · miniature (1280 × 720)'], ['youtube-banner', 'YouTube · bannière (2560 × 1440)'],
-  ['instagram', 'Instagram · publication carrée (1080 × 1080)'], ['instagram-story', 'Instagram · story / reel (1080 × 1920)'],
-  ['facebook', 'Facebook · partage (1200 × 630)'], ['facebook-cover', 'Facebook · couverture (1640 × 624)'],
-  ['linkedin', 'LinkedIn · partage (1200 × 627)'], ['x', 'X · publication (1200 × 675)'],
-  ['pinterest', 'Pinterest · épingle (1000 × 1500)'], ['og', 'Open Graph · aperçu web (1200 × 630)'],
-] as const;
+const FORMATS = SOCIAL_PLATFORM_FORMATS.map(({ id, label, width, height }) => [id, `${label} (${width} × ${height})`] as const);
+const SOCIAL_DIMENSIONS = Object.fromEntries(SOCIAL_PLATFORM_FORMATS.map(({ id, width, height, renderFormat }) => [id, [width, height, renderFormat]])) as Record<string, [number, number, string]>;
 const BARCODE_TYPES = ['code128', 'ean13', 'ean8', 'upca', 'upce', 'itf14', 'isbn', 'code39', 'datamatrix'];
 const LAYOUTS = [
   ['full', 'Image pleine page'], ['diagonal', 'Découpe diagonale'], ['split-left', 'Image à gauche · texte à droite'], ['split-right', 'Texte à gauche · image à droite'],
@@ -188,14 +184,6 @@ const COMPOSITION_THEMES = [
   ['sans-photo-blocs', 'Sans photo · blocs graphiques'],
   ['sans-photo-minimal', 'Sans photo · minimal'],
 ] as const;
-const SOCIAL_DIMENSIONS: Record<string, [number, number, string]> = {
-  youtube: [1280, 720, 'landscape'], 'youtube-banner': [2560, 1440, 'widescreen'],
-  instagram: [1080, 1080, 'square'], 'instagram-story': [1080, 1920, 'story'],
-  facebook: [1200, 630, 'landscape'], 'facebook-cover': [1640, 624, 'landscape'],
-  linkedin: [1200, 627, 'landscape'], x: [1200, 675, 'widescreen'],
-  pinterest: [1000, 1500, 'portrait'], og: [1200, 630, 'landscape'],
-};
-
 function itemKey(item: ContentItem) { return String(item.slug || item.id || ''); }
 function itemLabel(item: ContentItem) {
   const title = String(item.title || item.name || item.slug || 'Contenu sans titre');
@@ -441,7 +429,7 @@ export default function SocialGraphicsStudio() {
     if (!showLogo) params.set('logo', 'none');
     else if (customLogo.trim()) params.set('logo', customLogo.trim());
     return `/api/v1/public/graphics/social/${encodeURIComponent(source)}/${encodeURIComponent(itemKey(previewItem))}?${params.toString()}`;
-  }, [source, selected, previewItem, previewContentLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur, glassLogoPanel, customLogo, customTitle, customSubject, customIcon, customNumber, customPriceLabel, customSummary, customImage, sourceImage, brand]);
+  }, [source, selected, previewItem, previewContentLocale, renderLocale, platform, formattedDate, direction, font, customFont, titleScale, logoScale, brandScale, effectiveBrandTitle, gridBackground, theme, colors, align, titleX, titleY, overlay, effect, effectColor, effectOpacity, imageOpacity, borderWidth, borderColor, borderRadius, blockRadius, layout, includeQr, qrPosition, linkUrl, showLogo, logoPosition, glassLogoPosition, glassTitlePosition, glassSummaryPosition, glassBlur, glassLogoPanel, customLogo, customTitle, customSubject, customIcon, customNumber, customPriceLabel, customSummary, customImage, sourceImage, brand]);
 
   const qrPayload = useMemo(() => buildQrPayload(qrType, {
     url: qrData, text: qrData, name: qrName, organization: qrOrganization, title: qrTitle,
