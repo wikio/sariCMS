@@ -1,0 +1,91 @@
+import { cmsAdminFetch } from '@/lib/cms-admin';
+
+export const SOCIAL_PLATFORMS = {
+  linkedin: { label: 'LinkedIn', width: 1200, height: 627, maxText: 3000, kind: 'image', note: 'Lien cliquable · visuel horizontal' },
+  instagram: { label: 'Instagram', width: 1080, height: 1350, maxText: 2200, kind: 'image', note: 'Lien en bio · portrait 4:5 recommandé' },
+  facebook: { label: 'Facebook', width: 1200, height: 630, maxText: 63206, kind: 'image', note: 'Lien et aperçu Open Graph' },
+  youtube: { label: 'YouTube', width: 1280, height: 720, maxText: 5000, kind: 'video', note: 'Vidéo requise pour publier · miniature 16:9' },
+  pinterest: { label: 'Pinterest', width: 1000, height: 1500, maxText: 500, kind: 'image', note: 'Épingle verticale · titre 100 caractères' },
+  whatsapp: { label: 'WhatsApp', width: 1080, height: 1080, maxText: 1024, kind: 'message', note: 'Canal / message · ce n’est pas un fil public' },
+  telegram: { label: 'Telegram', width: 1280, height: 720, maxText: 1024, kind: 'image', note: 'Canal ou groupe · légende 1 024 caractères' },
+} as const;
+
+export type SocialPlatformId = keyof typeof SOCIAL_PLATFORMS;
+export type SocialChannelSettings = Record<SocialPlatformId, { enabled: boolean; account: string; mode: 'manual' | 'api' }>;
+export type SocialQueueItem = {
+  id: string;
+  title: string;
+  sourceType: string;
+  sourceId: string;
+  sourceUrl: string;
+  captionTemplate: string;
+  captionTemplates?: Partial<Record<SocialPlatformId, string>>;
+  summary: string;
+  hashtags: string;
+  sourceImage: string;
+  platforms: SocialPlatformId[];
+  scheduledAt: string;
+  status: 'draft' | 'scheduled' | 'cancelled';
+  visualStyle: string;
+  themeConfig?: { primary?: string; secondary?: string; accent?: string; background?: string; foreground?: string };
+  animation: { enabled: boolean; theme: string; seconds: number };
+  createdAt: string;
+};
+export type SocialPublishingSettings = {
+  channels: SocialChannelSettings;
+  templates: Record<SocialPlatformId, string>;
+  queue: SocialQueueItem[];
+  defaults: { visualStyle: string; timezone: string; cadenceDays: number };
+  animation: { enabled: boolean; theme: string; seconds: number };
+};
+
+type DocStatus<T> = { payload?: T | null; source?: 'db' | 'default' };
+
+export const SOCIAL_PUBLISHING_DEFAULTS: SocialPublishingSettings = {
+  channels: {
+    linkedin: { enabled: true, account: '', mode: 'manual' },
+    instagram: { enabled: true, account: '', mode: 'manual' },
+    facebook: { enabled: true, account: '', mode: 'manual' },
+    youtube: { enabled: true, account: '', mode: 'manual' },
+    pinterest: { enabled: true, account: '', mode: 'manual' },
+    whatsapp: { enabled: false, account: '', mode: 'manual' },
+    telegram: { enabled: false, account: '', mode: 'manual' },
+  },
+  templates: {
+    linkedin: '{{title}}\n\n{{summary}}\n\n{{url}}\n{{hashtags}}',
+    instagram: '{{title}}\n\n{{summary}}\n\n{{hashtags}}',
+    facebook: '{{title}}\n\n{{summary}}\n\n{{url}}\n{{hashtags}}',
+    youtube: '{{title}}\n\n{{summary}}\n\n{{url}}\n{{hashtags}}',
+    pinterest: '{{title}} · {{summary}}',
+    whatsapp: '{{title}}\n{{summary}}\n{{url}}',
+    telegram: '{{title}}\n\n{{summary}}\n{{url}}\n{{hashtags}}',
+  },
+  queue: [],
+  defaults: { visualStyle: 'glass-article-simple', timezone: 'America/Montreal', cadenceDays: 1 },
+  animation: { enabled: true, theme: 'aurora', seconds: 6 },
+};
+
+export function mergeSocialPublishingSettings(value: unknown): SocialPublishingSettings {
+  const raw = value && typeof value === 'object' ? value as Partial<SocialPublishingSettings> : {};
+  const channels = { ...SOCIAL_PUBLISHING_DEFAULTS.channels, ...(raw.channels || {}) } as SocialChannelSettings;
+  const templates = { ...SOCIAL_PUBLISHING_DEFAULTS.templates, ...(raw.templates || {}) } as Record<SocialPlatformId, string>;
+  return {
+    channels,
+    templates,
+    queue: Array.isArray(raw.queue) ? raw.queue.slice(0, 100) : [],
+    defaults: { ...SOCIAL_PUBLISHING_DEFAULTS.defaults, ...(raw.defaults || {}) },
+    animation: { ...SOCIAL_PUBLISHING_DEFAULTS.animation, ...(raw.animation || {}) },
+  };
+}
+
+export async function loadSocialPublishingSettings(): Promise<SocialPublishingSettings> {
+  const status = await cmsAdminFetch<DocStatus<SocialPublishingSettings>>('/settings/doc/social-publishing', { timeoutMs: 10000 });
+  return mergeSocialPublishingSettings(status?.payload);
+}
+
+export async function saveSocialPublishingSettings(settings: SocialPublishingSettings): Promise<SocialPublishingSettings> {
+  const status = await cmsAdminFetch<DocStatus<SocialPublishingSettings>>('/settings/doc/social-publishing', {
+    method: 'PUT', json: settings, timeoutMs: 15000,
+  });
+  return mergeSocialPublishingSettings(status?.payload ?? settings);
+}

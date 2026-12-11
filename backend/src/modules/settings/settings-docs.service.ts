@@ -114,6 +114,11 @@ export const DOC_SPECS: Record<string, DocSpec> = {
    * Rien de confidentiel, et le corps est du HTML destiné au client.
    */
   notify: { shape: 'array' },
+  /** Paramètres et file de programmation des publications sociales. Aucun secret de plateforme n'y est admis. */
+  'social-publishing': {
+    shape: 'fields',
+    fields: ['channels', 'templates', 'queue', 'defaults', 'animation'],
+  },
 };
 
 export const DOC_KINDS = Object.keys(DOC_SPECS);
@@ -184,6 +189,22 @@ function scrubItems(spec: DocSpec, input: unknown): unknown[] {
   });
 }
 
+const SOCIAL_SECRET_KEY = /(?:token|secret|api.?key|password|authorization|credential)/i;
+
+/** Le document social ne stocke jamais de secret, même si un client en poste un champ imbriqué. */
+function stripSocialSecrets(value: unknown, depth = 0): unknown {
+  if (depth > 12) return undefined;
+  if (Array.isArray(value)) return value.slice(0, 100).map((item) => stripSocialSecrets(item, depth + 1));
+  if (!value || typeof value !== 'object') return value;
+  const clean: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    if (SOCIAL_SECRET_KEY.test(key)) continue;
+    const safe = stripSocialSecrets(item, depth + 1);
+    if (safe !== undefined) clean[key] = safe;
+  }
+  return clean;
+}
+
 function project(spec: DocSpec, input: unknown): Record<string, unknown> {
   const source = (
     input && typeof input === 'object' && !Array.isArray(input) ? input : {}
@@ -202,7 +223,9 @@ function project(spec: DocSpec, input: unknown): Record<string, unknown> {
   if (spec.shape === 'fields') {
     const out: Record<string, unknown> = {};
     for (const field of spec.fields) {
-      if (source[field] !== undefined) out[field] = source[field];
+      if (source[field] !== undefined) {
+        out[field] = spec === DOC_SPECS['social-publishing'] ? stripSocialSecrets(source[field]) : source[field];
+      }
     }
     return out;
   }

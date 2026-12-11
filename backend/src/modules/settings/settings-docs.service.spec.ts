@@ -41,9 +41,9 @@ function makeRepo(options: { throws?: boolean } = {}) {
 }
 
 describe('SettingsDocsService — garde-fous', () => {
-  it('les six réglages admis sont les seuls connus', () => {
+  it('les réglages admis sont les seuls connus', () => {
     expect(DOC_KINDS.slice().sort()).toEqual(
-      ['admin', 'currencies', 'notify', 'payments', 'shop', 'taxonomies'],
+      ['admin', 'currencies', 'notify', 'payments', 'shop', 'social-publishing', 'taxonomies'],
     );
     expect(isDocKind('admin')).toBe(true);
     expect(isDocKind('users')).toBe(false);
@@ -53,6 +53,23 @@ describe('SettingsDocsService — garde-fous', () => {
     const { service } = makeRepo();
     await expect(service.status('secrets')).rejects.toThrow(BadRequestException);
     await expect(service.save('secrets', { a: 1 })).rejects.toThrow(BadRequestException);
+  });
+
+  it('retire récursivement les jetons et secrets des réglages sociaux', async () => {
+    const { service, repo } = makeRepo();
+    await service.save('social-publishing', {
+      channels: { telegram: { account: '@sari', accessToken: 'secret', nested: { botToken: 'secret-too' } } },
+      templates: { telegram: '{{title}}' },
+      queue: [{ id: 'p1', refreshToken: 'never-store' }],
+      defaults: { timezone: 'America/Montreal' },
+      animation: { theme: 'aurora' },
+    });
+    const stored = JSON.stringify(repo.row?.value);
+    expect(stored).toContain('@sari');
+    expect(stored).not.toContain('secret');
+    expect(stored).not.toContain('never-store');
+    const status = await service.status('social-publishing');
+    expect(JSON.stringify(status.payload)).not.toMatch(/token|secret/i);
   });
 
   /**

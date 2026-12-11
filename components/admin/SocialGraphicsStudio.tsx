@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
+import Link from 'next/link';
 import { defaultLocale } from '@/lib/i18n';
 import { useRouter } from 'next/navigation';
 import { Barcode, CalendarDays, Check, Copy, Download, ExternalLink, FolderOpen, Image as ImageIcon, MapPin, QrCode, RefreshCw, Search, Share2, Upload, Wand2 } from 'lucide-react';
@@ -477,6 +478,21 @@ export default function SocialGraphicsStudio() {
     setCopyDone(true);
     window.setTimeout(() => setCopyDone(false), 1600);
   };
+  const scheduleFromStudio = () => {
+    if (!previewItem || !selected) return;
+    const routeBySource: Record<SourceKind, string> = { articles: 'news', announcements: 'news', tips: 'news', events: 'events', products: 'products', services: 'services', solutions: 'solutions', pages: 'p' };
+    const targetUrl = linkUrl.trim() || new URL(entityUrl(renderLocale, routeBySource[source], previewItem), window.location.origin).toString();
+    const primaryChannel = ['linkedin', 'instagram', 'facebook', 'youtube', 'pinterest'].includes(platform) ? platform : 'instagram';
+    localStorage.setItem('sari_social_publishing_transfer', JSON.stringify({
+      sourceType: source, sourceId: itemKey(previewItem), title: customTitle.trim() || String(previewItem.title || previewItem.name || ''),
+      summary: customSummary.trim() || String(previewItem.shortDesc || previewItem.chapo || ''),
+      sourceImage: customImage.trim() || sourceImage, sourceUrl: targetUrl, visualStyle: theme,
+      themeConfig: { primary: colors.bg2, secondary: colors.accent, accent: colors.accent, background: colors.bg, foreground: colors.textColor },
+      platform: primaryChannel,
+    }));
+    router.push(`/${locale}/admin/media/social/publishing?from=graphics`);
+  };
+
   const openInCanvas = async () => {
     if (!imageEndpoint || tab !== 'social') return;
     setSendingToCanvas(true);
@@ -515,10 +531,13 @@ export default function SocialGraphicsStudio() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <div className="text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--ad-accent)' }}>ATELIER · API</div>
-        <h1 className="mt-1 flex items-center gap-2 text-3xl font-black"><Share2 className="h-7 w-7" /> Visuels sociaux & codes</h1>
-        <p className="mt-1 max-w-3xl text-sm" style={{ color: 'var(--ad-muted)' }}>Créez un visuel dynamique à partir d’un contenu publié, puis utilisez directement son URL PNG depuis un autre site ou une balise Open Graph.</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--ad-accent)' }}>ATELIER · API</div>
+          <h1 className="mt-1 flex items-center gap-2 text-3xl font-black"><Share2 className="h-7 w-7" /> Visuels sociaux & codes</h1>
+          <p className="mt-1 max-w-3xl text-sm" style={{ color: 'var(--ad-muted)' }}>Créez un visuel dynamique à partir d’un contenu publié, puis utilisez directement son URL PNG depuis un autre site ou une balise Open Graph.</p>
+        </div>
+        <Link href={`/${locale}/admin/media/social/publishing`} className="ad-btn ad-btn-primary"><CalendarDays className="h-4 w-4" /> Programmer une publication</Link>
       </header>
 
       <nav className="flex flex-wrap gap-2" aria-label="Type de génération">
@@ -684,6 +703,7 @@ export default function SocialGraphicsStudio() {
             {absolute && <a className="ad-btn ad-btn-ghost" href={absolute} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Ouvrir l’image</a>}
             {absolute && <a className="ad-btn ad-btn-ghost" href={absolute} download><Download className="h-4 w-4" /> Télécharger</a>}
             {tab === 'social' && <button className="ad-btn ad-btn-ghost" title="Le rendu s’ouvre comme un calque image déplaçable/redimensionnable; ajoutez ensuite texte, HTML/CSS, SVG/icônes, formes, graphiques et filtres." onClick={() => void openInCanvas()} disabled={sendingToCanvas || !selected}><Wand2 className="h-4 w-4" /> {sendingToCanvas ? 'Préparation…' : 'Ouvrir dans l’atelier graphique'}</button>}
+            {tab === 'social' && <button className="ad-btn ad-btn-primary" onClick={scheduleFromStudio} disabled={!selected}><CalendarDays className="h-4 w-4" /> Programmer ce contenu</button>}
           </div>
           {studioError && <p role="alert" className="mt-2 text-sm text-red-600">{studioError}</p>}
         </section>

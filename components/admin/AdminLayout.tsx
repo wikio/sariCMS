@@ -215,6 +215,7 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
         { id: 'builder', label: t('menu.builder'), href: `/${locale}/admin/builder` },
         { id: 'canvas', label: t('menu.canvas'), href: `/${locale}/admin/canvas` },
         { id: 'social-graphics', label: t('menu.socialGraphics'), href: `/${locale}/admin/media/social` },
+        { id: 'social-publishing', label: 'Programmation sociale', href: `/${locale}/admin/media/social/publishing` },
       ],
     },
     { id: 'verification-codes', icon: ShieldCheck, label: t('menu.verificationCodes'), href: `/${locale}/admin/verification-codes` },
