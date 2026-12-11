@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { ArrowDown, ArrowUp, CalendarClock, Check, Copy, ExternalLink, Image as ImageIcon, Images, LoaderCircle, Plus, Save, Search, Settings2, Trash2, Upload, Video, X } from 'lucide-react';
 import SocialAnimatedCanvas, { type SocialSlide, type SocialTextEffect, type SocialTransition } from '@/components/admin/SocialAnimatedCanvas';
+import SocialVisualTemplateManager from '@/components/admin/SocialVisualTemplateManager';
+import { SOCIAL_BASE_DESIGNS } from '@/config/socialVisualDesigns.js';
 import {
   SOCIAL_PLATFORMS, SOCIAL_PUBLISHING_DEFAULTS, loadSocialPublishingSettings, mergeSocialPublishingSettings,
-  saveSocialPublishingSettings, type SocialPlatformId, type SocialPublishingSettings, type SocialQueueItem, type SocialAutomationRule,
+  saveSocialPublishingSettings, type SocialPlatformId, type SocialPublishingSettings, type SocialQueueItem, type SocialAutomationRule, type SocialVisualDesign,
 } from '@/lib/social-publishing';
 import { entityUrl } from '@/lib/entity-url';
 import { cmsAdminFetch } from '@/lib/cms-admin';
@@ -30,12 +32,7 @@ const SOURCES: Array<{ id: SourceKind; label: string; endpoint: string; route: s
   { id: 'galleries', label: 'Galeries d’images', endpoint: 'pages', route: 'pages' },
 ];
 const PLATFORM_IDS = Object.keys(SOCIAL_PLATFORMS) as SocialPlatformId[];
-const VISUALS = [
-  ['glass-article-simple', 'Glass · article'], ['glass-article-complex', 'Glass · article détaillé'],
-  ['glass-event', 'Glass · événement'], ['glass-product-simple', 'Glass · produit'],
-  ['glass-product-complex', 'Glass · produit détaillé'], ['glass-collage', 'Glass · collage'],
-  ['carte-editoriale', 'Carte éditoriale'], ['couverture-immersive', 'Couverture immersive'],
-] as const;
+const VISUALS = SOCIAL_BASE_DESIGNS.map(({ id, label }) => [id, label] as const);
 const ANIMATION_THEMES = [['aurora', 'Aurore SARI'], ['mint', 'Menthe claire'], ['midnight', 'Bleu nuit'], ['warm', 'Corail & citron']] as const;
 const THEME_PALETTES: Record<string, { mode: string; background: string; first: string; second: string; foreground: string }> = {
   aurora: { mode: 'dark', background: '#071B34', first: '#169EC9', second: '#0F9F6E', foreground: '#FFFFFF' },
@@ -166,6 +163,7 @@ export default function SocialPublishingStudio() {
   const [effectVolume, setEffectVolume] = useState(80);
   const [outputFormat, setOutputFormat] = useState<'webm' | 'mp4'>('webm');
   const [showSettings, setShowSettings] = useState(false);
+  const [showVisualManager, setShowVisualManager] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
   const [generatedVideoFile, setGeneratedVideoFile] = useState<File | null>(null);
   const [videoAssetUrl, setVideoAssetUrl] = useState('');
@@ -195,7 +193,25 @@ export default function SocialPublishingStudio() {
   }, [contentRows, autocompleteRows, contentSearch]);
   const activeSlides = useMemo(() => slides.length ? slides.slice(0, 12) : sourceImage ? [{ imageUrl: sourceImage, title, description: summary }] : [], [slides, sourceImage, title, summary]);
   const selectedPlatform = selectedPlatforms.includes(captionPlatform) ? captionPlatform : selectedPlatforms[0] || 'linkedin';
-  const format = SOCIAL_PLATFORMS[selectedPlatform];
+  const selectedVisualDesign = visualStyle.startsWith('design:')
+    ? settings.visualDesigns.find((design) => `design:${design.id}` === visualStyle) || null
+    : null;
+  const effectiveVisualStyle = selectedVisualDesign?.style || visualStyle;
+  const activePublishingVariant = selectedVisualDesign?.variants.find((variant) => variant.key === `publisher:${selectedPlatform}`);
+  const selectedAnimationDesign = animationTheme.startsWith('design:')
+    ? settings.visualDesigns.find((design) => `design:${design.id}` === animationTheme) || null
+    : null;
+  const activeAnimatedColors = selectedAnimationDesign?.colors || null;
+  const effectiveThemeConfig = useMemo(() => selectedVisualDesign ? {
+    background: selectedVisualDesign.colors.background,
+    primary: selectedVisualDesign.colors.primary,
+    secondary: selectedVisualDesign.colors.secondary,
+    accent: selectedVisualDesign.colors.accent,
+    foreground: selectedVisualDesign.colors.foreground,
+  } : themeConfig, [selectedVisualDesign, themeConfig]);
+  const format = activePublishingVariant
+    ? { ...SOCIAL_PLATFORMS[selectedPlatform], width: activePublishingVariant.width, height: activePublishingVariant.height, note: `${SOCIAL_PLATFORMS[selectedPlatform].note} · ${activePublishingVariant.label}` }
+    : SOCIAL_PLATFORMS[selectedPlatform];
   const link = useMemo(() => sourceUrl || (selectedRow ? entityUrl(locale, activeSource.route, selectedRow) : ''), [sourceUrl, selectedRow, locale, activeSource.route]);
   const generatedCaption = useMemo(() => {
     const template = settings.templates[captionPlatform] || SOCIAL_PUBLISHING_DEFAULTS.templates[captionPlatform];
@@ -204,21 +220,23 @@ export default function SocialPublishingStudio() {
   const previewUrl = useMemo(() => {
     const params = new URLSearchParams({
       kind: source === 'events' ? 'event' : source === 'products' ? 'product' : 'article',
-      format: 'custom', width: String(format.width), height: String(format.height), style: visualStyle,
+      format: 'custom', width: String(format.width), height: String(format.height), style: effectiveVisualStyle,
       title: title || 'Publication sociale', summary: summary || '', brand: 'SARI', showLogo: 'true', includeQr: 'false',
-      themeConfig: JSON.stringify({ style: visualStyle, ...themeConfig, glassLogoPanel: false }),
+      themeConfig: JSON.stringify({ style: effectiveVisualStyle, ...effectiveThemeConfig, glassLogoPanel: false }),
     });
     if (sourceImage) params.set('imageUrl', sourceImage);
     return `/api/social-card?${params.toString()}`;
-  }, [source, format.width, format.height, title, summary, visualStyle, sourceImage, themeConfig]);
+  }, [source, format.width, format.height, title, summary, effectiveVisualStyle, sourceImage, effectiveThemeConfig]);
   const slideshowApiLinks = useMemo(() => {
     const apiSlides = activeSlides.slice(0, 12).map((slide) => ({ t: String(slide.title || '').slice(0, 120), d: String(slide.description || '').slice(0, 220), i: slide.imageUrl?.startsWith('data:') ? '' : String(slide.imageUrl || '').slice(0, 900) }));
     if (!apiSlides.length) return { image: '', player: '' };
     const base = typeof window === 'undefined' ? '' : window.location.origin;
     const palette = THEME_PALETTES[animationTheme] || THEME_PALETTES.aurora;
-    const playerTheme = { style: visualStyle, mode: palette.mode, background: gradientStart || palette.background, primary: gradientMiddle || palette.first,
-      secondary: gradientEnd || palette.second, accent: gradientMiddle || palette.first, foreground: palette.foreground, glassLogoPanel: false };
-    const shared = new URLSearchParams({ slides: JSON.stringify(apiSlides), width: String(format.width), height: String(format.height), style: visualStyle,
+    const playerTheme = activeAnimatedColors
+      ? { style: effectiveVisualStyle, mode: palette.mode, background: activeAnimatedColors.background, primary: activeAnimatedColors.primary, secondary: activeAnimatedColors.secondary, accent: activeAnimatedColors.accent, foreground: activeAnimatedColors.foreground, glassLogoPanel: false }
+      : { style: effectiveVisualStyle, mode: palette.mode, background: gradientStart || palette.background, primary: gradientMiddle || palette.first,
+        secondary: gradientEnd || palette.second, accent: gradientMiddle || palette.first, foreground: palette.foreground, glassLogoPanel: false };
+    const shared = new URLSearchParams({ slides: JSON.stringify(apiSlides), width: String(format.width), height: String(format.height), style: effectiveVisualStyle,
       kind: source === 'events' ? 'event' : source === 'products' ? 'product' : 'article', transition: animationTransition,
       themeConfig: JSON.stringify(playerTheme), slideSeconds: String(transitionDelay), transitionSeconds: String(transitionDuration),
       randomTransitions: String(randomTransitions), randomAmbiance: String(randomAmbiance), audioLoop: String(audioLoop),
@@ -228,7 +246,7 @@ export default function SocialPublishingStudio() {
     const image = new URLSearchParams(shared); image.set('mode', 'image');
     const player = new URLSearchParams(shared); player.set('mode', 'player');
     return { image: `${base}/api/social-slideshow?${image.toString()}`, player: `${base}/api/social-slideshow?${player.toString()}` };
-  }, [activeSlides, format.width, format.height, visualStyle, source, animationTransition, animationTheme, gradientStart, gradientMiddle, gradientEnd, transitionDelay, transitionDuration, randomTransitions, randomAmbiance, audioLoop, audioVolume, effectVolume, musicAssetUrl, effectAssetUrl]);
+  }, [activeSlides, format.width, format.height, effectiveVisualStyle, activeAnimatedColors, source, animationTransition, animationTheme, gradientStart, gradientMiddle, gradientEnd, transitionDelay, transitionDuration, randomTransitions, randomAmbiance, audioLoop, audioVolume, effectVolume, musicAssetUrl, effectAssetUrl]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -384,6 +402,12 @@ export default function SocialPublishingStudio() {
     return () => { active = false; window.clearTimeout(timer); controller.abort(); };
   }, [source, locale, activeSource.endpoint, contentSearch, contentRows]);
 
+  const saveVisualDesigns = async (visualDesigns: SocialVisualDesign[]) => {
+    const saved = await saveSocialPublishingSettings({ ...settings, visualDesigns });
+    setSettings(saved);
+    setMessage('Bibliothèque de modèles enregistrée.');
+  };
+
   const saveSettings = useCallback(async (next: SocialPublishingSettings, success = 'Réglages enregistrés.') => {
     setSaving(true);
     setError('');
@@ -448,7 +472,7 @@ export default function SocialPublishingStudio() {
     ? current.filter((item) => item !== platform)
     : [...current, platform]);
 
-  const animationSettings = { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition, titleEffect, descriptionEffect, exitEffect, template: visualStyle, gradientStart, gradientMiddle, gradientEnd, audioLoop, audioVolume: audioVolume / 100, effectVolume: effectVolume / 100, outputFormat, randomTransitions, randomAmbiance, transitionDelay, transitionDuration, musicAssetUrl, effectAssetUrl };
+  const animationSettings = { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition, titleEffect, descriptionEffect, exitEffect, template: effectiveVisualStyle, gradientStart, gradientMiddle, gradientEnd, audioLoop, audioVolume: audioVolume / 100, effectVolume: effectVolume / 100, outputFormat, randomTransitions, randomAmbiance, transitionDelay, transitionDuration, musicAssetUrl, effectAssetUrl };
   const saveTemplate = async () => saveSettings({ ...settings, defaults: { ...settings.defaults, visualStyle, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, animation: animationSettings });
 
   const saveAudioAsset = async (kind: 'music' | 'effect') => {
@@ -529,7 +553,8 @@ export default function SocialPublishingStudio() {
     const postDraft: SocialQueueItem = {
       id: crypto.randomUUID(), title: title.trim(), summary: summary.trim(), sourceType: source, sourceId: contentKey,
       sourceUrl: link, captionTemplate: settings.templates[captionPlatform], captionTemplates: { ...settings.templates }, hashtags: hashtags.trim(), sourceImage,
-      platforms: selectedPlatforms, scheduledAt: new Date(scheduledAt).toISOString(), status, visualStyle, themeConfig,
+      platforms: selectedPlatforms, scheduledAt: new Date(scheduledAt).toISOString(), status, visualStyle: effectiveVisualStyle, themeConfig: effectiveThemeConfig,
+      visualDesign: selectedVisualDesign || undefined,
       slides: activeSlides, animation: animationSettings, createdAt: new Date().toISOString(),
     };
     // Les visuels sont rendus à la demande selon les dimensions propres à chaque réseau;
@@ -551,7 +576,10 @@ export default function SocialPublishingStudio() {
   const renderPostImageUrl = (post: SocialQueueItem, platform: SocialPlatformId) => {
     if (post.platformImages?.[platform]) return post.platformImages[platform]!;
     const spec = SOCIAL_PLATFORMS[platform];
-    const params = new URLSearchParams({ kind: post.sourceType === 'events' ? 'event' : post.sourceType === 'products' ? 'product' : 'article', format: 'custom', width: String(spec.width), height: String(spec.height), style: post.visualStyle, title: post.title, summary: String(post.summary || ''), brand: 'SARI', showLogo: 'true', includeQr: 'false', themeConfig: JSON.stringify({ style: post.visualStyle, ...post.themeConfig, glassLogoPanel: false }) });
+    const variant = post.visualDesign?.variants.find((item) => item.key === `publisher:${platform}`);
+    const width = variant?.width || spec.width;
+    const height = variant?.height || spec.height;
+    const params = new URLSearchParams({ kind: post.sourceType === 'events' ? 'event' : post.sourceType === 'products' ? 'product' : 'article', format: 'custom', width: String(width), height: String(height), style: post.visualDesign?.style || post.visualStyle, title: post.title, summary: String(post.summary || ''), brand: 'SARI', showLogo: 'true', includeQr: 'false', themeConfig: JSON.stringify({ style: post.visualDesign?.style || post.visualStyle, ...post.themeConfig, glassLogoPanel: false }) });
     if (post.sourceImage) params.set('imageUrl', String(post.sourceImage));
     return `${window.location.origin}/api/social-card?${params.toString()}`;
   };
@@ -577,11 +605,13 @@ export default function SocialPublishingStudio() {
         <div className="flex gap-2">
           <Link href={`/${locale}/admin/media/social`} className="ad-btn ad-btn-ghost"><ImageIcon className="h-4 w-4" /> Atelier graphique</Link>
           <Link href={`/${locale}/admin/canvas`} className="ad-btn ad-btn-ghost"><Video className="h-4 w-4" /> Atelier canvas</Link>
+          <button type="button" className="ad-btn ad-btn-primary" onClick={() => setShowVisualManager((value) => !value)}>{showVisualManager ? 'Fermer la bibliothèque' : 'Bibliothèque de modèles'}</button>
         </div>
       </header>
 
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
+      {showVisualManager && <SocialVisualTemplateManager designs={settings.visualDesigns} publishingProfiles={PLATFORM_IDS.map((id) => ({ id, label: SOCIAL_PLATFORMS[id].label, width: SOCIAL_PLATFORMS[id].width, height: SOCIAL_PLATFORMS[id].height }))} onSave={saveVisualDesigns} />}
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong>À propos de l’envoi :</strong> les règles et la file sont partagées côté CMS. L’envoi automatique via API est actuellement intégré pour les messages Telegram; LinkedIn, Meta, Pinterest, YouTube et WhatsApp restent en partage manuel jusqu’à l’ajout et la validation de leurs connecteurs officiels. Les jetons sont gérés séparément dans le coffre serveur, jamais dans les réglages CMS.</div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.78fr)]">
@@ -604,7 +634,7 @@ export default function SocialPublishingStudio() {
           <fieldset className="space-y-2"><legend className="text-sm font-bold">Canaux de diffusion</legend><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{PLATFORM_IDS.map((id) => <label key={id} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${selectedPlatforms.includes(id) ? 'border-[var(--ad-accent)] bg-[var(--ad-accent)]/5' : 'border-[var(--ad-line)]'}`}><input type="checkbox" checked={selectedPlatforms.includes(id)} onChange={() => togglePlatform(id)} /><span><strong>{SOCIAL_PLATFORMS[id].label}</strong><span className="block text-xs opacity-70">{SOCIAL_PLATFORMS[id].width} × {SOCIAL_PLATFORMS[id].height} · max {SOCIAL_PLATFORMS[id].maxText.toLocaleString(locale)} caractères</span><span className="block text-xs opacity-70">{SOCIAL_PLATFORMS[id].note}</span></span></label>)}</div></fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1 text-sm"><span className="font-semibold">Aperçu / gabarit réseau</span><select className="ad-select w-full" value={captionPlatform} onChange={(event) => setCaptionPlatform(event.target.value as SocialPlatformId)}>{PLATFORM_IDS.map((id) => <option key={id} value={id}>{SOCIAL_PLATFORMS[id].label} · {SOCIAL_PLATFORMS[id].width} × {SOCIAL_PLATFORMS[id].height}</option>)}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-semibold">Modèle visuel</span><select className="ad-select w-full" value={visualStyle} onChange={(event) => setVisualStyle(event.target.value)}>{VISUALS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Modèle visuel</span><select className="ad-select w-full" value={visualStyle} onChange={(event) => setVisualStyle(event.target.value)}>{VISUALS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}{settings.visualDesigns.map((design) => <option key={design.id} value={`design:${design.id}`}>{design.name} · personnalisé</option>)}</select></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Date et heure (heure locale)</span><input className="ad-input w-full" type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} /></label>
           </div>
           <div className="rounded-lg border border-[var(--ad-line)] p-3">
@@ -622,17 +652,17 @@ export default function SocialPublishingStudio() {
           {previewMode === 'image' ? <div className="overflow-hidden rounded-xl border border-[var(--ad-line)] bg-black/5">
             {/* eslint-disable-next-line @next/next/no-img-element -- The dynamic social-card endpoint returns a generated PNG preview. */}
             <img src={previewUrl} alt={`Aperçu ${SOCIAL_PLATFORMS[captionPlatform].label}`} className="mx-auto max-h-[600px] w-full object-contain" />
-          </div> : <SocialAnimatedCanvas width={format.width} height={format.height} title={title} description={summary} theme={animationTheme} seconds={animationSeconds} slides={activeSlides} transition={animationTransition} titleEffect={titleEffect} descriptionEffect={descriptionEffect} exitEffect={exitEffect} template={visualStyle} gradientStart={gradientStart} gradientMiddle={gradientMiddle} gradientEnd={gradientEnd} audioUrl={musicUrl || musicAssetUrl} effectUrl={effectUrl || effectAssetUrl} audioLoop={audioLoop} audioVolume={audioVolume / 100} effectVolume={effectVolume / 100} outputFormat={outputFormat} randomTransitions={randomTransitions} randomAmbiance={randomAmbiance} randomSeed={shuffleSeed} transitionDelay={transitionDelay} transitionDuration={transitionDuration} onVideoReady={(file) => { setGeneratedVideoFile(file); setVideoAssetUrl(''); }} />}
+          </div> : <SocialAnimatedCanvas width={format.width} height={format.height} title={title} description={summary} theme={animationTheme.startsWith('design:') ? 'aurora' : animationTheme} seconds={animationSeconds} slides={activeSlides} transition={animationTransition} titleEffect={titleEffect} descriptionEffect={descriptionEffect} exitEffect={exitEffect} template={effectiveVisualStyle} gradientStart={activeAnimatedColors?.background || gradientStart} gradientMiddle={activeAnimatedColors?.primary || gradientMiddle} gradientEnd={activeAnimatedColors?.secondary || gradientEnd} audioUrl={musicUrl || musicAssetUrl} effectUrl={effectUrl || effectAssetUrl} audioLoop={audioLoop} audioVolume={audioVolume / 100} effectVolume={effectVolume / 100} outputFormat={outputFormat} randomTransitions={randomTransitions} randomAmbiance={randomAmbiance} randomSeed={shuffleSeed} transitionDelay={transitionDelay} transitionDuration={transitionDuration} onVideoReady={(file) => { setGeneratedVideoFile(file); setVideoAssetUrl(''); }} />}
           {previewMode === 'animated' && generatedVideoFile && <div className="space-y-2 rounded-lg border border-[var(--ad-line)] p-3"><p className="text-sm">Vidéo prête : <strong>{generatedVideoFile.name}</strong> · {(generatedVideoFile.size / (1024 * 1024)).toFixed(1)} Mo</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveVideoAsset()} disabled={videoSaving}>{videoSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Enregistrer dans la GED et créer l’URL vidéo</button>{videoAssetUrl && <><a className="ad-btn ad-btn-ghost" href={videoAssetUrl} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir la vidéo publique</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(videoAssetUrl)}><Copy className="h-4 w-4" /> Copier l’URL directe</button></>}</div><p className="text-xs opacity-70">L’URL GED est une vraie ressource vidéo (WebM ou MP4 selon le navigateur), utilisable dans un lecteur <code>&lt;video src&gt;</code> ou une API externe.</p></div>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={animationEnabled} onChange={(event) => setAnimationEnabled(event.target.checked)} /> Activer le canvas animé pour les campagnes</label>
-            <label className="space-y-1 text-sm"><span className="font-semibold">Ambiance animée</span><select className="ad-select w-full" value={animationTheme} onChange={(event) => { const selected = event.target.value; setAnimationTheme(selected); const palette = THEME_PALETTES[selected] || THEME_PALETTES.aurora; setGradientStart(palette.background); setGradientMiddle(palette.first); setGradientEnd(palette.second); }}>{ANIMATION_THEMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Ambiance animée</span><select className="ad-select w-full" value={animationTheme} onChange={(event) => { const selected = event.target.value; setAnimationTheme(selected); const design = settings.visualDesigns.find((item) => `design:${item.id}` === selected); const palette = THEME_PALETTES[selected] || THEME_PALETTES.aurora; setGradientStart(design?.colors.background || palette.background); setGradientMiddle(design?.colors.primary || palette.first); setGradientEnd(design?.colors.secondary || palette.second); }}>{ANIMATION_THEMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}{settings.visualDesigns.map((design) => <option key={design.id} value={`design:${design.id}`}>{design.name} · palette personnalisée</option>)}</select></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Transition des diapositives</span><select className="ad-select w-full" value={animationTransition} onChange={(event) => setAnimationTransition(event.target.value as SocialTransition)}>{([['slide','Glissement'],['cube','Cube'],['grid','Grille'],['pixel','Pixel'],['fade','Fondu'],['zoom','Zoom'],['wipe','Balayage'],['flip','Retournement 3D'],['rotate','Rotation'],['blur','Flou dynamique'],['diagonal','Diagonale'],['bars','Volets']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={randomTransitions} onChange={(event) => { setRandomTransitions(event.target.checked); setShuffleSeed(Date.now()); }} /> Choisir une transition aléatoire à chaque diapo</label>
             <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={randomAmbiance} onChange={(event) => { setRandomAmbiance(event.target.checked); setShuffleSeed(Date.now()); }} /> Changer l’ambiance aléatoirement</label>
             <label className="space-y-1 text-sm"><span className="flex justify-between font-semibold"><span>Pause avant chaque transition</span><span>{transitionDelay.toFixed(1)} s</span></span><input className="w-full" type="range" min="0.5" max="10" step="0.5" value={transitionDelay} onChange={(event) => setTransitionDelay(Number(event.target.value))} /></label>
             <label className="space-y-1 text-sm"><span className="flex justify-between font-semibold"><span>Durée de la transition</span><span>{transitionDuration.toFixed(1)} s</span></span><input className="w-full" type="range" min="0.2" max="3" step="0.1" value={transitionDuration} onChange={(event) => setTransitionDuration(Number(event.target.value))} /></label>
-            <label className="space-y-1 text-sm"><span className="font-semibold">Template graphique</span><select className="ad-select w-full" value={visualStyle} onChange={(event) => setVisualStyle(event.target.value)}>{VISUALS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Template graphique</span><select className="ad-select w-full" value={visualStyle} onChange={(event) => setVisualStyle(event.target.value)}>{VISUALS.map(([value,label]) => <option key={value} value={value}>{label}</option>)}{settings.visualDesigns.map((design) => <option key={design.id} value={`design:${design.id}`}>{design.name} · personnalisé</option>)}</select></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Effet d’apparition du titre</span><select className="ad-select w-full" value={titleEffect} onChange={(event) => setTitleEffect(event.target.value as SocialTextEffect)}>{([['rise','Montée'],['fade','Fondu'],['zoom','Zoom'],['blur','Flou net'],['typewriter','Machine à écrire'],['drop','Descente']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Effet d’apparition du texte</span><select className="ad-select w-full" value={descriptionEffect} onChange={(event) => setDescriptionEffect(event.target.value as SocialTextEffect)}>{([['fade','Fondu'],['rise','Montée'],['zoom','Zoom'],['blur','Flou net'],['typewriter','Machine à écrire'],['drop','Descente']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Effet de disparition</span><select className="ad-select w-full" value={exitEffect} onChange={(event) => setExitEffect(event.target.value as SocialTextEffect)}>{([['fade','Fondu'],['rise','Montée'],['zoom','Zoom'],['blur','Flou'],['typewriter','Effacement progressif'],['drop','Descente']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>

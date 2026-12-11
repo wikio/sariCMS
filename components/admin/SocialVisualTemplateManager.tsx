@@ -1,0 +1,127 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS, SOCIAL_STUDIO_VARIANTS } from '@/config/socialVisualDesigns.js';
+import type { SocialDesignVariant, SocialVisualDesign } from '@/lib/social-publishing';
+
+type PublishingProfile = { id: string; label: string; width: number; height: number };
+type Props = {
+  designs: SocialVisualDesign[];
+  publishingProfiles: PublishingProfile[];
+  onSave: (designs: SocialVisualDesign[]) => Promise<void>;
+};
+
+function newId(name: string) {
+  const stem = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 38) || 'modele';
+  return `${stem}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+export default function SocialVisualTemplateManager({ designs, publishingProfiles, onSave }: Props) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<SocialVisualDesign | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const profiles = useMemo(() => [
+    ...SOCIAL_STUDIO_VARIANTS,
+    ...publishingProfiles.map((profile) => ({ key: `publisher:${profile.id}`, label: `Programmation · ${profile.label}`, width: profile.width, height: profile.height })),
+  ], [publishingProfiles]);
+
+  const cloneBase = (style: string, label: string) => {
+    const id = newId(label);
+    const item: SocialVisualDesign = {
+      id,
+      name: `${label} · copie`,
+      style,
+      colors: { ...SOCIAL_DEFAULT_DESIGN_COLORS },
+      variants: profiles.map((variant) => ({ ...variant })),
+      updatedAt: new Date().toISOString(),
+    };
+    setDraft(item);
+    setEditingId(id);
+    setError('');
+  };
+
+  const cloneDesign = (source: SocialVisualDesign) => {
+    const id = newId(source.name);
+    setDraft({ ...source, id, name: `${source.name} · copie`, variants: source.variants.map((variant) => ({ ...variant })), updatedAt: new Date().toISOString() });
+    setEditingId(id);
+    setError('');
+  };
+
+  const editDesign = (design: SocialVisualDesign) => {
+    setDraft({ ...design, colors: { ...design.colors }, variants: design.variants.map((variant) => ({ ...variant })) });
+    setEditingId(design.id);
+    setError('');
+  };
+
+  const saveDraft = async () => {
+    if (!draft || !draft.name.trim()) { setError('Donnez un nom au modèle.'); return; }
+    if (!draft.variants.length) { setError('Ajoutez au moins une variante de format.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const clean = { ...draft, name: draft.name.trim(), updatedAt: new Date().toISOString() };
+      const next = [...designs.filter((item) => item.id !== clean.id), clean].slice(0, 50);
+      await onSave(next);
+      setDraft(null);
+      setEditingId(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Enregistrement impossible.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeDesign = async (id: string) => {
+    const next = designs.filter((item) => item.id !== id);
+    setBusy(true);
+    try { await onSave(next); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Suppression impossible.'); }
+    finally { setBusy(false); }
+  };
+
+  const updateVariant = (index: number, changes: Partial<SocialDesignVariant>) => {
+    if (!draft) return;
+    setDraft({ ...draft, variants: draft.variants.map((variant, position) => position === index ? { ...variant, ...changes } : variant) });
+  };
+
+  return (
+    <section className="ad-card space-y-4 p-4" aria-labelledby="social-design-library-title">
+      <div>
+        <h2 id="social-design-library-title" className="text-lg font-black">Bibliothèque des modèles visuels</h2>
+        <p className="text-sm opacity-75">Les modèles intégrés restent disponibles. Clonez-en un pour créer une copie renommable, modifier sa palette et enregistrer ses dimensions par format; la copie apparaîtra dans les deux ateliers.</p>
+      </div>
+      {error && <p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800">{error}</p>}
+      {draft && editingId && <div className="space-y-4 rounded-xl border border-[var(--ad-accent)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>{designs.some((item) => item.id === editingId) ? 'Modifier ma copie' : 'Créer une copie'}</strong><button type="button" className="ad-btn ad-btn-ghost" onClick={() => { setDraft(null); setEditingId(null); }}>Annuler</button></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>Nom du nouveau modèle</span><input className="ad-input w-full" maxLength={80} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+          <label className="space-y-1 text-sm"><span>Style de départ</span><select className="ad-select w-full" value={draft.style} onChange={(event) => setDraft({ ...draft, style: event.target.value })}>{SOCIAL_BASE_DESIGNS.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}</select></label>
+        </div>
+        <fieldset className="grid gap-3 rounded-lg border border-[var(--ad-line)] p-3 sm:grid-cols-5"><legend className="px-1 text-sm font-semibold">Palette du modèle</legend>{(['background', 'primary', 'secondary', 'accent', 'foreground'] as const).map((token) => <label className="flex items-center gap-2 text-xs" key={token}><input type="color" value={draft.colors[token]} onChange={(event) => setDraft({ ...draft, colors: { ...draft.colors, [token]: event.target.value } })} /><span>{token}</span></label>)}</fieldset>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Variantes de format / dimensions</strong><button type="button" className="ad-btn ad-btn-ghost" disabled={draft.variants.length >= 30} onClick={() => { const key = `custom:${newId(draft.name)}`; setDraft({ ...draft, variants: [...draft.variants, { key, label: 'Format personnalisé', width: 1200, height: 630 }] }); }}>Ajouter une dimension</button></div>
+          <div className="max-h-80 space-y-2 overflow-auto">
+            {draft.variants.map((variant, index) => <div key={variant.key} className="grid gap-2 rounded-lg bg-black/5 p-2 sm:grid-cols-[minmax(0,1fr)_110px_110px_auto]">
+              <label className="space-y-1 text-xs"><span>Profil / nom</span><input className="ad-input w-full" maxLength={80} value={variant.label} onChange={(event) => updateVariant(index, { label: event.target.value })} /></label>
+              <label className="space-y-1 text-xs"><span>Largeur px</span><input className="ad-input w-full" type="number" min={320} max={2560} step={1} value={variant.width} onChange={(event) => updateVariant(index, { width: Math.max(320, Math.min(2560, Number(event.target.value) || 320)) })} /></label>
+              <label className="space-y-1 text-xs"><span>Hauteur px</span><input className="ad-input w-full" type="number" min={320} max={2560} step={1} value={variant.height} onChange={(event) => updateVariant(index, { height: Math.max(320, Math.min(2560, Number(event.target.value) || 320)) })} /></label>
+              <button type="button" className="ad-btn ad-btn-ghost self-end" aria-label={`Retirer ${variant.label}`} disabled={draft.variants.length <= 1} onClick={() => setDraft({ ...draft, variants: draft.variants.filter((_, itemIndex) => itemIndex !== index) })}>Retirer</button>
+            </div>)}
+          </div>
+        </div>
+        <button type="button" className="ad-btn ad-btn-primary" disabled={busy} onClick={() => void saveDraft()}>{busy ? 'Enregistrement…' : designs.some((item) => item.id === editingId) ? 'Enregistrer les modifications' : 'Créer le modèle'}</button>
+      </div>}
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-bold">Modèles intégrés · cloner pour personnaliser</h3>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{SOCIAL_BASE_DESIGNS.map((style) => <div key={style.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--ad-line)] p-2"><span className="min-w-0"><strong className="block truncate text-sm">{style.label}</strong><small className="opacity-65">{style.id}</small></span><button type="button" className="ad-btn ad-btn-ghost shrink-0" onClick={() => cloneBase(style.id, style.label)}>Cloner</button></div>)}</div>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-bold">Mes modèles · {designs.length}</h3>
+        {designs.length ? <div className="grid gap-2 sm:grid-cols-2">{designs.map((design) => <div key={design.id} className="rounded-lg border border-[var(--ad-line)] p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><strong className="block truncate">{design.name}</strong><small className="opacity-65">{design.style} · {design.variants.length} variante(s)</small></div><div className="flex gap-1"><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => editDesign(design)}>Modifier</button><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => cloneDesign(design)}>Cloner</button><button type="button" className="ad-btn ad-btn-ghost !px-2" disabled={busy} onClick={() => void removeDesign(design.id)}>Supprimer</button></div></div></div>)}</div> : <p className="rounded-lg bg-black/5 p-3 text-sm opacity-75">Aucun modèle personnalisé pour le moment. Choisissez un modèle intégré et cliquez sur « Cloner ».</p>}
+      </div>
+    </section>
+  );
+}

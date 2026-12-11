@@ -1,4 +1,5 @@
 import { cmsAdminFetch } from '@/lib/cms-admin';
+import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS } from '@/config/socialVisualDesigns.js';
 
 export const SOCIAL_PLATFORMS = {
   linkedin: { label: 'LinkedIn', width: 1200, height: 627, maxText: 3000, kind: 'image', note: 'Lien cliquable · visuel horizontal' },
@@ -16,6 +17,15 @@ export type SocialPublishingSlide = { imageUrl?: string; title?: string; descrip
 export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom' | 'wipe' | 'flip' | 'rotate' | 'blur' | 'diagonal' | 'bars';
 export type SocialTextEffect = 'fade' | 'rise' | 'zoom' | 'blur' | 'typewriter' | 'drop';
 export type SocialAnimationOptions = { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition; titleEffect?: SocialTextEffect; descriptionEffect?: SocialTextEffect; exitEffect?: SocialTextEffect; template?: string; gradientStart?: string; gradientMiddle?: string; gradientEnd?: string; audioLoop?: boolean; audioVolume?: number; effectVolume?: number; outputFormat?: 'webm' | 'mp4'; randomTransitions?: boolean; randomAmbiance?: boolean; transitionDelay?: number; transitionDuration?: number; musicAssetUrl?: string; effectAssetUrl?: string };
+export type SocialDesignVariant = { key: string; label: string; width: number; height: number };
+export type SocialVisualDesign = {
+  id: string;
+  name: string;
+  style: string;
+  colors: { background: string; primary: string; secondary: string; accent: string; foreground: string };
+  variants: SocialDesignVariant[];
+  updatedAt: string;
+};
 export type SocialQueueItem = {
   id: string;
   title: string;
@@ -32,6 +42,8 @@ export type SocialQueueItem = {
   status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'partial' | 'manual' | 'failed' | 'cancelled';
   visualStyle: string;
   themeConfig?: { primary?: string; secondary?: string; accent?: string; background?: string; foreground?: string };
+  /** Snapshot of the named visual model at the time the post entered the queue. */
+  visualDesign?: SocialVisualDesign;
   platformImages?: Partial<Record<SocialPlatformId, string>>;
   slides?: SocialPublishingSlide[];
   platformResults?: Partial<Record<SocialPlatformId, { status: 'published' | 'manual' | 'failed'; message?: string; publishedAt?: string }>>;
@@ -64,6 +76,8 @@ export type SocialPublishingSettings = {
   rules: SocialAutomationRule[];
   defaults: { visualStyle: string; timezone: string; cadenceDays: number };
   animation: SocialAnimationOptions;
+  /** User-owned clones/customizations of built-in social visual styles. */
+  visualDesigns: SocialVisualDesign[];
 };
 
 type DocStatus<T> = { payload?: T | null; source?: 'db' | 'default' };
@@ -91,7 +105,48 @@ export const SOCIAL_PUBLISHING_DEFAULTS: SocialPublishingSettings = {
   rules: [],
   defaults: { visualStyle: 'glass-article-simple', timezone: 'America/Montreal', cadenceDays: 1 },
   animation: { enabled: true, theme: 'aurora', seconds: 6, transition: 'slide' },
+  visualDesigns: [],
 };
+
+const DESIGN_IDS = new Set(SOCIAL_BASE_DESIGNS.map((item) => item.id));
+const SAFE_HEX_COLOR = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i;
+
+function sanitizeVisualDesigns(value: unknown): SocialVisualDesign[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 50).flatMap((entry): SocialVisualDesign[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const raw = entry as Partial<SocialVisualDesign>;
+    const id = String(raw.id || '').trim();
+    const name = String(raw.name || '').trim().slice(0, 80);
+    const style = String(raw.style || 'glass-article-simple');
+    if (!/^[a-z0-9][a-z0-9-]{1,63}$/i.test(id) || !name || !DESIGN_IDS.has(style)) return [];
+    const colors = raw.colors && typeof raw.colors === 'object' ? raw.colors : {};
+    const variants = Array.isArray(raw.variants) ? raw.variants.slice(0, 30).flatMap((variant): SocialDesignVariant[] => {
+      if (!variant || typeof variant !== 'object') return [];
+      const item = variant as Partial<SocialDesignVariant>;
+      const key = String(item.key || '').slice(0, 80);
+      const label = String(item.label || '').trim().slice(0, 80);
+      const width = Math.round(Number(item.width));
+      const height = Math.round(Number(item.height));
+      if (!/^(?:studio|publisher|custom):[a-z0-9-]{1,64}$/i.test(key) || !label || !Number.isFinite(width) || !Number.isFinite(height) || width < 320 || width > 2560 || height < 320 || height > 2560) return [];
+      return [{ key, label, width, height }];
+    }) : [];
+    const sourceColors = colors as Partial<SocialVisualDesign['colors']>;
+    const safeColor = (candidate: unknown, fallback: string) => typeof candidate === 'string' && SAFE_HEX_COLOR.test(candidate) ? candidate : fallback;
+    return [{
+      id, name, style,
+      colors: {
+        background: safeColor(sourceColors.background, SOCIAL_DEFAULT_DESIGN_COLORS.background),
+        primary: safeColor(sourceColors.primary, SOCIAL_DEFAULT_DESIGN_COLORS.primary),
+        secondary: safeColor(sourceColors.secondary, SOCIAL_DEFAULT_DESIGN_COLORS.secondary),
+        accent: safeColor(sourceColors.accent, SOCIAL_DEFAULT_DESIGN_COLORS.accent),
+        foreground: safeColor(sourceColors.foreground, SOCIAL_DEFAULT_DESIGN_COLORS.foreground),
+      },
+      variants,
+      updatedAt: String(raw.updatedAt || '').slice(0, 40),
+    }];
+  });
+}
 
 export function mergeSocialPublishingSettings(value: unknown): SocialPublishingSettings {
   const raw = value && typeof value === 'object' ? value as Partial<SocialPublishingSettings> : {};
@@ -104,6 +159,7 @@ export function mergeSocialPublishingSettings(value: unknown): SocialPublishingS
     rules: Array.isArray(raw.rules) ? raw.rules.slice(0, 50) : [],
     defaults: { ...SOCIAL_PUBLISHING_DEFAULTS.defaults, ...(raw.defaults || {}) },
     animation: { ...SOCIAL_PUBLISHING_DEFAULTS.animation, ...(raw.animation || {}) },
+    visualDesigns: sanitizeVisualDesigns(raw.visualDesigns),
   };
 }
 
