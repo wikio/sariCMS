@@ -3,17 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { CalendarClock, Check, Copy, ExternalLink, Image as ImageIcon, LoaderCircle, Plus, Save, Settings2, Trash2, Video } from 'lucide-react';
-import SocialAnimatedCanvas from '@/components/admin/SocialAnimatedCanvas';
+import { ArrowDown, ArrowUp, CalendarClock, Check, Copy, ExternalLink, Image as ImageIcon, Images, LoaderCircle, Plus, Save, Search, Settings2, Trash2, Upload, Video, X } from 'lucide-react';
+import SocialAnimatedCanvas, { type SocialSlide, type SocialTransition } from '@/components/admin/SocialAnimatedCanvas';
 import {
   SOCIAL_PLATFORMS, SOCIAL_PUBLISHING_DEFAULTS, loadSocialPublishingSettings, mergeSocialPublishingSettings,
   saveSocialPublishingSettings, type SocialPlatformId, type SocialPublishingSettings, type SocialQueueItem, type SocialAutomationRule,
 } from '@/lib/social-publishing';
 import { entityUrl } from '@/lib/entity-url';
 import { cmsAdminFetch } from '@/lib/cms-admin';
+import { uploadGedAsset } from '@/lib/ged/client';
 
-type ContentRow = { id?: string | number; parentId?: string | number; legacyId?: string | number; slug?: string; title?: string; name?: string; shortDesc?: string; chapo?: string; category?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; locale?: string; status?: string };
-type SourceKind = 'articles' | 'events' | 'products';
+type ContentRow = { id?: string | number; parentId?: string | number; legacyId?: string | number; slug?: string; title?: string; name?: string; shortDesc?: string; chapo?: string; category?: string; image?: unknown; coverImage?: unknown; thumbnail?: unknown; media?: unknown; gallery?: unknown; subtype?: string; locale?: string; status?: string };
+type SourceKind = 'articles' | 'events' | 'products' | 'galleries';
+type RuleSourceKind = Exclude<SourceKind, 'galleries'>;
 type CredentialInfo = { platform: SocialPlatformId; source: string; configured: boolean; automatic: boolean; fields: Record<string, boolean> };
 type CredentialStatus = { encryptionReady: boolean; platforms: CredentialInfo[] };
 const CREDENTIAL_FIELDS: Record<SocialPlatformId, string[]> = {
@@ -25,6 +27,7 @@ const SOURCES: Array<{ id: SourceKind; label: string; endpoint: string; route: s
   { id: 'articles', label: 'Articles / actualités', endpoint: 'news', route: 'news' },
   { id: 'events', label: 'Événements', endpoint: 'events', route: 'events' },
   { id: 'products', label: 'Produits', endpoint: 'products', route: 'products' },
+  { id: 'galleries', label: 'Galeries d’images', endpoint: 'pages', route: 'pages' },
 ];
 const PLATFORM_IDS = Object.keys(SOCIAL_PLATFORMS) as SocialPlatformId[];
 const VISUALS = [
@@ -50,17 +53,22 @@ function records(value: unknown): ContentRow[] {
 }
 function rowKey(row: ContentRow): string { return String(row.id ?? row.slug ?? row.legacyId ?? ''); }
 function rowTitle(row: ContentRow): string { return String(row.title || row.name || row.slug || 'Contenu sans titre'); }
-function mediaUrl(value: unknown, depth = 0): string {
-  if (depth > 4 || value == null) return '';
-  if (typeof value === 'string') return value.startsWith('uploads/') ? `/${value}` : value;
-  if (Array.isArray(value)) return value.map((part) => mediaUrl(part, depth + 1)).find(Boolean) || '';
-  if (typeof value !== 'object') return '';
-  const object = value as Record<string, unknown>;
-  for (const key of ['url', 'src', 'path', 'image', 'media', 'thumbnail', 'cover']) {
-    const found = mediaUrl(object[key], depth + 1);
-    if (found) return found;
+function mediaUrls(value: unknown, depth = 0): string[] {
+  if (depth > 5 || value == null) return [];
+  if (typeof value === 'string') {
+    const url = value.startsWith('uploads/') ? `/${value}` : value;
+    return /^(https?:\/\/|\/|data:image\/)/i.test(url) ? [url] : [];
   }
-  return '';
+  if (Array.isArray(value)) return value.flatMap((part) => mediaUrls(part, depth + 1));
+  if (typeof value !== 'object') return [];
+  const object = value as Record<string, unknown>;
+  const direct = ['url', 'src', 'path', 'image', 'media', 'thumbnail', 'cover'].flatMap((key) => mediaUrls(object[key], depth + 1));
+  if (direct.length) return direct;
+  return Object.values(object).flatMap((item) => mediaUrls(item, depth + 1));
+}
+function rowSlides(row: ContentRow): SocialSlide[] {
+  const urls = [...new Set([...mediaUrls(row.image || row.coverImage || row.thumbnail), ...mediaUrls(row.gallery), ...mediaUrls(row.media)])].slice(0, 12);
+  return urls.map((imageUrl, index) => ({ imageUrl, title: index === 0 ? rowTitle(row) : `${rowTitle(row)} · ${index + 1}`, description: String(row.shortDesc || row.chapo || '') }));
 }
 function localDateTime(value = Date.now() + 60 * 60 * 1000) {
   const date = new Date(value);
@@ -96,11 +104,14 @@ export default function SocialPublishingStudio() {
   const [source, setSource] = useState<SourceKind>('articles');
   const [contentRows, setContentRows] = useState<ContentRow[]>([]);
   const [contentKey, setContentKey] = useState('');
+  const [contentSearch, setContentSearch] = useState('');
+  const [contentSearchOpen, setContentSearchOpen] = useState(false);
   const [contentLoading, setContentLoading] = useState(false);
   const [contentError, setContentError] = useState('');
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [sourceImage, setSourceImage] = useState('');
+  const [slides, setSlides] = useState<SocialSlide[]>([]);
   const [sourceUrl, setSourceUrl] = useState('');
   const [captionPlatform, setCaptionPlatform] = useState<SocialPlatformId>('linkedin');
   const [selectedPlatforms, setSelectedPlatforms] = useState<SocialPlatformId[]>(['linkedin', 'facebook', 'instagram']);
@@ -110,8 +121,12 @@ export default function SocialPublishingStudio() {
   const [animationEnabled, setAnimationEnabled] = useState(true);
   const [animationTheme, setAnimationTheme] = useState('aurora');
   const [animationSeconds, setAnimationSeconds] = useState(6);
+  const [animationTransition, setAnimationTransition] = useState<SocialTransition>('slide');
   const [showSettings, setShowSettings] = useState(false);
   const [captionCopied, setCaptionCopied] = useState(false);
+  const [generatedVideoFile, setGeneratedVideoFile] = useState<File | null>(null);
+  const [videoAssetUrl, setVideoAssetUrl] = useState('');
+  const [videoSaving, setVideoSaving] = useState(false);
   const [previewMode, setPreviewMode] = useState<'image' | 'animated'>('image');
   const [now, setNow] = useState(() => Date.now());
   const [themeConfig, setThemeConfig] = useState({ primary: '#169EC9', secondary: '#0F9F6E', accent: '#0F9F6E', background: '#075E67', foreground: '#FFFFFF' });
@@ -120,7 +135,7 @@ export default function SocialPublishingStudio() {
   const [credentialValues, setCredentialValues] = useState<Record<string, string>>({});
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [ruleName, setRuleName] = useState('');
-  const [ruleSource, setRuleSource] = useState<SourceKind>('articles');
+  const [ruleSource, setRuleSource] = useState<RuleSourceKind>('articles');
   const [ruleCron, setRuleCron] = useState('0 9 * * *');
   const [ruleCadence, setRuleCadence] = useState(1440);
   const [rulePlatforms, setRulePlatforms] = useState<SocialPlatformId[]>(['linkedin', 'facebook']);
@@ -129,6 +144,12 @@ export default function SocialPublishingStudio() {
 
   const activeSource = SOURCES.find((item) => item.id === source)!;
   const selectedRow = contentRows.find((row) => rowKey(row) === contentKey);
+  const filteredContentRows = useMemo(() => {
+    const query = contentSearch.trim().toLocaleLowerCase();
+    if (!query) return contentRows.slice(0, 30);
+    return contentRows.filter((row) => `${rowTitle(row)} ${row.slug || ''} ${row.category || ''}`.toLocaleLowerCase().includes(query)).slice(0, 30);
+  }, [contentRows, contentSearch]);
+  const activeSlides = useMemo(() => slides.length ? slides.slice(0, 12) : sourceImage ? [{ imageUrl: sourceImage, title, description: summary }] : [], [slides, sourceImage, title, summary]);
   const selectedPlatform = selectedPlatforms.includes(captionPlatform) ? captionPlatform : selectedPlatforms[0] || 'linkedin';
   const format = SOCIAL_PLATFORMS[selectedPlatform];
   const link = useMemo(() => sourceUrl || (selectedRow ? entityUrl(locale, activeSource.route, selectedRow) : ''), [sourceUrl, selectedRow, locale, activeSource.route]);
@@ -146,6 +167,17 @@ export default function SocialPublishingStudio() {
     if (sourceImage) params.set('imageUrl', sourceImage);
     return `/api/social-card?${params.toString()}`;
   }, [source, format.width, format.height, title, summary, visualStyle, sourceImage, themeConfig]);
+  const slideshowApiLinks = useMemo(() => {
+    const apiSlides = activeSlides.slice(0, 12).map((slide) => ({ t: String(slide.title || '').slice(0, 120), d: String(slide.description || '').slice(0, 220), i: slide.imageUrl?.startsWith('data:') ? '' : String(slide.imageUrl || '').slice(0, 900) }));
+    if (!apiSlides.length) return { image: '', player: '' };
+    const base = typeof window === 'undefined' ? '' : window.location.origin;
+    const shared = new URLSearchParams({ slides: JSON.stringify(apiSlides), width: String(format.width), height: String(format.height), style: visualStyle,
+      kind: source === 'events' ? 'event' : source === 'products' ? 'product' : 'article', transition: animationTransition,
+      slideSeconds: String(Math.max(2, Math.round(animationSeconds / apiSlides.length))) });
+    const image = new URLSearchParams(shared); image.set('mode', 'image');
+    const player = new URLSearchParams(shared); player.set('mode', 'player');
+    return { image: `${base}/api/social-slideshow?${image.toString()}`, player: `${base}/api/social-slideshow?${player.toString()}` };
+  }, [activeSlides, format.width, format.height, visualStyle, source, animationTransition, animationSeconds]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -161,6 +193,7 @@ export default function SocialPublishingStudio() {
       setAnimationEnabled(saved.animation.enabled);
       setAnimationTheme(saved.animation.theme);
       setAnimationSeconds(saved.animation.seconds);
+      setAnimationTransition(saved.animation.transition || 'slide');
       setLoading(false);
     }).catch((cause) => {
       if (active) { setError(cause instanceof Error ? cause.message : 'Chargement des réglages impossible.'); setLoading(false); }
@@ -181,7 +214,7 @@ export default function SocialPublishingStudio() {
     try {
       const raw = localStorage.getItem('sari_social_publishing_transfer');
       if (!raw) return;
-      const draft = JSON.parse(raw) as { sourceType?: SourceKind; sourceId?: string; title?: string; summary?: string; sourceImage?: string; sourceUrl?: string; visualStyle?: string; themeConfig?: SocialPublishingSettings['queue'][number]['themeConfig']; platform?: SocialPlatformId };
+      const draft = JSON.parse(raw) as { sourceType?: SourceKind; sourceId?: string; title?: string; summary?: string; sourceImage?: string; sourceUrl?: string; visualStyle?: string; themeConfig?: SocialPublishingSettings['queue'][number]['themeConfig']; platform?: SocialPlatformId; slides?: SocialSlide[] };
       localStorage.removeItem('sari_social_publishing_transfer');
       if (draft.sourceType && SOURCES.some((item) => item.id === draft.sourceType)) transferSourceRef.current = draft.sourceType;
       applyTransfer = window.setTimeout(() => {
@@ -190,6 +223,8 @@ export default function SocialPublishingStudio() {
         setTitle(String(draft.title || ''));
         setSummary(String(draft.summary || ''));
         setSourceImage(String(draft.sourceImage || ''));
+        setSlides(Array.isArray(draft.slides) ? draft.slides.slice(0, 12) : []);
+        setContentSearch(String(draft.title || ''));
         setSourceUrl(String(draft.sourceUrl || ''));
         if (draft.visualStyle) setVisualStyle(draft.visualStyle);
         if (draft.themeConfig) setThemeConfig((current) => ({ ...current, ...draft.themeConfig }));
@@ -208,6 +243,7 @@ export default function SocialPublishingStudio() {
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams({ view: 'block', limit: '100', locale });
+    if (source === 'galleries') params.set('filter', JSON.stringify({ subtype: 'gallery' }));
     fetch(`/api/v1/public/${activeSource.endpoint}?${params.toString()}`, { cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Chargement impossible (${response.status}).`);
@@ -222,12 +258,16 @@ export default function SocialPublishingStudio() {
         }
         const first = rows[0];
         setContentKey(first ? rowKey(first) : '');
+        setContentSearch(first ? rowTitle(first) : '');
         setTitle(first ? rowTitle(first) : '');
         setSummary(first ? String(first.shortDesc || first.chapo || '') : '');
-        setSourceImage(first ? mediaUrl(first.image || first.coverImage || first.thumbnail) : '');
-        setSourceUrl(first ? new URL(entityUrl(locale, activeSource.route, first), window.location.origin).toString() : '');
+        const firstSlides = first ? rowSlides(first) : [];
+        setSlides(firstSlides);
+        setSourceImage(firstSlides[0]?.imageUrl || '');
+        setSourceUrl(first && source !== 'galleries' ? new URL(entityUrl(locale, activeSource.route, first), window.location.origin).toString() : '');
         if (source === 'events') setVisualStyle('glass-event');
         else if (source === 'products') setVisualStyle('glass-product-simple');
+        else if (source === 'galleries') setVisualStyle('glass-collage');
         else setVisualStyle('glass-article-simple');
       })
       .catch((cause) => { if (active) { setContentRows([]); setContentError(cause instanceof Error ? cause.message : 'Chargement du contenu impossible.'); } })
@@ -256,13 +296,26 @@ export default function SocialPublishingStudio() {
 
   const chooseContent = (key: string) => {
     setContentKey(key);
+    setContentSearchOpen(false);
     const row = contentRows.find((item) => rowKey(item) === key);
-    if (!row) return;
+    if (!row) { setContentSearch(''); return; }
+    setContentSearch(rowTitle(row));
     setTitle(rowTitle(row));
     setSummary(String(row.shortDesc || row.chapo || ''));
-    setSourceImage(mediaUrl(row.image || row.coverImage || row.thumbnail));
-    setSourceUrl(new URL(entityUrl(locale, activeSource.route, row), window.location.origin).toString());
+    const nextSlides = rowSlides(row);
+    setSlides(nextSlides);
+    setSourceImage(nextSlides[0]?.imageUrl || '');
+    setSourceUrl(source === 'galleries' ? '' : new URL(entityUrl(locale, activeSource.route, row), window.location.origin).toString());
+    if (source === 'galleries') setVisualStyle('glass-collage');
   };
+
+  const moveSlide = (index: number, direction: -1 | 1) => setSlides((old) => {
+    const destination = index + direction;
+    if (destination < 0 || destination >= old.length) return old;
+    const reordered = [...old];
+    [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+    return reordered;
+  });
 
   const changeSource = (value: SourceKind) => {
     setSource(value);
@@ -270,8 +323,11 @@ export default function SocialPublishingStudio() {
     setContentError('');
     setContentRows([]);
     setContentKey('');
+    setContentSearch('');
+    setContentSearchOpen(false);
     setTitle('');
     setSummary('');
+    setSlides([]);
     setSourceImage('');
     setSourceUrl('');
   };
@@ -280,7 +336,19 @@ export default function SocialPublishingStudio() {
     ? current.filter((item) => item !== platform)
     : [...current, platform]);
 
-  const saveTemplate = async () => saveSettings({ ...settings, defaults: { ...settings.defaults, visualStyle, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds } });
+  const saveTemplate = async () => saveSettings({ ...settings, defaults: { ...settings.defaults, visualStyle, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition } });
+
+  const saveVideoAsset = async () => {
+    if (!generatedVideoFile) return;
+    setVideoSaving(true);
+    try {
+      const saved = await uploadGedAsset({ file: generatedVideoFile, kind: 'video', module: 'social-publishing', prefix: 'VID_', title: `${title || 'Diaporama social'}`.slice(0, 120), alt: `Diaporama animé · ${title || 'Publication sociale'}`.slice(0, 240), tags: ['social', 'diaporama'], width: format.width, height: format.height });
+      setVideoAssetUrl(new URL(saved.url, window.location.origin).toString());
+      setMessage('La vidéo WebM est enregistrée dans la GED; son URL directe est prête à copier et à intégrer.');
+      setError('');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Enregistrement de la vidéo dans la GED impossible.'); }
+    finally { setVideoSaving(false); }
+  };
 
   const refreshCredentialStatus = async () => setCredentialStatus(await cmsAdminFetch<CredentialStatus>('/settings/social-publishing/credentials', { timeoutMs: 10000 }));
   const saveCredentials = async () => {
@@ -332,12 +400,12 @@ export default function SocialPublishingStudio() {
       id: crypto.randomUUID(), title: title.trim(), summary: summary.trim(), sourceType: source, sourceId: contentKey,
       sourceUrl: link, captionTemplate: settings.templates[captionPlatform], captionTemplates: { ...settings.templates }, hashtags: hashtags.trim(), sourceImage,
       platforms: selectedPlatforms, scheduledAt: new Date(scheduledAt).toISOString(), status, visualStyle, themeConfig,
-      animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds }, createdAt: new Date().toISOString(),
+      slides: activeSlides, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition }, createdAt: new Date().toISOString(),
     };
     // Les visuels sont rendus à la demande selon les dimensions propres à chaque réseau;
     // on ne stocke pas une longue URL de rendu par plateforme dans le document de file.
     const nextPost: SocialQueueItem = postDraft;
-    const next = { ...settings, queue: [nextPost, ...settings.queue].slice(0, 100), defaults: { ...settings.defaults, visualStyle }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds } };
+    const next = { ...settings, queue: [nextPost, ...settings.queue].slice(0, 100), defaults: { ...settings.defaults, visualStyle }, animation: { enabled: animationEnabled, theme: animationTheme, seconds: animationSeconds, transition: animationTransition } };
     await saveSettings(next, status === 'scheduled' ? 'Publication ajoutée à la file planifiée.' : 'Brouillon enregistré.');
   };
 
@@ -391,7 +459,7 @@ export default function SocialPublishingStudio() {
           <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-black">Composer une publication</h2><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setShowSettings((value) => !value)}><Settings2 className="h-4 w-4" /> Profils & modèles</button></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span className="font-semibold">Type de contenu</span><select className="ad-select w-full" value={source} onChange={(event) => changeSource(event.target.value as SourceKind)}>{SOURCES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-            <label className="space-y-1 text-sm"><span className="font-semibold">Fiche publiée</span><select className="ad-select w-full" value={contentKey} onChange={(event) => chooseContent(event.target.value)} disabled={contentLoading}><option value="">{contentLoading ? 'Chargement…' : 'Saisie libre'}</option>{contentRows.map((row) => <option key={rowKey(row)} value={rowKey(row)}>{rowTitle(row)}</option>)}</select>{contentError && <span className="text-xs text-amber-700">{contentError} Vous pouvez saisir le post manuellement.</span>}</label>
+            <div className="relative space-y-1 text-sm"><label className="space-y-1" htmlFor="social-content-autocomplete"><span className="font-semibold">Rechercher un contenu{source === 'galleries' ? ' ou une galerie' : ''}</span><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" /><input id="social-content-autocomplete" className="ad-input w-full pl-9 pr-9" role="combobox" aria-autocomplete="list" aria-expanded={contentSearchOpen} aria-controls="social-content-listbox" autoComplete="off" value={contentSearch} onFocus={() => setContentSearchOpen(true)} onBlur={() => window.setTimeout(() => setContentSearchOpen(false), 160)} onChange={(event) => { setContentSearch(event.target.value); setContentKey(''); setContentSearchOpen(true); }} placeholder={contentLoading ? 'Chargement des contenus…' : 'Rechercher par titre, slug ou catégorie…'} /><button type="button" aria-label="Effacer la recherche" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 opacity-60 hover:opacity-100" onClick={() => { setContentSearch(''); setContentKey(''); setContentSearchOpen(true); }}><X className="h-4 w-4" /></button></div></label>{contentSearchOpen && <div id="social-content-listbox" role="listbox" className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-[var(--ad-line)] bg-[var(--ad-bg,var(--ad-card))] p-1 shadow-xl">{contentLoading ? <p className="p-3 text-xs opacity-70">Chargement…</p> : filteredContentRows.length ? filteredContentRows.map((row) => <button type="button" role="option" aria-selected={rowKey(row) === contentKey} key={rowKey(row)} className="block w-full rounded-md px-3 py-2 text-left hover:bg-black/5" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseContent(rowKey(row))}><span className="block truncate font-semibold">{rowTitle(row)}</span><span className="block truncate text-xs opacity-60">{row.slug || row.category || (source === 'galleries' ? 'Galerie' : row.status || '')}</span></button>) : <p className="p-3 text-xs opacity-70">Aucun résultat. Essayez un autre terme ou saisissez votre publication librement.</p>}</div>}{contentError && <span className="text-xs text-amber-700">{contentError} Vous pouvez saisir le post manuellement.</span>}</div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm"><span className="font-semibold">Titre / accroche</span><input className="ad-input w-full" maxLength={240} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Titre du post" /></label>
@@ -399,9 +467,10 @@ export default function SocialPublishingStudio() {
           </div>
           <label className="block space-y-1 text-sm"><span className="font-semibold">Résumé / description</span><textarea className="ad-input min-h-24 w-full" maxLength={2000} value={summary} onChange={(event) => setSummary(event.target.value)} placeholder="Résumé dynamique issu de la fiche, modifiable pour cette campagne" /></label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-sm"><span className="font-semibold">Image source</span><input className="ad-input w-full" type="url" value={sourceImage} onChange={(event) => setSourceImage(event.target.value)} placeholder="URL média publique / visuel GED" /></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Image source / première diapo</span><input className="ad-input w-full" type="url" value={sourceImage} onChange={(event) => { const imageUrl = event.target.value; setSourceImage(imageUrl); setSlides((old) => old.length ? old.map((slide, index) => index === 0 ? { ...slide, imageUrl } : slide) : [{ imageUrl, title, description: summary }]); }} placeholder="URL publique média / visuel GED" /></label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Hashtags / mots-dièse</span><input className="ad-input w-full" maxLength={300} value={hashtags} onChange={(event) => setHashtags(event.target.value)} placeholder="#SARI #Santé" /></label>
           </div>
+          <fieldset className="space-y-3 rounded-lg border border-[var(--ad-line)] p-3"><legend className="px-1 text-sm font-bold"><Images className="mr-1 inline h-4 w-4" /> Diaporama · {slides.length} / 12 diapositives</legend><p className="text-xs opacity-70">Une galerie sélectionnée remplit automatiquement les diapositives. Ajustez chaque image et son texte, ou ajoutez vos propres liens de média.</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSlides((old) => old.length >= 12 ? old : [...old, { imageUrl: sourceImage, title: `${title || 'Diapositive'} · ${old.length + 1}`, description: summary }])} disabled={slides.length >= 12}><Plus className="h-4 w-4" /> Ajouter une diapositive</button><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSlides(rowSlides(selectedRow || {}))} disabled={!selectedRow || slides.length >= 12}><Images className="h-4 w-4" /> Recharger les images de la galerie</button></div>{slides.length > 0 && <div className="space-y-2">{slides.map((slide, index) => <div key={`${index}-${slide.imageUrl || 'blank'}`} className="grid gap-2 rounded-lg bg-black/5 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><label className="space-y-1 text-xs"><span>Image {index + 1} · URL</span><input className="ad-input w-full" value={slide.imageUrl || ''} onChange={(event) => { const imageUrl = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, imageUrl } : item)); if (index === 0) setSourceImage(imageUrl); }} placeholder="/uploads/photo.jpg ou URL HTTPS" /></label><label className="space-y-1 text-xs"><span>Titre / légende</span><input className="ad-input w-full" maxLength={240} value={slide.title || ''} onChange={(event) => { const value = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, title: value } : item)); }} /></label><div className="flex self-end"><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Monter la diapositive ${index + 1}`} disabled={index === 0} onClick={() => moveSlide(index, -1)}><ArrowUp className="h-4 w-4" /></button><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Descendre la diapositive ${index + 1}`} disabled={index === slides.length - 1} onClick={() => moveSlide(index, 1)}><ArrowDown className="h-4 w-4" /></button><button type="button" className="ad-btn ad-btn-ghost !px-2" aria-label={`Supprimer la diapositive ${index + 1}`} onClick={() => setSlides((old) => old.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></button></div><label className="space-y-1 text-xs md:col-span-2"><span>Description</span><input className="ad-input w-full" maxLength={500} value={slide.description || ''} onChange={(event) => { const value = event.target.value; setSlides((old) => old.map((item, itemIndex) => itemIndex === index ? { ...item, description: value } : item)); }} /></label></div>)}</div>}</fieldset>
           <fieldset className="space-y-2"><legend className="text-sm font-bold">Canaux de diffusion</legend><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{PLATFORM_IDS.map((id) => <label key={id} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${selectedPlatforms.includes(id) ? 'border-[var(--ad-accent)] bg-[var(--ad-accent)]/5' : 'border-[var(--ad-line)]'}`}><input type="checkbox" checked={selectedPlatforms.includes(id)} onChange={() => togglePlatform(id)} /><span><strong>{SOCIAL_PLATFORMS[id].label}</strong><span className="block text-xs opacity-70">{SOCIAL_PLATFORMS[id].width} × {SOCIAL_PLATFORMS[id].height} · max {SOCIAL_PLATFORMS[id].maxText.toLocaleString(locale)} caractères</span><span className="block text-xs opacity-70">{SOCIAL_PLATFORMS[id].note}</span></span></label>)}</div></fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="space-y-1 text-sm"><span className="font-semibold">Aperçu / gabarit réseau</span><select className="ad-select w-full" value={captionPlatform} onChange={(event) => setCaptionPlatform(event.target.value as SocialPlatformId)}>{PLATFORM_IDS.map((id) => <option key={id} value={id}>{SOCIAL_PLATFORMS[id].label} · {SOCIAL_PLATFORMS[id].width} × {SOCIAL_PLATFORMS[id].height}</option>)}</select></label>
@@ -423,13 +492,15 @@ export default function SocialPublishingStudio() {
           {previewMode === 'image' ? <div className="overflow-hidden rounded-xl border border-[var(--ad-line)] bg-black/5">
             {/* eslint-disable-next-line @next/next/no-img-element -- The dynamic social-card endpoint returns a generated PNG preview. */}
             <img src={previewUrl} alt={`Aperçu ${SOCIAL_PLATFORMS[captionPlatform].label}`} className="mx-auto max-h-[600px] w-full object-contain" />
-          </div> : <SocialAnimatedCanvas width={format.width} height={format.height} title={title} description={summary} theme={animationTheme} seconds={animationSeconds} />}
+          </div> : <SocialAnimatedCanvas width={format.width} height={format.height} title={title} description={summary} theme={animationTheme} seconds={animationSeconds} slides={activeSlides} transition={animationTransition} onVideoReady={(file) => { setGeneratedVideoFile(file); setVideoAssetUrl(''); }} />}
+          {previewMode === 'animated' && generatedVideoFile && <div className="space-y-2 rounded-lg border border-[var(--ad-line)] p-3"><p className="text-sm">WebM prêt : <strong>{generatedVideoFile.name}</strong> · {(generatedVideoFile.size / (1024 * 1024)).toFixed(1)} Mo</p><div className="flex flex-wrap gap-2"><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveVideoAsset()} disabled={videoSaving}>{videoSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Enregistrer dans la GED et créer l’URL vidéo</button>{videoAssetUrl && <><a className="ad-btn ad-btn-ghost" href={videoAssetUrl} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir le WebM public</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(videoAssetUrl)}><Copy className="h-4 w-4" /> Copier l’URL directe</button></>}</div><p className="text-xs opacity-70">L’URL GED est une vraie ressource vidéo WebM, utilisable dans un lecteur <code>&lt;video src&gt;</code> ou une API externe.</p></div>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={animationEnabled} onChange={(event) => setAnimationEnabled(event.target.checked)} /> Activer le canvas animé pour les campagnes</label>
             <label className="space-y-1 text-sm"><span className="font-semibold">Ambiance animée</span><select className="ad-select w-full" value={animationTheme} onChange={(event) => setAnimationTheme(event.target.value)}>{ANIMATION_THEMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label className="space-y-1 text-sm sm:col-span-2"><span className="flex justify-between font-semibold"><span>Durée d’export</span><span>{animationSeconds} s</span></span><input type="range" min="3" max="12" step="1" value={animationSeconds} onChange={(event) => setAnimationSeconds(Number(event.target.value))} className="w-full" /></label>
+            <label className="space-y-1 text-sm"><span className="font-semibold">Transition</span><select className="ad-select w-full" value={animationTransition} onChange={(event) => setAnimationTransition(event.target.value as SocialTransition)}>{([['slide','Glissement'],['cube','Cube'],['grid','Grille'],['pixel','Pixel'],['fade','Fondu'],['zoom','Zoom']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="space-y-1 text-sm sm:col-span-2"><span className="flex justify-between font-semibold"><span>Durée de la vidéo exportée</span><span>{animationSeconds} s</span></span><input type="range" min="3" max="30" step="1" value={animationSeconds} onChange={(event) => setAnimationSeconds(Number(event.target.value))} className="w-full" /></label>
           </div>
-          <div className="flex flex-wrap gap-2"><a className="ad-btn ad-btn-ghost" href={previewUrl} download={`social-${captionPlatform}.png`}><ImageIcon className="h-4 w-4" /> Télécharger le PNG</a><Link href={`/${locale}/admin/media/social`} className="ad-btn ad-btn-ghost"><ExternalLink className="h-4 w-4" /> Ouvrir dans l’atelier graphique</Link></div>
+          <div className="flex flex-wrap gap-2"><a className="ad-btn ad-btn-ghost" href={previewUrl} download={`social-${captionPlatform}.png`}><ImageIcon className="h-4 w-4" /> Télécharger le PNG</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(slideshowApiLinks.image)} disabled={!slideshowApiLinks.image}><Copy className="h-4 w-4" /> Copier lien API · image</button><a className="ad-btn ad-btn-ghost" href={slideshowApiLinks.player} target="_blank" rel="noreferrer"><Video className="h-4 w-4" /> Ouvrir lecteur API</a><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void copyText(slideshowApiLinks.player)} disabled={!slideshowApiLinks.player}><Copy className="h-4 w-4" /> Copier lien lecteur</button><Link href={`/${locale}/admin/media/social`} className="ad-btn ad-btn-ghost"><ExternalLink className="h-4 w-4" /> Ouvrir dans l’atelier graphique</Link></div><p className="text-xs opacity-70">API : <code>/api/social-slideshow?mode=image</code> renvoie un PNG; <code>mode=player</code> fournit un lecteur HTML animable à intégrer (iframe). Exportez le WebM puis enregistrez-le dans la GED pour obtenir aussi une URL vidéo directe.</p>
         </section>
       </div>
 
@@ -437,7 +508,7 @@ export default function SocialPublishingStudio() {
 
       {showSettings && <section className="ad-card space-y-4 p-4"><div><h2 className="text-lg font-black">Identifiants API · coffre serveur</h2><p className="text-xs opacity-70">Les champs secrets ne sont jamais relus ni enregistrés dans les réglages CMS. L’environnement serveur reste prioritaire. Aucun jeton ne quitte le navigateur après sauvegarde.</p></div><div className="rounded-lg border border-[var(--ad-line)] p-3 text-sm">Coffre chiffré : <strong>{credentialStatus?.encryptionReady ? 'clé configurée' : 'clé manquante'}</strong>{!credentialStatus?.encryptionReady && <span className="block text-xs text-amber-800">Définir SOCIAL_PUBLISHING_ENCRYPTION_KEY dans l’environnement du backend avant d’enregistrer des identifiants.</span>}</div><div className="grid gap-3 md:grid-cols-[220px_1fr] md:items-start"><label className="space-y-1 text-sm"><span className="font-semibold">Plateforme</span><select className="ad-select w-full" value={credentialPlatform} onChange={(event) => { setCredentialPlatform(event.target.value as SocialPlatformId); setCredentialValues({}); }} >{PLATFORM_IDS.map((id) => <option key={id} value={id}>{SOCIAL_PLATFORMS[id].label}</option>)}</select><p className="text-xs opacity-70">État : {credentialStatus?.platforms.find((item) => item.platform === credentialPlatform)?.source || 'inconnu'} · {credentialStatus?.platforms.find((item) => item.platform === credentialPlatform)?.configured ? 'complet' : 'incomplet'}</p></label><div className="grid gap-2 sm:grid-cols-2">{CREDENTIAL_FIELDS[credentialPlatform].map((field) => <label className="space-y-1 text-xs" key={field}><span>{field}</span><input className="ad-input w-full" type={field.toLowerCase().includes('secret') || field.toLowerCase().includes('token') ? 'password' : 'text'} autoComplete="new-password" value={credentialValues[field] || ''} onChange={(event) => setCredentialValues((old) => ({ ...old, [field]: event.target.value }))} placeholder={credentialStatus?.platforms.find((item) => item.platform === credentialPlatform)?.fields[field] ? 'Déjà configuré · laisser vide pour conserver' : 'À saisir'} /></label>)}</div></div><div className="flex flex-wrap gap-2"><button className="ad-btn ad-btn-primary" type="button" onClick={() => void saveCredentials()} disabled={credentialBusy || !credentialStatus?.encryptionReady}>{credentialBusy ? 'Enregistrement…' : 'Chiffrer et enregistrer'}</button><button className="ad-btn ad-btn-ghost" type="button" onClick={() => void clearCredentials()} disabled={credentialBusy}>Effacer du coffre</button><span className="self-center text-xs opacity-70">Publication API réellement disponible : Telegram seulement pour l’instant. Les autres plateformes passent en partage manuel, même si leurs jetons sont configurés.</span></div></section>}
 
-      <section className="ad-card space-y-4 p-4"><div><h2 className="text-lg font-black">Règles automatiques de sélection</h2><p className="text-xs opacity-70">Chaque règle possède son cron et programme les nouveaux contenus correspondants à intervalles définis. Les contenus déjà ajoutés par cette règle ne sont pas dupliqués.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="space-y-1 text-sm"><span>Nom de la règle</span><input className="ad-input w-full" value={ruleName} onChange={(event) => setRuleName(event.target.value)} placeholder="Actualités santé du matin" /></label><label className="space-y-1 text-sm"><span>Type de contenu</span><select className="ad-select w-full" value={ruleSource} onChange={(event) => setRuleSource(event.target.value as SourceKind)}>{SOURCES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="space-y-1 text-sm"><span>Cron (heure serveur / fuseau ci-dessous)</span><input className="ad-input w-full font-mono" value={ruleCron} onChange={(event) => setRuleCron(event.target.value)} placeholder="0 9 * * *" /></label><label className="space-y-1 text-sm"><span>Écart entre publications (minutes)</span><input className="ad-input w-full" type="number" min="1" max="10080" value={ruleCadence} onChange={(event) => setRuleCadence(Number(event.target.value))} /></label></div><p className="text-xs opacity-70">Fuseau : {Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'} · Exemples cron : <code>0 9 * * *</code> chaque jour à 9 h; <code>0 9 * * 1</code> chaque lundi.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([['keyword','Mot-clé'],['title','Texte du titre'],['summary','Résumé'],['detail','Détail'],['tag','Tag'],['category','Catégorie'],['type','Type'],['location','Lieu'],['dateFrom','Date de début'],['dateTo','Date de fin']] as const).map(([key,label]) => <label className="space-y-1 text-sm" key={key}><span>{label}</span><input className="ad-input w-full" type={key === 'dateFrom' || key === 'dateTo' ? 'date' : 'text'} value={ruleFilters[key] || ''} onChange={(event) => setRuleFilters((old) => ({ ...old, [key]: event.target.value }))} /></label>)}</div><div className="flex flex-wrap gap-3">{PLATFORM_IDS.map((id) => <label key={id} className="inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={rulePlatforms.includes(id)} onChange={() => setRulePlatforms((old) => old.includes(id) ? old.filter((item) => item !== id) : [...old, id])} />{SOCIAL_PLATFORMS[id].label}</label>)}</div><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveRule()}><Plus className="h-4 w-4" /> Créer la règle et activer son cron</button>{settings.rules.length > 0 && <div className="space-y-2">{settings.rules.map((rule) => <div key={rule.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ad-line)] p-3"><div><strong>{rule.name}</strong><p className="text-xs opacity-70">{rule.sourceType} · <code>{rule.cron}</code> · {rule.platforms.map((id) => SOCIAL_PLATFORMS[id].label).join(', ')} · {rule.lastResult || 'En attente du prochain cron'} {rule.lastRunAt ? `· dernier passage ${new Date(rule.lastRunAt).toLocaleString(locale)}` : ''}</p></div><div className="flex gap-2"><button type="button" className="ad-btn ad-btn-ghost" onClick={() => updateRule(rule.id, { enabled: !rule.enabled })}>{rule.enabled ? 'Suspendre' : 'Activer'}</button><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void saveSettings({ ...settings, rules: settings.rules.filter((item) => item.id !== rule.id) }, 'Règle supprimée; cron actualisé.')}><Trash2 className="h-4 w-4" /> Supprimer</button></div></div>)}</div>}</section>
+      <section className="ad-card space-y-4 p-4"><div><h2 className="text-lg font-black">Règles automatiques de sélection</h2><p className="text-xs opacity-70">Chaque règle possède son cron et programme les nouveaux contenus correspondants à intervalles définis. Les contenus déjà ajoutés par cette règle ne sont pas dupliqués.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="space-y-1 text-sm"><span>Nom de la règle</span><input className="ad-input w-full" value={ruleName} onChange={(event) => setRuleName(event.target.value)} placeholder="Actualités santé du matin" /></label><label className="space-y-1 text-sm"><span>Type de contenu</span><select className="ad-select w-full" value={ruleSource} onChange={(event) => setRuleSource(event.target.value as RuleSourceKind)}>{SOURCES.filter((item) => item.id !== 'galleries').map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="space-y-1 text-sm"><span>Cron (heure serveur / fuseau ci-dessous)</span><input className="ad-input w-full font-mono" value={ruleCron} onChange={(event) => setRuleCron(event.target.value)} placeholder="0 9 * * *" /></label><label className="space-y-1 text-sm"><span>Écart entre publications (minutes)</span><input className="ad-input w-full" type="number" min="1" max="10080" value={ruleCadence} onChange={(event) => setRuleCadence(Number(event.target.value))} /></label></div><p className="text-xs opacity-70">Fuseau : {Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'} · Exemples cron : <code>0 9 * * *</code> chaque jour à 9 h; <code>0 9 * * 1</code> chaque lundi.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([['keyword','Mot-clé'],['title','Texte du titre'],['summary','Résumé'],['detail','Détail'],['tag','Tag'],['category','Catégorie'],['type','Type'],['location','Lieu'],['dateFrom','Date de début'],['dateTo','Date de fin']] as const).map(([key,label]) => <label className="space-y-1 text-sm" key={key}><span>{label}</span><input className="ad-input w-full" type={key === 'dateFrom' || key === 'dateTo' ? 'date' : 'text'} value={ruleFilters[key] || ''} onChange={(event) => setRuleFilters((old) => ({ ...old, [key]: event.target.value }))} /></label>)}</div><div className="flex flex-wrap gap-3">{PLATFORM_IDS.map((id) => <label key={id} className="inline-flex items-center gap-1 text-sm"><input type="checkbox" checked={rulePlatforms.includes(id)} onChange={() => setRulePlatforms((old) => old.includes(id) ? old.filter((item) => item !== id) : [...old, id])} />{SOCIAL_PLATFORMS[id].label}</label>)}</div><button type="button" className="ad-btn ad-btn-primary" onClick={() => void saveRule()}><Plus className="h-4 w-4" /> Créer la règle et activer son cron</button>{settings.rules.length > 0 && <div className="space-y-2">{settings.rules.map((rule) => <div key={rule.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ad-line)] p-3"><div><strong>{rule.name}</strong><p className="text-xs opacity-70">{rule.sourceType} · <code>{rule.cron}</code> · {rule.platforms.map((id) => SOCIAL_PLATFORMS[id].label).join(', ')} · {rule.lastResult || 'En attente du prochain cron'} {rule.lastRunAt ? `· dernier passage ${new Date(rule.lastRunAt).toLocaleString(locale)}` : ''}</p></div><div className="flex gap-2"><button type="button" className="ad-btn ad-btn-ghost" onClick={() => updateRule(rule.id, { enabled: !rule.enabled })}>{rule.enabled ? 'Suspendre' : 'Activer'}</button><button type="button" className="ad-btn ad-btn-ghost" onClick={() => void saveSettings({ ...settings, rules: settings.rules.filter((item) => item.id !== rule.id) }, 'Règle supprimée; cron actualisé.')}><Trash2 className="h-4 w-4" /> Supprimer</button></div></div>)}</div>}</section>
 
       <section className="ad-card space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-black">File de programmation</h2><p className="text-xs opacity-70">{settings.queue.length} publication(s) · {dueCount} à publier maintenant</p></div><button type="button" className="ad-btn ad-btn-ghost" onClick={() => setSettings((value) => mergeSocialPublishingSettings(value))}>Réinitialiser l’éditeur</button></div>

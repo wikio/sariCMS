@@ -41,7 +41,7 @@ une donnée propre au visiteur n'a rien à faire en base.
 
 ---
 
-## 1. Table maître — les 49 clés du navigateur
+## 1. Table maître — les 59 clés du navigateur
 
 La colonne « Écrit par » nomme le module, pas l'écran : un écran qui passe par
 `lib/crm-store.ts` est répliqué par `lib/crm-sync.ts`, et c'est ce second module qui
@@ -66,6 +66,7 @@ décide du sort de la donnée.
 | `sari_shop_synced_*` | `lib/shop-sync.ts` | marqueur de poste, par ressource | local, par nature | conforme |
 | `sari_shop_backup_*` | `lib/shop-sync.ts` | copie de secours locale | local, et c'est son rôle | conforme |
 | `sari_sync_ids_*` | `lib/crm-sync.ts` | **cache** de correspondance identifiant local → identifiant serveur | local ; c'est ce qui rend un renvoi idempotent au lieu de doubler une ligne | conforme |
+| `sari_sync_pending_deletes_*` | `lib/crm-sync.ts` | file locale de suppressions à réessayer vers le serveur | local ; marqueurs transitoires d’opérations, à vider après synchronisation | conforme |
 | `sari_geo_*` | `lib/geo.ts` | **cache** de recherche commune → wilaya | local ; recalculable, aucune valeur métier | conforme |
 | `sari_csrf` | `lib/csrf.ts`, `components/useCsrf.tsx` | jeton CSRF en **cookie** (le garde le recense car le nom suit la convention du projet) | local, et c'est le rôle d'un jeton double-submit | conforme |
 | `sari_admin_settings` | `lib/admin-settings.ts`, `lib/site-contact.ts` | partagée (réglages d'écran) | **document** `doc_admin` — `smtp`, `db`, `erp` retirés à l'envoi | conforme |
@@ -105,14 +106,15 @@ décide du sort de la donnée.
 | `sari_component_*` | `app/[locale]/admin/c/[type]/page.tsx` | **partagée** (composants d'un écran de contenu) | local — **dette P1**, même famille que la précédente |
 | `sari_page_builder_*` | `app/[locale]/admin/builder/page.tsx` | **brouillon** de la page en cours d'édition | local, et c'est le dessin assumé : la page publiée part en **base** (`pages`) | conforme |
 | `sari_import_log` | `app/[locale]/admin/shop-config/page.tsx` | journal local des imports | local — **dette P3** : utile en historique, non critique, mais introuvable d'un autre poste |
+| `sari_social_publishing_transfer` | `SocialGraphicsStudio`, `SocialPublishingStudio` | relais temporaire de composition (texte, visuel, source) entre ateliers | **temporaire** — consommé puis supprimé à l’ouverture du compositeur | conforme |
 
 ### Lecture de cette table
 
-- **49 clés, 30 déjà conformes**, dont 22 qui n'ont jamais été censées quitter le
-  navigateur (panier, thème, brouillon, marqueurs de synchronisation). C'est le tri
-  que vous demandiez : la donnée temporaire du visiteur reste chez lui.
-- **8 dettes nommées** (§6), toutes du même type : un écran d'administration qui
-  écrit « pour lui » alors que la donnée est par nature partagée.
+- **59 clés repérées par le script, 58 lignes de motifs dans la carte**. Les entrées
+  à astérisque représentent plusieurs clés de synchronisation; le script vérifie leur
+  présence et signale toute nouvelle clé non documentée.
+- **8 dettes nommées** (§6), conservées comme écarts connus plutôt que masquées :
+  les clés temporaires et les marqueurs de synchronisation restent locaux par nature.
 - **Aucune donnée de visiteur identifiable en base qui ne doive y être** : les
   seules écritures publiques sont la commande, le devis, la candidature, le message
   de contact, l'inscription à la lettre d'information — cinq tables, chacune avec sa

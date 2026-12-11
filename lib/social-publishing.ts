@@ -12,6 +12,8 @@ export const SOCIAL_PLATFORMS = {
 
 export type SocialPlatformId = keyof typeof SOCIAL_PLATFORMS;
 export type SocialChannelSettings = Record<SocialPlatformId, { enabled: boolean; account: string; mode: 'manual' | 'api' }>;
+export type SocialPublishingSlide = { imageUrl?: string; title?: string; description?: string };
+export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom';
 export type SocialQueueItem = {
   id: string;
   title: string;
@@ -29,11 +31,13 @@ export type SocialQueueItem = {
   visualStyle: string;
   themeConfig?: { primary?: string; secondary?: string; accent?: string; background?: string; foreground?: string };
   platformImages?: Partial<Record<SocialPlatformId, string>>;
+  slides?: SocialPublishingSlide[];
   platformResults?: Partial<Record<SocialPlatformId, { status: 'published' | 'manual' | 'failed'; message?: string; publishedAt?: string }>>;
   automationRuleId?: string;
-  animation: { enabled: boolean; theme: string; seconds: number };
+  animation: { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition };
   createdAt: string;
 };
+
 export type SocialAutomationRule = {
   id: string;
   name: string;
@@ -57,7 +61,7 @@ export type SocialPublishingSettings = {
   queue: SocialQueueItem[];
   rules: SocialAutomationRule[];
   defaults: { visualStyle: string; timezone: string; cadenceDays: number };
-  animation: { enabled: boolean; theme: string; seconds: number };
+  animation: { enabled: boolean; theme: string; seconds: number; transition?: SocialTransition };
 };
 
 type DocStatus<T> = { payload?: T | null; source?: 'db' | 'default' };
@@ -84,7 +88,7 @@ export const SOCIAL_PUBLISHING_DEFAULTS: SocialPublishingSettings = {
   queue: [],
   rules: [],
   defaults: { visualStyle: 'glass-article-simple', timezone: 'America/Montreal', cadenceDays: 1 },
-  animation: { enabled: true, theme: 'aurora', seconds: 6 },
+  animation: { enabled: true, theme: 'aurora', seconds: 6, transition: 'slide' },
 };
 
 export function mergeSocialPublishingSettings(value: unknown): SocialPublishingSettings {

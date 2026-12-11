@@ -13,8 +13,8 @@ const RULE_PREFIX = 'social-publishing-rule-';
 const SOURCES = { articles: COLLECTIONS.news, events: COLLECTIONS.events, products: COLLECTIONS.products } as const;
 type Platform = 'linkedin' | 'facebook' | 'instagram' | 'pinterest' | 'telegram' | 'youtube' | 'whatsapp';
 type Rule = { id: string; name: string; enabled: boolean; sourceType: keyof typeof SOURCES; cron: string; timezone?: string; cadenceMinutes?: number; platforms: Platform[]; filters?: Record<string, string>; visualStyle?: string; captionTemplates?: Partial<Record<Platform, string>>; hashtags?: string; lastRunAt?: string };
-type Post = { id: string; title: string; sourceType: string; sourceId: string; sourceUrl: string; captionTemplate: string; captionTemplates?: Partial<Record<Platform, string>>; summary: string; hashtags: string; sourceImage: string; platforms: Platform[]; scheduledAt: string; status: string; visualStyle: string; themeConfig?: Record<string, string>; platformImages?: Partial<Record<Platform, string>>; platformResults?: Partial<Record<Platform, { status: 'published' | 'manual' | 'failed'; message?: string; publishedAt?: string }>>; automationRuleId?: string; animation: { enabled: boolean; theme: string; seconds: number }; createdAt: string };
-type Settings = { queue: Post[]; rules: Rule[]; channels?: Record<string, { enabled?: boolean; mode?: string }> ; templates?: Partial<Record<Platform, string>>; animation?: { enabled?: boolean; theme?: string; seconds?: number } };
+type Post = { id: string; title: string; sourceType: string; sourceId: string; sourceUrl: string; captionTemplate: string; captionTemplates?: Partial<Record<Platform, string>>; summary: string; hashtags: string; sourceImage: string; slides?: Array<{ imageUrl?: string; title?: string; description?: string }>; platforms: Platform[]; scheduledAt: string; status: string; visualStyle: string; themeConfig?: Record<string, string>; platformImages?: Partial<Record<Platform, string>>; platformResults?: Partial<Record<Platform, { status: 'published' | 'manual' | 'failed'; message?: string; publishedAt?: string }>>; automationRuleId?: string; animation: { enabled: boolean; theme: string; seconds: number; transition?: string }; createdAt: string };
+type Settings = { queue: Post[]; rules: Rule[]; channels?: Record<string, { enabled?: boolean; mode?: string }> ; templates?: Partial<Record<Platform, string>>; animation?: { enabled?: boolean; theme?: string; seconds?: number; transition?: string } };
 
 function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 function text(value: unknown): string {
@@ -40,14 +40,16 @@ function matches(row: BaseEntity, filters: Record<string, string> = {}): boolean
 function interpolate(template: string, values: Record<string, string>): string {
   return template.replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, (_match, key: string) => values[key.toLowerCase()] ?? '');
 }
-function media(value: unknown): string {
-  if (typeof value === 'string') return value.startsWith('uploads/') ? `/${value}` : value;
-  if (Array.isArray(value)) return media(value[0]);
+function mediaItems(value: unknown, depth = 0): string[] {
+  if (depth > 5 || value == null) return [];
+  if (typeof value === 'string') return value.startsWith('uploads/') ? [`/${value}`] : [value];
+  if (Array.isArray(value)) return value.flatMap((item) => mediaItems(item, depth + 1));
   if (value && typeof value === 'object') {
     const row = value as Record<string, unknown>;
-    for (const key of ['url', 'src', 'path', 'image', 'cover']) { const found = media(row[key]); if (found) return found; }
+    const direct = ['url', 'src', 'path', 'image', 'cover', 'media', 'thumbnail'].flatMap((key) => mediaItems(row[key], depth + 1));
+    return direct.length ? direct : Object.values(row).flatMap((item) => mediaItems(item, depth + 1));
   }
-  return '';
+  return [];
 }
 
 @Injectable()
@@ -153,14 +155,15 @@ export class SocialPublishingTask implements OnApplicationBootstrap {
         const route = rule.sourceType === 'articles' ? 'news' : rule.sourceType;
         const baseUrl = String(this.config.get('SOCIAL_PUBLIC_SITE_URL') || this.config.get('NEXT_PUBLIC_SITE_URL') || '').replace(/\/$/, '');
         const sourceUrl = text(row.publicUrl) || (baseUrl && slug ? `${baseUrl}/${locale}/${route}/${encodeURIComponent(slug)}` : text(row.url ?? slug));
+        const imageUrls = [...new Set([row.image, row.coverImage, row.thumbnail, row.gallery, row.media].flatMap((value) => mediaItems(value)))].slice(0, 12);
         const template = rule.captionTemplates?.[platforms[0]] || settings.templates?.[platforms[0]] || '{{title}}\n\n{{summary}}\n{{url}}\n{{hashtags}}';
         queue.unshift({
           id: randomUUID(), title, summary, sourceType: rule.sourceType, sourceId: id, sourceUrl,
           captionTemplate: template, captionTemplates: { ...settings.templates, ...rule.captionTemplates }, hashtags: rule.hashtags || '',
-          sourceImage: media(row.image ?? row.coverImage ?? row.thumbnail), platforms,
+          sourceImage: imageUrls[0] || '', slides: imageUrls.map((imageUrl, slideIndex) => ({ imageUrl, title: slideIndex === 0 ? title : `${title} · ${slideIndex + 1}`, description: summary })), platforms,
           scheduledAt: new Date(now + (index + 1) * minutes * 60_000).toISOString(), status: 'scheduled',
           visualStyle: rule.visualStyle || 'glass-article-simple', automationRuleId: rule.id,
-          animation: { enabled: Boolean(settings.animation?.enabled), theme: settings.animation?.theme || 'aurora', seconds: settings.animation?.seconds || 6 },
+          animation: { enabled: Boolean(settings.animation?.enabled), theme: settings.animation?.theme || 'aurora', seconds: settings.animation?.seconds || 6, transition: settings.animation?.transition || 'slide' },
           createdAt: new Date(now).toISOString(),
         });
       }

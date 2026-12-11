@@ -31,6 +31,7 @@
     "shop:test": "node --experimental-strip-types scripts/test-shop-sync.mjs",
     "settings-doc:test": "node scripts/test-settings-doc.mjs",
     "social-card:test": "node --experimental-default-type=module scripts/test-social-card.mjs",
+    "social-slideshow:test": "node --experimental-default-type=module scripts/test-social-slideshow.mjs",
     "social-card:deps": "node scripts/check-social-card-deps.mjs",
     "canvas:html:test": "node --experimental-default-type=module --experimental-strip-types scripts/test-canvas-html.mjs",
     "payments:test": "node --experimental-strip-types scripts/test-payment-records.mjs",

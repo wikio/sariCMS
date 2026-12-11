@@ -31,13 +31,15 @@ export const PREFIX_TABLE: Readonly<Record<string, PrefixEntry>> = Object.freeze
   svg: Object.freeze({ prefix: 'SVG_', module: 'ged', extensions: Object.freeze(['svg']) as string[] }),
   /** Document téléchargeable (fiche, plan). */
   doc: Object.freeze({ prefix: 'DOC_', module: 'ged', extensions: Object.freeze(['pdf', 'zip', 'csv', 'xlsx', 'doc', 'docx']) as string[] }),
+  /** Vidéo exportée du diaporama social, servie comme média direct. */
+  video: Object.freeze({ prefix: 'VID_', module: 'social-publishing', extensions: Object.freeze(['webm', 'mp4']) as string[] }),
 });
 
 /** Le préfixe posé quand rien n'est déclaré : celui du module, comme avant l'atelier. */
 export const FALLBACK_PREFIX = 'GED_';
 
-/** Les extensions qu'un contenu généré a le droit d'écrire. `html` en est absent volontairement. */
-export const WRITABLE_EXTENSIONS: readonly string[] = Object.freeze(['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg', 'pdf']);
+/** Images, documents et vidéos WebM/MP4 sont admis; HTML reste volontairement refusé. */
+export const WRITABLE_EXTENSIONS: readonly string[] = Object.freeze(['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg', 'pdf', 'webm', 'mp4']);
 
 export function isWritableExtension(extension: string): boolean {
   return WRITABLE_EXTENSIONS.includes(String(extension || '').toLowerCase().replace(/^\.*/, ''));

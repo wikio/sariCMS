@@ -56,6 +56,8 @@ describe('politique de préfixes GED', () => {
     expect(isWritableExtension('html')).toBe(false);
     expect(isWritableExtension('svg')).toBe(true);
     expect(isWritableExtension('.png')).toBe(true);
+    expect(isWritableExtension('webm')).toBe(true);
+    expect(isWritableExtension('mp4')).toBe(true);
     expect(isWritableExtension('exe')).toBe(false);
     expect(() => buildAssetName('image', { name: 'x', extension: 'html' })).toThrow(/refusée/);
   });
