@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { CanvasStudio } from '@/components/canvas/CanvasStudio';
 import { resolveSlots } from '@/lib/canvas/document';
 import { saveGedTemplate } from '@/lib/ged/client';
+import { createSocialCanvasTemplate } from '@/lib/canvas/social-template';
 import { SOCIAL_BASE_DESIGNS, SOCIAL_DEFAULT_DESIGN_COLORS, SOCIAL_DEFAULT_DESIGN_LAYOUT, SOCIAL_STUDIO_VARIANTS } from '@/config/socialVisualDesigns.js';
 import type { SocialDesignVariant, SocialVisualDesign, SocialVisualLayout } from '@/lib/social-publishing';
 
@@ -47,11 +48,40 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
     setError('');
   };
 
-  const cloneDesign = (source: SocialVisualDesign) => {
+  const cloneDesign = async (source: SocialVisualDesign) => {
     const id = newId(source.name);
-    setDraft({ ...source, id, name: `${source.name} · copie`, layout: { ...source.layout, blocks: { ...source.layout.blocks } }, variants: source.variants.map((variant) => ({ ...variant })), updatedAt: new Date().toISOString() });
-    setEditingId(id);
+    setBusy(true);
     setError('');
+    try {
+      // Les variantes Canvas sont des fichiers séparés : une copie ne doit jamais
+      // conserver l'identifiant du modèle source, sinon « enregistrer » l'écraserait.
+      const variants = await Promise.all(source.variants.map(async (variant) => {
+        if (!variant.canvasTemplateId) return { ...variant };
+        const suffix = variant.key.split(':').slice(1).join('-').replace(/[^a-z0-9-]/gi, '-').slice(0, 18) || 'format';
+        const copiedTemplateId = `social-${id.slice(0, 34)}-${suffix}`.slice(0, 63).replace(/-+$/g, '');
+        try {
+          const response = await fetch(`/api/admin/ged/templates?id=${encodeURIComponent(variant.canvasTemplateId)}`, { cache: 'no-store' });
+          const payload = await response.json();
+          if (!response.ok || !payload?.template || !payload?.meta) throw new Error(payload?.error || `Composition Canvas « ${variant.label} » introuvable.`);
+          await saveGedTemplate({
+            id: copiedTemplateId,
+            meta: { ...payload.meta, title: `${source.name} · ${variant.label}`.slice(0, 120) },
+            template: payload.template,
+          });
+          return { ...variant, canvasTemplateId: copiedTemplateId };
+        } catch {
+          // La copie des réglages reste exploitable : si le fichier Canvas source a
+          // disparu, l'éditeur créera une composition de départ avec ses blocs visibles.
+          return { ...variant, canvasTemplateId: undefined };
+        }
+      }));
+      setDraft({ ...source, id, name: `${source.name} · copie`, layout: { ...source.layout, blocks: { ...source.layout.blocks } }, variants, updatedAt: new Date().toISOString() });
+      setEditingId(id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Impossible de cloner ce modèle.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const editDesign = (design: SocialVisualDesign) => {
@@ -101,7 +131,9 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
     if (!variant) return;
     setError('');
     if (!variant.canvasTemplateId) {
-      setCanvasDocument(null);
+      // Modèle cloné depuis la bibliothèque visuelle sans fichier Canvas dédié :
+      // traduire ses options en objets Fabric réels, pas en une planche blanche.
+      setCanvasDocument(createSocialCanvasTemplate(draft!, variant));
       setCanvasVariantIndex(index);
       return;
     }
@@ -181,14 +213,14 @@ export default function SocialVisualTemplateManager({ designs, publishingProfile
 
       {canvasVariantIndex != null && draft ? <div className="fixed inset-0 z-[100] bg-slate-950/80 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label="Éditeur Canvas du modèle social">
         <div className="mx-auto flex h-full max-w-[1600px] flex-col overflow-hidden rounded-xl bg-white">
-          <div className="flex items-center justify-between gap-3 border-b px-4 py-3"><div><strong>Canvas libre · {draft.name}</strong><p className="m-0 text-xs opacity-70">{draft.variants[canvasVariantIndex]?.label} · déplacez, redimensionnez et liez chaque objet aux données du contenu.</p></div><button type="button" className="ad-btn ad-btn-ghost" onClick={() => { setCanvasVariantIndex(null); setCanvasDocument(null); }}>Fermer</button></div>
+          <div className="flex items-center justify-between gap-3 border-b px-4 py-3"><div><strong>Canvas libre · {draft.name}</strong><p className="m-0 text-xs opacity-70">{draft.variants[canvasVariantIndex]?.label} · l’exemple charge l’image en haut, le panneau et le titre/résumé au bas, le sujet et la date dans le panneau, le logo en haut et une forme d’accent. Chaque élément est un calque éditable et réordonnable.</p></div><button type="button" className="ad-btn ad-btn-ghost" onClick={() => { setCanvasVariantIndex(null); setCanvasDocument(null); }}>Fermer</button></div>
           <div className="min-h-0 flex-1"><CanvasStudio open onClose={() => { setCanvasVariantIndex(null); setCanvasDocument(null); }} document={canvasDocument} artboard={{ width: draft.variants[canvasVariantIndex]?.width || 1200, height: draft.variants[canvasVariantIndex]?.height || 630 }} allowInsert={false} onTemplateSave={saveCanvasVariant} embedded /></div>
         </div>
       </div> : null}
 
       <div className="space-y-2">
         <h3 className="text-sm font-bold">Mes modèles · {designs.length}</h3>
-        {designs.length ? <div className="grid gap-2 sm:grid-cols-2">{designs.map((design) => <div key={design.id} className="rounded-lg border border-[var(--ad-line)] p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><strong className="block truncate">{design.name}</strong><small className="opacity-65">{design.style} · {design.variants.length} variante(s)</small></div><div className="flex gap-1"><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => editDesign(design)}>Modifier</button><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => cloneDesign(design)}>Cloner</button><button type="button" className="ad-btn ad-btn-ghost !px-2" disabled={busy} onClick={() => void removeDesign(design.id)}>Supprimer</button></div></div></div>)}</div> : <p className="rounded-lg bg-black/5 p-3 text-sm opacity-75">Aucun modèle personnalisé pour le moment. Choisissez un modèle intégré et cliquez sur « Cloner ».</p>}
+        {designs.length ? <div className="grid gap-2 sm:grid-cols-2">{designs.map((design) => <div key={design.id} className="rounded-lg border border-[var(--ad-line)] p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><strong className="block truncate">{design.name}</strong><small className="opacity-65">{design.style} · {design.variants.length} variante(s)</small></div><div className="flex gap-1"><button type="button" className="ad-btn ad-btn-ghost !px-2" onClick={() => editDesign(design)}>Modifier</button><button type="button" className="ad-btn ad-btn-ghost !px-2" disabled={busy} onClick={() => void cloneDesign(design)}>Cloner</button><button type="button" className="ad-btn ad-btn-ghost !px-2" disabled={busy} onClick={() => void removeDesign(design.id)}>Supprimer</button></div></div></div>)}</div> : <p className="rounded-lg bg-black/5 p-3 text-sm opacity-75">Aucun modèle personnalisé pour le moment. Choisissez un modèle intégré et cliquez sur « Cloner ».</p>}
       </div>
 
       <details className="rounded-xl border border-[var(--ad-line)] p-3">
