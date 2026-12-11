@@ -1038,12 +1038,13 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     const active = selected();
     return canvas
       .getObjects()
-      .filter((object) => !(object as unknown as Record<string, unknown>)[HELPER] && !isBackgroundRect(object))
-      .map((object, index) => {
+      .map((object, index) => ({ object, canvasIndex: index }))
+      .filter(({ object }) => !(object as unknown as Record<string, unknown>)[HELPER] && !isBackgroundRect(object))
+      .map(({ object, canvasIndex }) => {
         const raw = object as unknown as LooseObject;
         return {
-          index,
-          id: String(raw.slotId || `calque-${index}`),
+          index: canvasIndex,
+          id: String(raw.slotId || `calque-${canvasIndex}`),
           name: String(raw.name || raw.slotLabel || object.type || 'objet'),
           type: String(object.type || 'objet'),
           visible: object.visible !== false,

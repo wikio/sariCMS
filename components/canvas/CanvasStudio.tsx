@@ -376,8 +376,22 @@ export function CanvasStudio({
     setSaving(true);
     setNotice(null);
     try {
-      const { svg, vectorOnly, note } = await instance.toSvgString();
       const state = JSON.parse(instance.serialize());
+      const png = await instance.toPngDataUrl({ scale: 1, format: 'png' });
+      let svg: string | undefined;
+      let vectorOnly = false;
+      let note: string | null = null;
+      // PNG + Fabric JSON sont les livrables indispensables. Un échec du SVG
+      // facultatif ne doit pas empêcher d'enregistrer la planche (objets/effets SVG
+      // tiers peuvent ne pas implémenter toSVG correctement).
+      try {
+        const vector = await instance.toSvgString();
+        svg = vector.svg;
+        vectorOnly = vector.vectorOnly;
+        note = vector.note;
+      } catch (error) {
+        note = `SVG ignoré (${error instanceof Error ? error.message : 'export vectoriel indisponible'}); PNG et planche éditable enregistrés.`;
+      }
       const payload = {
         file: target === 'same' && currentFile ? currentFile : undefined,
         kind: target === 'image' ? 'image' : 'canvas',
@@ -387,7 +401,7 @@ export function CanvasStudio({
         tags: ['atelier'],
         width: instance.getArtboard().width,
         height: instance.getArtboard().height,
-        png: (await instance.toPngDataUrl({ scale: 1, format: 'png' })).replace(/^data:image\/png;base64,/, ''),
+        png: png.replace(/^data:image\/png;base64,/, ''),
         svg: vectorOnly ? svg : undefined,
         state,
         source: { ...context, origin: 'atelier' as const },
@@ -1151,9 +1165,9 @@ export function CanvasStudio({
                     setSheet('ged');
                   }}
                   onText={(value) => {
-                    const index = snap.layers.findIndex((layer) => layer.id === slot.id);
-                    if (index < 0) return;
-                    engine.selectIndex(index);
+                    const layer = snap.layers.find((item) => item.slotId === slot.id);
+                    if (!layer) return;
+                    engine.selectIndex(layer.index);
                     if (slot.type === 'color') engine.setPaint('fill', { kind: 'solid', color: value });
                     else if (slot.type === 'image') void engine.replaceImage(value);
                     else engine.setText({ text: value });

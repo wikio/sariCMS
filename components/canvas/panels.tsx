@@ -337,7 +337,7 @@ export function ContentBlocksPanel({ engine, layers }: { engine: Engine; layers:
     }
   };
   return <Card title="Blocs de contenu · afficher / masquer" icon={<Layers size={12} />}>
-    <p style={{ color: '#93a1b8', margin: '0 0 10px', fontSize: 11, lineHeight: 1.45 }}>Ajoutez un bloc lié au post. Dans Objet, choisissez un champ dynamique ou conservez le texte fixe. Les calques déjà posés peuvent être masqués ou réaffichés ici.</p>
+    <p style={{ color: '#93a1b8', margin: '0 0 10px', fontSize: 11, lineHeight: 1.45 }}>Ajoutez un bloc lié au post. Dans Objet, choisissez un champ dynamique ou conservez le texte fixe. L’image/logo commence par une vignette remplaçable : sélectionnez-la puis ouvrez Objet → Image → Remplacer depuis la GED. Utilisez Calques pour monter ou descendre l’empilement.</p>
     <div style={{ display: 'grid', gap: 6 }}>
       {entries.map((entry) => {
         const matching = layers.filter((layer) => entry.slots.includes(layer.slotId || ''));
@@ -690,6 +690,8 @@ export function PathPanel({ engine, count }: { engine: Engine; count: number }) 
 export function LayerPanel({ engine, layers }: { engine: Engine; layers: LayerInfo[] }) {
   // La liste est VISUELLE (du haut vers le bas) ; `index` reste l'index du canvas.
   const ordered = useMemo(() => [...layers].reverse(), [layers]);
+  const bottomIndex = layers.length ? Math.min(...layers.map((layer) => layer.index)) : -1;
+  const topIndex = layers.length ? Math.max(...layers.map((layer) => layer.index)) : -1;
   const lockedCount = layers.filter((layer) => layer.locked).length;
   return (
     <Card
@@ -711,6 +713,12 @@ export function LayerPanel({ engine, layers }: { engine: Engine; layers: LayerIn
           <div key={`${layer.index}-${layer.id}`} className={`sc-layer${layer.selected ? ' sc-layer--on' : ''}`} role="button" tabIndex={0} aria-current={layer.selected} onClick={() => engine.selectIndex(layer.index)} onKeyDown={(event) => event.key === 'Enter' && engine.selectIndex(layer.index)}>
             <span className="sc-layer__kind">{layer.type.replace(/^sari-/, '')}</span>
             <span className="sc-layer__name">{layer.name}</span>
+            <button type="button" title="Monter d’un niveau" aria-label={`Monter ${layer.name} d’un niveau`} disabled={topIndex === layer.index} onClick={(event) => { event.stopPropagation(); engine.selectIndex(layer.index); engine.zOrder('avant'); }}>
+              <ArrowUpToLine size={12} />
+            </button>
+            <button type="button" title="Descendre d’un niveau" aria-label={`Descendre ${layer.name} d’un niveau`} disabled={bottomIndex === layer.index} onClick={(event) => { event.stopPropagation(); engine.selectIndex(layer.index); engine.zOrder('après'); }}>
+              <ArrowDownToLine size={12} />
+            </button>
             <button
               type="button"
               title={layer.visible ? 'Masquer' : 'Afficher'}
