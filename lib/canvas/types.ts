@@ -115,6 +115,16 @@ export interface SelectionState {
 }
 
 /** Ce qu'un panneau demande à lire d'un objet, sans connaître Fabric. */
+export type CanvasMotionEffect = 'none' | 'fade' | 'rise' | 'drop' | 'slide-left' | 'slide-right' | 'zoom' | 'blur' | 'rotate';
+export type CanvasMotionEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+export interface CanvasMotionSpec {
+  enter: CanvasMotionEffect;
+  exit: CanvasMotionEffect;
+  delay: number;
+  duration: number;
+  easing: CanvasMotionEasing;
+}
+
 export interface ObjectProps {
   name: string;
   id: string;
@@ -152,6 +162,7 @@ export interface ObjectProps {
   slotLabel?: string;
   clipShape?: string;
   src?: string;
+  sariMotion?: CanvasMotionSpec;
 }
 
 /** Un export, sous la forme que l'appelant va consommer. */

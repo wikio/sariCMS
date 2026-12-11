@@ -1335,7 +1335,10 @@ export function CanvasStudio({
     </div>
   );
 
-  return typeof document === 'undefined' ? null : createPortal(body, document.body);
+  if (typeof document === 'undefined') return null;
+  // Social model editing is hosted inside its own accessible dialog; portaling the Canvas
+  // to body here drops it from the host's flex layout (and can collapse the work area).
+  return embedded ? body : createPortal(body, document.body);
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {

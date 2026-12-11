@@ -5,6 +5,7 @@ import { renderQrCode, renderSocialCard, renderSocialIcons, renderLogo, wrapText
 import { GET, POST, OPTIONS } from '../app/api/social-card/route.js';
 import { formatSocialProductPrice } from '../lib/social-price.js';
 import { buildQrPayload } from '../lib/qr-payload.js';
+import templateValidation from '../lib/ged/template-validation.cjs';
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 assert.equal(formatSocialProductPrice('2 450 € HT'), '2 450 DA HT', 'the social product card always uses Algerian dinars');
@@ -19,6 +20,9 @@ assert.equal(buildQrPayload('wifi', { ssid: 'SARI;Guest', password: 'secret:123'
 assert.equal(buildQrPayload('text', { text: 'Texte à partager' }), 'Texte à partager');
 assert.equal(buildQrPayload('vcard', {}), '', 'an empty vCard has no QR payload');
 assert.equal(buildQrPayload('text', { text: 'x'.repeat(2049) }), '', 'QR payloads over the API size limit are refused');
+const validMotion = { objects: [{ type: 'rect', sariMotion: { enter: 'rise', exit: 'fade', delay: 250, duration: 600, easing: 'ease-out' } }], sariStudio: { width: 320, height: 320 } };
+assert.equal(templateValidation.validateCanvasTemplate(validMotion).ok, true, 'Canvas motion settings persist through template validation');
+assert.equal(templateValidation.validateCanvasTemplate({ ...validMotion, objects: [{ type: 'rect', sariMotion: { enter: 'javascript', exit: 'fade', delay: -1, duration: 50, easing: 'linear' } }] }).ok, false, 'unsafe and out-of-range motion settings are rejected');
 assert.equal(parseColor('rgb(15, 159, 110)', '#000'), 'rgba(15, 159, 110, 1)');
 assert.equal(parseColor('#abc', '#000'), 'rgba(170, 187, 204, 1)');
 const lightTheme = convertThemeConfig({ mode: 'light', background: '#FFFFFF', foreground: '#FFFFFF' });

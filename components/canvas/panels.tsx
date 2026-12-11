@@ -44,7 +44,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import type { Engine } from '@/lib/canvas/engine';
-import type { BackgroundSpec, ChartSpec, LayerInfo, ObjectProps } from '@/lib/canvas/types';
+import type { BackgroundSpec, CanvasMotionEffect, CanvasMotionEasing, CanvasMotionSpec, ChartSpec, LayerInfo, ObjectProps } from '@/lib/canvas/types';
 import { ARTBOARDS, alignLabel, parseChartData, sanitizeSide } from '@/lib/canvas/document';
 import type { AlignMode } from '@/lib/canvas/document';
 import { fontGroups } from '@/lib/canvas/fonts';
@@ -222,6 +222,33 @@ export function ObjectPanel({ engine, props, canUngroup }: { engine: Engine; pro
             </button>
           </Row>
         )}
+      </Card>
+
+      <Card title="Animation du calque" icon={<Wand2 size={12} />}>
+        {(() => {
+          const motion: CanvasMotionSpec = props.sariMotion || { enter: 'none', exit: 'none', delay: 0, duration: 600, easing: 'ease-out' };
+          const updateMotion = (patch: Partial<CanvasMotionSpec>) => engine.update({ sariMotion: { ...motion, ...patch } }, 'animation du calque');
+          const effects: { value: CanvasMotionEffect; label: string }[] = [
+            { value: 'none', label: 'Aucun' }, { value: 'fade', label: 'Fondu' }, { value: 'rise', label: 'Montée' },
+            { value: 'drop', label: 'Descente' }, { value: 'slide-left', label: 'Entrée gauche / sortie gauche' },
+            { value: 'slide-right', label: 'Entrée droite / sortie droite' }, { value: 'zoom', label: 'Zoom' },
+            { value: 'blur', label: 'Flou' }, { value: 'rotate', label: 'Rotation' },
+          ];
+          const easing: { value: CanvasMotionEasing; label: string }[] = [
+            { value: 'linear', label: 'Linéaire' }, { value: 'ease-in', label: 'Accélérer' },
+            { value: 'ease-out', label: 'Ralentir' }, { value: 'ease-in-out', label: 'Accélérer puis ralentir' },
+          ];
+          return <>
+            <SelectField label="À l’entrée" value={motion.enter} options={effects} onChange={(enter) => updateMotion({ enter })} />
+            <SelectField label="À la sortie" value={motion.exit} options={effects} onChange={(exit) => updateMotion({ exit })} />
+            <Row>
+              <NumberField label="Délai" value={motion.delay} min={0} max={10000} step={50} suffix="ms" onChange={(delay) => updateMotion({ delay })} />
+              <NumberField label="Durée" value={motion.duration} min={100} max={10000} step={50} suffix="ms" onChange={(duration) => updateMotion({ duration })} />
+            </Row>
+            <SelectField label="Interpolation" value={motion.easing} options={easing} onChange={(next) => updateMotion({ easing: next })} />
+            <p style={{ color: '#93a1b8', margin: '2px 0 0', fontSize: 11, lineHeight: 1.45 }}>Ces réglages sont enregistrés sur ce calque. Ils s’animent dans l’aperçu et l’export vidéo des modèles Canvas sociaux.</p>
+          </>;
+        })()}
       </Card>
 
       <Card title="Alignement" icon={<AlignStartVertical size={12} />}>

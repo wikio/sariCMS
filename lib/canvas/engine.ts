@@ -106,7 +106,7 @@ type LooseObject = Record<string, unknown> & {
 };
 
 /** Les propriétés maison qui doivent survivre à un aller-retour sur le disque. */
-const EXTRA_PROPS = ['slotId', 'slotLabel', 'sariRole', 'sariCurve', 'locked', 'name'];
+const EXTRA_PROPS = ['slotId', 'slotLabel', 'sariRole', 'sariCurve', 'sariMotion', 'locked', 'name'];
 
 /** Étiquette commune aux objets d'aide : poignées d'ancrage, cadre de recadrage. */
 const HELPER = 'sari-helper';
@@ -1015,6 +1015,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       slotLabel: raw.slotLabel ? String(raw.slotLabel) : undefined,
       clipShape: raw.clipPath ? String(raw.clipPath.type ?? 'forme') : undefined,
       src: isImage ? String((object as FabricImage).getSrc() || '') : undefined,
+      sariMotion: raw.sariMotion && typeof raw.sariMotion === 'object' ? raw.sariMotion as ObjectProps['sariMotion'] : undefined,
     };
   }
 

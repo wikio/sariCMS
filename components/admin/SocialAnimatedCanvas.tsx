@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Film, Image as ImageIcon, LoaderCircle } from 'lucide-react';
 import type { SocialVisualLayout } from '@/lib/social-publishing';
+import type { CanvasMotionEffect, CanvasMotionSpec } from '@/lib/canvas/types';
 
 const THEMES: Record<string, { background: string; first: string; second: string; foreground: string }> = {
   aurora: { background: '#071B34', first: '#169EC9', second: '#0F9F6E', foreground: '#FFFFFF' },
@@ -11,9 +12,18 @@ const THEMES: Record<string, { background: string; first: string; second: string
   warm: { background: '#251A2D', first: '#F28D62', second: '#C6DA34', foreground: '#FFFFFF' },
 };
 
-export type SocialSlide = { imageUrl?: string; title?: string; description?: string };
+export type SocialSlide = { imageUrl?: string; title?: string; description?: string; topic?: string; date?: string; location?: string };
 export type SocialTransition = 'slide' | 'cube' | 'grid' | 'pixel' | 'fade' | 'zoom' | 'wipe' | 'flip' | 'rotate' | 'blur' | 'diagonal' | 'bars';
 export type SocialTextEffect = 'fade' | 'rise' | 'zoom' | 'blur' | 'typewriter' | 'drop';
+type CanvasLayer = {
+  type?: string; left?: number; top?: number; width?: number; height?: number; scaleX?: number; scaleY?: number;
+  angle?: number; opacity?: number; visible?: boolean; fill?: unknown; stroke?: unknown; strokeWidth?: number;
+  rx?: number; ry?: number; text?: string; fontSize?: number; fontFamily?: string; fontWeight?: string | number;
+  textAlign?: string; lineHeight?: number; slotId?: string; src?: string; fit?: string; points?: { x: number; y: number }[];
+  sariMotion?: CanvasMotionSpec;
+};
+type CanvasDocument = { objects?: CanvasLayer[]; width?: number; height?: number; backgroundColor?: string; sariStudio?: { width?: number; height?: number; background?: { mode?: string; color?: string; src?: string; fit?: string; opacity?: number; gradient?: { type?: string; angle?: number; radialX?: number; radialY?: number; radialR?: number; stops?: { offset: number; color: string }[] } } } };
+
 const TRANSITION_LABELS: Record<SocialTransition, string> = {
   slide: 'Glissement', cube: 'Cube', grid: 'Grille', pixel: 'Pixel', fade: 'Fondu', zoom: 'Zoom',
   wipe: 'Balayage', flip: 'Retournement 3D', rotate: 'Rotation', blur: 'Flou dynamique', diagonal: 'Diagonale', bars: 'Volets',
@@ -23,7 +33,7 @@ export default function SocialAnimatedCanvas({
   width, height, title, description, theme = 'aurora', seconds = 6, slides = [], transition = 'slide',
   titleEffect = 'rise', descriptionEffect = 'fade', exitEffect = 'fade', template = 'glass-article-simple', visualLayout,
   gradientStart, gradientMiddle, gradientEnd, audioUrl, effectUrl, audioLoop = true, audioVolume = 0.65,
-  effectVolume = 0.8, outputFormat = 'webm', randomTransitions = false, randomAmbiance = false, transitionDelay = 3, transitionDuration = 0.8, randomSeed = 0, onVideoReady,
+  effectVolume = 0.8, outputFormat = 'webm', randomTransitions = false, randomAmbiance = false, transitionDelay = 3, transitionDuration = 0.8, randomSeed = 0, canvasTemplateId, onVideoReady,
 }: {
   width: number;
   height: number;
@@ -52,12 +62,15 @@ export default function SocialAnimatedCanvas({
   transitionDelay?: number;
   transitionDuration?: number;
   randomSeed?: number;
+  canvasTemplateId?: string;
   onVideoReady?: (file: File) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const posterRef = useRef<() => void>(() => undefined);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
+  const [loadedCanvasTemplate, setLoadedCanvasTemplate] = useState<{ id: string; document: CanvasDocument } | null>(null);
+  const canvasDocument = loadedCanvasTemplate && loadedCanvasTemplate.id === canvasTemplateId ? loadedCanvasTemplate.document : null;
   const palette = THEMES[theme] || THEMES.aurora;
   const frames = useMemo<SocialSlide[]>(() => slides.length ? slides.slice(0, 12) : [{ title, description }], [slides, title, description]);
   const frameKey = frames.map((slide) => `${slide.imageUrl || ''}|${slide.title || ''}`).join('|');
@@ -74,6 +87,18 @@ export default function SocialAnimatedCanvas({
     const hash = [...key].reduce((value, character) => (value * 33 + character.charCodeAt(0)) >>> 0, 11);
     return keys[hash % keys.length];
   }), [frames, randomAmbiance, theme, randomSeed]);
+
+  useEffect(() => {
+    if (!canvasTemplateId || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(canvasTemplateId)) return;
+    let active = true;
+    void fetch(`/canvas/templates/${encodeURIComponent(canvasTemplateId)}.json`, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((document: CanvasDocument | null) => {
+        if (active && document && Array.isArray(document.objects)) setLoadedCanvasTemplate({ id: canvasTemplateId, document });
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [canvasTemplateId]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -137,8 +162,193 @@ export default function SocialAnimatedCanvas({
       }
       ctx.restore();
     };
+    const imageCache = new Map<string, HTMLImageElement>();
+    const getCanvasImage = (source: string) => {
+      if (!source || typeof Image === 'undefined') return null;
+      if (!/^\/(?:uploads|canvas)\/[A-Za-z0-9._/-]{1,400}$/.test(source) || source.split('/').some((part) => part === '.' || part === '..')) return null;
+      const cached = imageCache.get(source);
+      if (cached) return cached;
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.src = source;
+      imageCache.set(source, image);
+      return image;
+    };
+    const clampMotion = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    const drawCanvasTemplate = (ctx: CanvasRenderingContext2D, frameIndex: number, frame: SocialSlide, progress: number, framePalette: typeof palette) => {
+      const doc = canvasDocument;
+      if (!doc || !Array.isArray(doc.objects) || doc.objects.length > 500) return false;
+      const studio = doc.sariStudio || {};
+      const sourceWidth = Math.max(1, Number(doc.width) || Number(studio.width) || w);
+      const sourceHeight = Math.max(1, Number(doc.height) || Number(studio.height) || h);
+      const scaleX = w / sourceWidth;
+      const scaleY = h / sourceHeight;
+      const background = studio.background;
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+      ctx.scale(scaleX, scaleY);
+      if (typeof doc.backgroundColor === 'string') {
+        ctx.fillStyle = doc.backgroundColor;
+        ctx.fillRect(0, 0, sourceWidth, sourceHeight);
+      } else if (background?.mode === 'solid' && background.color) {
+        ctx.fillStyle = background.color;
+        ctx.fillRect(0, 0, sourceWidth, sourceHeight);
+      } else if (background?.mode === 'gradient' && background.gradient?.stops?.length) {
+        const angle = ((Number(background.gradient.angle) || 0) - 90) * Math.PI / 180;
+        const half = Math.hypot(sourceWidth, sourceHeight) / 2;
+        const gradient = ctx.createLinearGradient(sourceWidth / 2 - Math.cos(angle) * half, sourceHeight / 2 - Math.sin(angle) * half, sourceWidth / 2 + Math.cos(angle) * half, sourceHeight / 2 + Math.sin(angle) * half);
+        background.gradient.stops.slice(0, 12).forEach((stop) => { try { gradient.addColorStop(clampMotion(Number(stop.offset) / 100, 0, 1), stop.color); } catch { /* Ignore invalid stop. */ } });
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, sourceWidth, sourceHeight);
+      } else if (background?.mode === 'image' && background.src) {
+        const image = getCanvasImage(background.src);
+        if (image?.complete && image.naturalWidth > 0) {
+          ctx.globalAlpha = clampMotion(Number(background.opacity ?? 1), 0, 1);
+          if (background.fit === 'contain') {
+            const ratio = Math.min(sourceWidth / image.naturalWidth, sourceHeight / image.naturalHeight);
+            const drawWidth = image.naturalWidth * ratio;
+            const drawHeight = image.naturalHeight * ratio;
+            ctx.drawImage(image, (sourceWidth - drawWidth) / 2, (sourceHeight - drawHeight) / 2, drawWidth, drawHeight);
+          } else if (background.fit === 'stretch') ctx.drawImage(image, 0, 0, sourceWidth, sourceHeight);
+          else {
+            const ratio = Math.max(sourceWidth / image.naturalWidth, sourceHeight / image.naturalHeight);
+            const drawWidth = image.naturalWidth * ratio;
+            const drawHeight = image.naturalHeight * ratio;
+            ctx.drawImage(image, (sourceWidth - drawWidth) / 2, (sourceHeight - drawHeight) / 2, drawWidth, drawHeight);
+          }
+        }
+      } else {
+        ctx.fillStyle = framePalette.background;
+        ctx.fillRect(0, 0, sourceWidth, sourceHeight);
+      }
+      const cycleMs = (Math.max(0.5, transitionDelay) + Math.max(0.2, transitionDuration)) * 1000;
+      const slideTime = clampMotion(progress, 0, 1) * cycleMs;
+      const dynamic = (slotId: string) => ({
+        title: frame.title || title,
+        summary: frame.description || description,
+        topic: frame.topic || '',
+        date: frame.date || '',
+        location: frame.location || '',
+        brand: 'SARI',
+        primary: framePalette.first,
+        secondary: framePalette.second,
+        accent: framePalette.second,
+        foreground: framePalette.foreground,
+        background: framePalette.background,
+      } as Record<string, string>)[slotId];
+      doc.objects.forEach((object) => {
+        if (!object || object.visible === false) return;
+        const type = String(object.type || '').toLowerCase();
+        const left = Number(object.left) || 0;
+        const top = Number(object.top) || 0;
+        const objectWidth = clampMotion(Number(object.width) || 0, 0, 10000);
+        const objectHeight = clampMotion(Number(object.height) || 0, 0, 10000);
+        if ((!objectWidth || !objectHeight) && type !== 'line') return;
+        const baseScaleX = clampMotion(Number(object.scaleX) || 1, 0.01, 20);
+        const baseScaleY = clampMotion(Number(object.scaleY) || 1, 0.01, 20);
+        const motion: CanvasMotionSpec = object.sariMotion || { enter: 'none', exit: 'none', delay: 0, duration: 600, easing: 'ease-out' };
+        const motionDuration = clampMotion(Number(motion.duration) || 600, 100, Math.min(10000, cycleMs));
+        const motionDelay = clampMotion(Number(motion.delay) || 0, 0, Math.max(0, cycleMs - motionDuration));
+        const enterProgress = motion.enter === 'none' ? 1 : clampMotion((slideTime - motionDelay) / motionDuration, 0, 1);
+        const exitStart = Math.max(0, cycleMs - motionDuration);
+        const exiting = motion.exit !== 'none' && slideTime >= exitStart;
+        const effect: CanvasMotionEffect = exiting ? motion.exit : motion.enter;
+        let amount = exiting ? clampMotion((cycleMs - slideTime) / motionDuration, 0, 1) : enterProgress;
+        if (motion.easing === 'ease-in') amount *= amount;
+        else if (motion.easing === 'ease-out') amount = 1 - (1 - amount) * (1 - amount);
+        else if (motion.easing === 'ease-in-out') amount = amount < 0.5 ? 2 * amount * amount : 1 - Math.pow(-2 * amount + 2, 2) / 2;
+        let translateX = 0;
+        let translateY = 0;
+        let animatedScale = 1;
+        let rotation = 0;
+        let alpha = clampMotion(Number(object.opacity ?? 1), 0, 1);
+        if (effect === 'fade') alpha *= amount;
+        if (effect === 'rise') translateY = (exiting ? -1 : 1) * (1 - amount) * sourceHeight * 0.08;
+        if (effect === 'drop') translateY = (exiting ? 1 : -1) * (1 - amount) * sourceHeight * 0.08;
+        if (effect === 'slide-left') translateX = (exiting ? -1 : 1) * (1 - amount) * sourceWidth * 0.16;
+        if (effect === 'slide-right') translateX = (exiting ? 1 : -1) * (1 - amount) * sourceWidth * 0.16;
+        if (effect === 'zoom') animatedScale = 0.72 + amount * 0.28;
+        if (effect === 'rotate') rotation = (exiting ? 1 : -1) * (1 - amount) * 0.4;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (effect === 'blur') ctx.filter = `blur(${(1 - amount) * Math.min(sourceWidth, sourceHeight) * 0.02}px)`;
+        ctx.translate(left + objectWidth * baseScaleX / 2 + translateX, top + objectHeight * baseScaleY / 2 + translateY);
+        ctx.rotate(((Number(object.angle) || 0) * Math.PI / 180) + rotation);
+        ctx.scale(baseScaleX * animatedScale, baseScaleY * animatedScale);
+        const x = -objectWidth / 2;
+        const y = -objectHeight / 2;
+        const slot = String(object.slotId || '');
+        const slotValue = dynamic(slot);
+        if (type === 'image') {
+          const image = slot === 'image' && images[frameIndex] ? images[frameIndex] : getCanvasImage(String(object.src || ''));
+          if (image?.complete && image.naturalWidth > 0) {
+            ctx.beginPath(); ctx.rect(x, y, objectWidth, objectHeight); ctx.clip();
+            if (object.fit === 'cover') {
+              const ratio = Math.max(objectWidth / image.naturalWidth, objectHeight / image.naturalHeight);
+              const dw = image.naturalWidth * ratio; const dh = image.naturalHeight * ratio;
+              ctx.drawImage(image, -dw / 2, -dh / 2, dw, dh);
+            } else ctx.drawImage(image, x, y, objectWidth, objectHeight);
+          }
+        } else if (['textbox', 'i-text', 'text'].includes(type)) {
+          const content = slotValue ?? String(object.text || '');
+          if (content) {
+            const fontSize = clampMotion(Number(object.fontSize) || 24, 8, 400);
+            ctx.font = `${object.fontWeight === 'bold' ? 700 : Number(object.fontWeight) || 400} ${fontSize}px ${object.fontFamily || 'Arial, sans-serif'}`;
+            ctx.textAlign = object.textAlign === 'center' || object.textAlign === 'right' ? object.textAlign : 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = typeof object.fill === 'string' ? object.fill : framePalette.foreground;
+            const rows = content.split(/\r?\n/).slice(0, 30);
+            const lineHeight = clampMotion(Number(object.lineHeight) || 1.16, 0.8, 2.5) * fontSize;
+            const anchor = ctx.textAlign === 'right' ? x + objectWidth : ctx.textAlign === 'center' ? 0 : x;
+            rows.forEach((row, rowIndex) => ctx.fillText(row.slice(0, 500), anchor, y + rowIndex * lineHeight, objectWidth));
+          }
+        } else if (type === 'rect') {
+          ctx.beginPath();
+          const radius = clampMotion(Number(object.rx || object.ry) || 0, 0, Math.min(objectWidth, objectHeight) / 2);
+          if (radius) ctx.roundRect(x, y, objectWidth, objectHeight, radius); else ctx.rect(x, y, objectWidth, objectHeight);
+          ctx.fillStyle = slotValue || (typeof object.fill === 'string' ? object.fill : 'transparent');
+          if (ctx.fillStyle !== 'transparent') ctx.fill();
+          if (typeof object.stroke === 'string' && object.strokeWidth) { ctx.strokeStyle = object.stroke; ctx.lineWidth = Number(object.strokeWidth) || 1; ctx.stroke(); }
+        } else if (type === 'circle' || type === 'ellipse') {
+          ctx.beginPath(); ctx.ellipse(0, 0, objectWidth / 2, objectHeight / 2, 0, 0, Math.PI * 2);
+          ctx.fillStyle = slotValue || (typeof object.fill === 'string' ? object.fill : 'transparent');
+          if (ctx.fillStyle !== 'transparent') ctx.fill();
+          if (typeof object.stroke === 'string' && object.strokeWidth) { ctx.strokeStyle = object.stroke; ctx.lineWidth = Number(object.strokeWidth) || 1; ctx.stroke(); }
+        } else if (type === 'triangle') {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(x + objectWidth, y + objectHeight); ctx.lineTo(x, y + objectHeight); ctx.closePath();
+          ctx.fillStyle = slotValue || (typeof object.fill === 'string' ? object.fill : 'transparent');
+          if (ctx.fillStyle !== 'transparent') ctx.fill();
+        } else if (type === 'polygon' && Array.isArray(object.points) && object.points.length >= 3 && object.points.length <= 1000) {
+          const points = object.points.filter((point) => Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)));
+          if (points.length >= 3) {
+            const minX = Math.min(...points.map((point) => Number(point.x)));
+            const maxX = Math.max(...points.map((point) => Number(point.x)));
+            const minY = Math.min(...points.map((point) => Number(point.y)));
+            const maxY = Math.max(...points.map((point) => Number(point.y)));
+            ctx.beginPath();
+            points.forEach((point, pointIndex) => {
+              const px = x + ((Number(point.x) - minX) / Math.max(1, maxX - minX)) * objectWidth;
+              const py = y + ((Number(point.y) - minY) / Math.max(1, maxY - minY)) * objectHeight;
+              if (pointIndex === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.closePath();
+            ctx.fillStyle = slotValue || (typeof object.fill === 'string' ? object.fill : 'transparent');
+            if (ctx.fillStyle !== 'transparent') ctx.fill();
+            if (typeof object.stroke === 'string' && object.strokeWidth) { ctx.strokeStyle = object.stroke; ctx.lineWidth = Number(object.strokeWidth) || 1; ctx.stroke(); }
+          }
+        } else if (type === 'line') {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + objectWidth, y + objectHeight);
+          ctx.strokeStyle = typeof object.stroke === 'string' ? object.stroke : '#FFFFFF';
+          ctx.lineWidth = clampMotion(Number(object.strokeWidth) || 2, 1, 100); ctx.stroke();
+        }
+        ctx.restore();
+      });
+      ctx.restore();
+      return true;
+    };
     const drawFrame = (ctx: CanvasRenderingContext2D, index: number, time: number, slideProgress = 0, framePalette = palette) => {
       const frame = frames[index] || frames[0];
+      if (canvasDocument && drawCanvasTemplate(ctx, index, frame, slideProgress, framePalette)) return;
       const gradient = ctx.createLinearGradient(0, 0, w, h);
       gradient.addColorStop(0, randomAmbiance ? framePalette.background : gradientStart || framePalette.background);
       gradient.addColorStop(0.52, randomAmbiance ? framePalette.first : gradientMiddle || framePalette.first);
@@ -290,7 +500,7 @@ export default function SocialAnimatedCanvas({
     const render = (now: number) => { drawAt((now - start) / 1000); animation = requestAnimationFrame(render); };
     animation = requestAnimationFrame(render);
     return () => { cancelAnimationFrame(animation); posterRef.current = () => undefined; };
-  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, visualLayout, gradientStart, gradientMiddle, gradientEnd, randomAmbiance, frameThemes, frameTransitions, transitionDelay, transitionDuration]);
+  }, [width, height, frames, frameKey, palette, seconds, transition, title, description, titleEffect, descriptionEffect, exitEffect, template, visualLayout, gradientStart, gradientMiddle, gradientEnd, randomAmbiance, frameThemes, frameTransitions, transitionDelay, transitionDuration, canvasDocument]);
 
   const exportPoster = useCallback(() => {
     const canvas = canvasRef.current;
