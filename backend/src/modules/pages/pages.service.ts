@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { AppCacheService } from '../../common/cache/cache.service';
 import { AuditService } from '../../common/audit/audit.service';
@@ -10,6 +10,7 @@ import { PageEntity } from './entities/page.entity';
 
 @Injectable()
 export class PagesService extends BaseCrudService<PageEntity> {
+  private readonly pagesLogger = new Logger(PagesService.name);
   protected readonly repository: ICrudRepository<PageEntity>;
   protected readonly options: CrudServiceOptions = {
     resource: 'pages',
@@ -66,6 +67,25 @@ export class PagesService extends BaseCrudService<PageEntity> {
       out.publishedAt = new Date().toISOString();
     }
     return out;
+  }
+
+  async logEmptyPublicLocale(locale: string): Promise<void> {
+    try {
+      const [published, draft, archived, activeTotal, totalIncludingDeleted] = await Promise.all([
+        this.repository.count({ locale, status: 'published' }),
+        this.repository.count({ locale, status: 'draft' }),
+        this.repository.count({ locale, status: 'archived' }),
+        this.repository.count({ locale }),
+        this.repository.count({ locale }, true),
+      ]);
+      this.pagesLogger.warn(
+        `public-pages empty locale=${locale} published=${published} draft=${draft} archived=${archived} active=${activeTotal} includingDeleted=${totalIncludingDeleted}`,
+      );
+    } catch (error) {
+      this.pagesLogger.error(
+        `public-pages diagnostics failed locale=${locale} error=${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async findPublishedBySlug(slug: string, locale = 'fr') {

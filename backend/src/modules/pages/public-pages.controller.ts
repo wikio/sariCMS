@@ -13,10 +13,12 @@ export class PublicPagesController {
 
   @Get()
   @ApiOperation({ summary: 'Pages publiées (vitrine)' })
-  list(@Query() query: QueryDto, @Query('locale') locale?: string) {
+  async list(@Query() query: QueryDto, @Query('locale') locale?: string) {
     // Filtre par locale (comme les autres endpoints publics) pour que la vitrine
     // reçoive uniquement les pages de la langue demandée.
-    return this.pages.findAll(publishedQuery(query, locale ? { locale } : {}));
+    const result = await this.pages.findAll(publishedQuery(query, locale ? { locale } : {}));
+    if (locale && result.meta.total === 0) await this.pages.logEmptyPublicLocale(locale);
+    return result;
   }
 
   @Get(':slug')

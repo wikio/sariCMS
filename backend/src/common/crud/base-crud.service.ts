@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -48,6 +49,7 @@ export interface CrudServiceOptions {
 export abstract class BaseCrudService<T extends BaseEntity> {
   protected abstract readonly repository: ICrudRepository<T>;
   protected abstract readonly options: CrudServiceOptions;
+  private readonly translationLinkLogger = new Logger(BaseCrudService.name);
 
   constructor(
     protected readonly cache: AppCacheService,
@@ -102,8 +104,17 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   async update(id: number, dto: Partial<T>, actor?: ActorContext): Promise<unknown> {
     const existing = await this.requireById(id);
     await this.assertUniques(dto, id);
+    const prepared = this.beforeSave(dto, 'update', existing) as Record<string, unknown>;
+    const withGroupId = this.withLegacyId({
+      ...prepared,
+      legacyId: prepared.legacyId ?? existing.legacyId,
+    } as unknown as Partial<T>) as Record<string, unknown>;
+    const linked = await this.withParentId({
+      ...withGroupId,
+      locale: withGroupId.locale ?? existing.locale,
+    } as unknown as Partial<T>);
     const payload = {
-      ...this.beforeSave(dto, 'update', existing),
+      ...linked,
       updatedAt: new Date(),
       updatedBy: actor?.id ?? existing.updatedBy ?? null,
     } as Partial<T>;
@@ -342,8 +353,8 @@ export abstract class BaseCrudService<T extends BaseEntity> {
   }
 
   /**
-   * Garantit un `legacyId` à la création : c'est la clé qui relie les versions
-   * FR / EN / AR d'une même fiche.
+   * Garantit un `legacyId` à la création et au premier enregistrement d'une
+   * ancienne fiche qui n'en a pas encore : c'est la clé qui relie FR / EN / AR.
    *
    * Fournir explicitement le `legacyId` d'une fiche existante crée sa
    * traduction ; sinon un nouveau groupe démarre. Les modules qui gèrent déjà
@@ -356,7 +367,7 @@ export abstract class BaseCrudService<T extends BaseEntity> {
     // déclaration d'intention ; quand le magasin répond, lui, on ne lui demande
     // pas la permission deux fois — et une valeur déjà présente est retirée, parce
     // qu'elle n'a nulle part où être stockée.
-    if (this.options.hasLegacyId === false) return dto;
+    if (this.options.hasLegacyId === false) return this.withoutLegacyId(dto);
     if (this.rejectsLegacyId()) return this.withoutLegacyId(dto);
     if (dto.legacyId) return dto;
     const prefix = this.options.resource.slice(0, 4).replace(/[^a-z0-9]/gi, '') || 'ent';
@@ -375,18 +386,35 @@ export abstract class BaseCrudService<T extends BaseEntity> {
     const data = dto as Record<string, unknown>;
     const legacyId = data.legacyId == null ? '' : String(data.legacyId);
     const locale = String(data.locale ?? 'fr').toLowerCase();
-    if (
-      this.repository.knowsField &&
-      (!this.repository.knowsField('legacyId') ||
-        !this.repository.knowsField('locale') ||
-        !this.repository.knowsField('parentId'))
-    ) {
+    const knowsField = this.repository.knowsField?.bind(this.repository);
+    if (knowsField && (!knowsField('legacyId') || !knowsField('locale') || !knowsField('parentId'))) {
       return dto;
     }
-    if (!legacyId || locale === 'fr' || data.parentId != null) return dto;
+    if (!legacyId || locale === 'fr') return dto;
 
     const defaultRecord = await this.repository.findOne({ legacyId, locale: 'fr' });
-    return defaultRecord ? { ...dto, parentId: defaultRecord.id } : dto;
+    if (!defaultRecord) {
+      this.translationLinkLogger.warn(
+        `translation-link unresolved resource=${this.options.resource} locale=${locale} legacyId=${legacyId} reason=french-parent-not-found`,
+      );
+      return dto;
+    }
+
+    const suppliedParentId = data.parentId == null ? null : Number(data.parentId);
+    if (suppliedParentId !== defaultRecord.id) {
+      if (suppliedParentId !== null) {
+        this.translationLinkLogger.warn(
+          `translation-link corrected resource=${this.options.resource} locale=${locale} legacyId=${legacyId} suppliedParentId=${suppliedParentId} canonicalParentId=${defaultRecord.id}`,
+        );
+      } else {
+        this.translationLinkLogger.log(
+          `translation-link created resource=${this.options.resource} locale=${locale} legacyId=${legacyId} parentId=${defaultRecord.id}`,
+        );
+      }
+      return { ...dto, parentId: defaultRecord.id };
+    }
+
+    return dto;
   }
 
   /**

@@ -11,6 +11,8 @@ export class HeroService extends BaseCrudService<HeroEntity> {
   protected readonly repository: ICrudRepository<HeroEntity>;
   protected readonly options: CrudServiceOptions = {
     resource: 'hero',
+    // La colonne historique legacyId est un entier et les slides se relient par sortOrder.
+    hasLegacyId: false,
     searchFields: ['title', 'subtitle', 'description', 'cta'],
     sortableFields: ['createdAt', 'updatedAt', 'sortOrder', 'title'],
     listFields: ['id', 'title', 'eyebrow', 'subtitle', 'image', 'status', 'locale', 'sortOrder'],

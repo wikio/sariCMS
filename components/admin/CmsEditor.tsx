@@ -27,6 +27,9 @@ type CmsRecord = Record<string, unknown>;
 
 function isLocaleSibling(moduleKey: string, source: CmsRecord, candidate: CmsRecord, locale: string): boolean {
   if (String(candidate.locale ?? '') !== locale) return false;
+  // Les slides hero n'ont pas d'ID de groupe compatible avec les autres modules;
+  // leur ordre est la clé stable entre les langues.
+  if (moduleKey === 'hero') return String(candidate.sortOrder ?? '') === String(source.sortOrder ?? '');
   if (source.legacyId != null && String(source.legacyId) !== '') {
     return String(candidate.legacyId ?? '') === String(source.legacyId);
   }
@@ -46,6 +49,7 @@ function isLocaleSibling(moduleKey: string, source: CmsRecord, candidate: CmsRec
 }
 
 function translationListQuery(moduleKey: string, source: CmsRecord): Record<string, string> {
+  if (moduleKey === 'hero') return { filter: JSON.stringify({ sortOrder: source.sortOrder }) };
   if (source.legacyId != null && String(source.legacyId) !== '') {
     return { filter: JSON.stringify({ legacyId: source.legacyId }) };
   }
@@ -165,8 +169,12 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
           const all = await cmsAdminList<CmsRecord>(mod.resource, translationListQuery(mod.key, row));
           siblings = all.filter((candidate) => candidate.id !== row.id
             && LANGS.some((lang) => isLocaleSibling(mod.key, row, candidate, lang.id)));
-        } catch {
+          console.info(
+            `[cms-editor] translations loaded module=${mod.key} sourceId=${String(row.id)} sourceLocale=${String(row.locale ?? settings.defaultLocale)} legacyId=${String(row.legacyId ?? 'none')} parentId=${String(row.parentId ?? 'none')} candidates=${all.length} siblings=${siblings.length} locales=${siblings.map((item) => String(item.locale ?? '?')).join(',') || 'none'}`,
+          );
+        } catch (error) {
           siblings = [];
+          console.warn(`[cms-editor] translations load failed module=${mod.key} sourceId=${String(row.id)} error=${error instanceof Error ? error.message : String(error)}`);
         }
         setLocalizedRecords(siblings);
 
@@ -331,6 +339,9 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
       persistedPrimaryId = newId || null;
       const sourceRecord: CmsRecord = { ...payload, ...(saved as CmsRecord), id: newId };
       const sourceLocale = String(sourceRecord.locale || settings.defaultLocale);
+      console.info(
+        `[cms-editor] primary saved module=${mod.key} id=${newId} locale=${sourceLocale} status=${String(sourceRecord.status ?? 'unknown')} legacyId=${String(sourceRecord.legacyId ?? 'none')} parentId=${String(sourceRecord.parentId ?? 'none')}`,
+      );
       const savedSiblings: CmsRecord[] = [];
       const syncedOverlays: Record<string, Record<string, unknown>> = {};
 
@@ -355,7 +366,10 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
 
         // Ne pas créer une fiche vide simplement parce que la fiche FR est
         // publiée. Une fiche déjà existante, elle, hérite bien de son statut.
-        if (!sibling && !hasTranslation) continue;
+        if (!sibling && !hasTranslation) {
+          console.info(`[cms-editor] translation skipped module=${mod.key} locale=${lang.id} reason=no-translated-fields`);
+          continue;
+        }
 
         const translatedPatch: CmsRecord = {};
         for (const key of translatedKeys) translatedPatch[key] = overlay[key];
@@ -386,8 +400,13 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
               });
           savedSiblings.push(localized as CmsRecord);
           syncedOverlays[lang.id] = translatedPatch;
+          console.info(
+            `[cms-editor] translation saved module=${mod.key} operation=${sibling ? 'update' : 'create'} locale=${lang.id} id=${String((localized as CmsRecord).id ?? 'unknown')} status=${String((localized as CmsRecord).status ?? localizedStatus)} legacyId=${String((localized as CmsRecord).legacyId ?? sourceRecord.legacyId ?? 'none')} parentId=${String((localized as CmsRecord).parentId ?? 'none')}`,
+          );
         } catch (error) {
-          console.error(`[cms-editor] translated record save failed module=${mod.key} locale=${lang.id}`, error);
+          console.error(
+            `[cms-editor] translation save failed module=${mod.key} operation=${sibling ? 'update' : 'create'} locale=${lang.id} legacyId=${String(sourceRecord.legacyId ?? 'none')} error=${error instanceof Error ? error.message : String(error)}`,
+          );
           throw error;
         }
       }

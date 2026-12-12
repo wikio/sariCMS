@@ -233,6 +233,45 @@ describe('BaseCrudService', () => {
     expect(translated.parentId).toBe(original.id);
   });
 
+  it('rattrape un legacyId manquant sur une fiche source et lie ensuite sa traduction', async () => {
+    const source = (await service.create({
+      title: 'Source historique',
+      status: 'ok',
+      locale: 'fr',
+    } as Partial<Item>)) as Item;
+    delete (repo.items[0] as Record<string, unknown>).legacyId;
+
+    const repaired = (await service.update(source.id, { title: 'Source corrigée' } as Partial<Item>)) as Item;
+    expect(repaired.legacyId).toBeTruthy();
+
+    const translated = (await service.create({
+      title: 'Translated source',
+      status: 'ok',
+      locale: 'en',
+      legacyId: repaired.legacyId,
+    } as Partial<Item>)) as Item & { parentId?: number };
+    expect(translated.parentId).toBe(source.id);
+  });
+
+  it('répare parentId lors de la mise à jour d’une traduction existante', async () => {
+    const original = (await service.create({
+      title: 'Original',
+      status: 'ok',
+      legacyId: 'update-link-1',
+      locale: 'fr',
+    } as Partial<Item>)) as Item;
+    const translated = (await service.create({
+      title: 'Translated',
+      status: 'ok',
+      legacyId: 'update-link-1',
+      locale: 'en',
+    } as Partial<Item>)) as Item & { parentId?: number };
+    delete (repo.items.find((item) => item.id === translated.id) as Record<string, unknown>).parentId;
+
+    const repaired = (await service.update(translated.id, { title: 'Translated updated' } as Partial<Item>)) as Item & { parentId?: number };
+    expect(repaired.parentId).toBe(original.id);
+  });
+
   it('conserve les clés de routage (legacyId, locale) dans les vues list/card', async () => {
     const created = (await service.create({
       title: 'Traduisible',
