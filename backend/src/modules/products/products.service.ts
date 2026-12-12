@@ -74,6 +74,35 @@ export class ProductsService extends BaseCrudService<ProductEntity> {
     return super.create(payload, actor);
   }
 
+  /**
+   * Une archive est globale au produit, pas à la langue affichée dans l'admin.
+   * Les versions FR/EN/AR sont des lignes distinctes reliées par `legacyId`;
+   * archiver seulement la ligne FR laissait donc les traductions visibles dans
+   * le catalogue public de leurs propres langues.
+   */
+  override async update(id: number, dto: Partial<ProductEntity>, actor?: ActorContext): Promise<unknown> {
+    const updated = await super.update(id, dto, actor);
+    if (String(dto.status ?? '').trim().toLowerCase() !== 'archived') return updated;
+
+    const localized = updated as ProductEntity & { parentId?: number | string | null };
+    const legacyId = String(localized?.legacyId ?? '').trim();
+    const rootId = localized.parentId ? Number(localized.parentId) : id;
+    if (!legacyId && (!Number.isFinite(rootId) || this.repository.knowsField?.('parentId') === false)) return updated;
+
+    const siblings = await this.repository.findMany({
+      filters: legacyId
+        ? [{ field: 'legacyId', op: 'eq', value: legacyId }]
+        : [{ field: 'parentId', op: 'eq', value: rootId }],
+      limit: 100,
+    });
+    for (const sibling of siblings.data) {
+      if (sibling.id === id || String(sibling.status ?? '').toLowerCase() === 'archived') continue;
+      // Passer par le CRUD parent conserve audit, updatedAt et invalidation du cache.
+      await super.update(sibling.id, { status: 'archived' } as Partial<ProductEntity>, actor);
+    }
+    return updated;
+  }
+
   protected override beforeSave(
     dto: Partial<ProductEntity>,
     op: 'create' | 'update',

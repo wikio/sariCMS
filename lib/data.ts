@@ -534,54 +534,49 @@ export async function getMenu(locale: string): Promise<Menu> {
 }
 
 export async function getHero(locale: string): Promise<HeroSlide[]> {
-  // Le slider est le premier visuel de la vitrine : le relire depuis l'API à
-  // chaque rendu évite de servir une ancienne image ou un ancien titre après
-  // une modification dans le module Hero. `cmsFetch` utilise déjà cache:no-store.
-  // Si l'API ne répond pas (ou n'a aucune fiche publiée), garder le repli JSON.
-  const rows = await cmsPublicList<Record<string, unknown>>('hero', locale);
-  if (rows.length) return rows.map(mapHero);
-  return loadData(locale, 'hero', []);
+  // Lire la base à chaque rendu : une réponse valide mais vide signifie qu'aucun
+  // slide n'est publié dans cette langue. Ne pas ressortir silencieusement un ancien
+  // JSON local, qui donnait l'impression que les images ne suivaient pas la langue.
+  try {
+    const rows = await cmsPagedList<Record<string, unknown>>(
+      `/public/hero?view=block&locale=${encodeURIComponent(locale)}`,
+      CMS_BROWSE_LIMIT,
+      {},
+    );
+    return rows.map(mapHero);
+  } catch {
+    // Hors ligne seulement : repli sur le fichier de la même langue, jamais un autre.
+    return loadData(locale, 'hero', []);
+  }
 }
 
 export async function getProducts(locale: string): Promise<Product[]> {
-  const cacheKey = `${locale}_products`;
-  const cached = cacheGet(cacheKey);
-  if (cached !== undefined) return cached as Product[];
-
-  let products: Product[] | null = null;
-  try {
-    const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
-    // Une réponse vide de l'API est autoritaire (aucun produit publié) ; le
-    // catalogue JSON ne sert de repli qu'en cas d'indisponibilité réseau.
-    products = rows.map(mapProduct);
-  } catch {
-    // En cas d'indisponibilité API, le catalogue JSON reste un repli hors ligne.
-  }
-  if (products === null) {
-    products = (await loadData<Product[]>(locale, 'products', [])).map((row) => ({ ...row }));
-  }
-  // Défense en profondeur : l'API est censée filtrer aussi, mais le fallback,
-  // un cache ancien ou une réponse publique mal configurée ne doit jamais
-  // exposer un produit explicitement brouillon, archivé ou non publié.
-  return cacheSet(locale, 'products', products.filter((product) => isPublished(product)));
+  // Pas de cache applicatif : archiver une fiche dans une langue doit se voir au
+  // prochain rendu, au lieu de conserver les cartes une trentaine de secondes.
+  const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
+  // L'API publique applique déjà status=published; ce contrôle protège aussi si un
+  // proxy renvoie une ligne non publiée. Une liste vide reste vide, sans JSON ancien.
+  return rows.map(mapProduct).filter((product) => isPublished(product));
 }
 
 export async function getNews(locale: string): Promise<News[]> {
-  const articles = await fromCmsOrJson<News[]>(locale, 'news', [], async () => {
-    // Une valeur choisie dans le studio peut n’apparaître qu’après les 100 premiers articles.
-    // `block` conserve aussi le corps de la fiche : getNews alimente le détail et la liste.
-    const read = (lang: string) => cmsPagedList<Record<string, unknown>>(
-      `/public/news?view=block&locale=${encodeURIComponent(lang)}`, CMS_BROWSE_LIMIT, {},
-    ).catch(() => []);
-    let rows = await read(locale);
-    if (!rows.length && locale !== 'fr') {
-      console.warn(`[getNews] Aucun article trouvé pour locale=${locale}, fallback sur fr`);
-      rows = await read('fr');
-    }
-    return rows.map(mapNews);
-  });
-  // L’API publique filtre déjà les statuts, pas nécessairement le repli JSON.
-  return articles.filter(isPublished);
+  // Les actualités et leurs images sont des fiches localisées indépendamment.
+  // Une liste EN/AR vide ne doit pas être remplacée par les fiches FR (ni leurs
+  // images), ce qui faisait paraître les traductions obsolètes après le changement
+  // de langue. Le cache est volontairement contourné pour montrer les changements
+  // du CMS au prochain rendu.
+  try {
+    const rows = await cmsPagedList<Record<string, unknown>>(
+      `/public/news?view=block&locale=${encodeURIComponent(locale)}`,
+      CMS_BROWSE_LIMIT,
+      {},
+    );
+    return rows.map(mapNews).filter(isPublished);
+  } catch {
+    // Repli hors ligne dans la même langue, jamais sur la copie française.
+    const local = await loadData<News[]>(locale, 'news', []);
+    return local.filter(isPublished);
+  }
 }
 
 /**
@@ -997,18 +992,10 @@ export async function getEventById(locale: string, id: number | string): Promise
 }
 
 export async function getNewsById(locale: string, id: number | string): Promise<News | null> {
-  // Essayer d'abord dans la langue demandée
-  let remote = await cmsPublicOne<Record<string, unknown>>('news', String(id), locale);
-  
-  // Fallback sur le français si non trouvé et locale != 'fr'
-  if (!remote && locale !== 'fr') {
-    console.warn(`[getNewsById] Article ${id} non trouvé pour locale=${locale}, fallback sur fr`);
-    remote = await cmsPublicOne<Record<string, unknown>>('news', String(id), 'fr');
-  }
-  
+  // Ne pas afficher un article FR (et son image) sous une URL EN/AR quand la
+  // traduction n'existe pas : la fiche doit réellement exister dans la langue.
+  const remote = await cmsPublicOne<Record<string, unknown>>('news', String(id), locale);
   if (remote) return mapNews(remote);
-  
-  // Fallback sur la recherche locale
   const news = await getNews(locale);
   return findByRouteKey(news, String(id));
 }

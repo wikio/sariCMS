@@ -11,6 +11,7 @@ interface Deps {
   created: jest.Mock;
   findOne: jest.Mock;
   findMany: jest.Mock;
+  findById: jest.Mock;
   reserve: jest.Mock;
   alignFloor: jest.Mock;
   service: ProductsService;
@@ -32,9 +33,19 @@ function makeDeps(opts: {
   existingSkus?: string[];
   doc?: Record<string, unknown> | null;
   from?: number;
+  records?: ProductEntity[];
 } = {}): Deps {
   const taken = new Set(opts.taken ?? []);
+  const records = new Map((opts.records ?? []).map((record) => [record.id, { ...record }]));
   const created = jest.fn(async (d: Partial<ProductEntity>) => ({ id: 1, ...d }) as ProductEntity);
+  const findById = jest.fn(async (id: number) => records.get(id) || null);
+  const update = jest.fn(async (id: number, patch: Partial<ProductEntity>) => {
+    const existing = records.get(id);
+    if (!existing) throw new Error('not found');
+    const updated = { ...existing, ...patch } as ProductEntity;
+    records.set(id, updated);
+    return updated;
+  });
   let next = opts.from ?? 1;
   // Comme le vrai compteur : le plancher calculé sur l'existant gagne, et chaque
   // réservation consomme.
@@ -44,16 +55,21 @@ function makeDeps(opts: {
     return mine;
   });
   const alignFloor = jest.fn(async () => undefined);
-  const findMany = jest.fn(async () => ({
-    data: (opts.existingSkus ?? []).map((sku) => ({ sku })) as ProductEntity[],
-    meta: { total: (opts.existingSkus ?? []).length, page: 1, limit: 200, totalPages: 1 },
-  }));
+  const findMany = jest.fn(async (query?: { filters?: Array<{ field: string; value: unknown }> }) => {
+    const legacy = query?.filters?.find((filter) => filter.field === 'legacyId')?.value;
+    const data = legacy !== undefined
+      ? [...records.values()].filter((record) => String(record.legacyId) === String(legacy))
+      : (opts.existingSkus ?? []).map((sku) => ({ sku })) as ProductEntity[];
+    return { data, meta: { total: data.length, page: 1, limit: 200, totalPages: 1 } };
+  });
   const findOne = jest.fn(async (where: Record<string, unknown>) =>
     taken.has(String(where.sku)) ? ({ id: 99, sku: where.sku } as ProductEntity) : null,
   );
   const repo = {
     collection: 'products',
     create: created,
+    findById,
+    update,
     findOne,
     findMany,
   } as unknown as ICrudRepository<ProductEntity>;
@@ -66,7 +82,7 @@ function makeDeps(opts: {
     skuSeq as never,
     docs as never,
   );
-  return { created, findOne, findMany, reserve, alignFloor, service };
+  return { created, findOne, findMany, findById, reserve, alignFloor, service };
 }
 
 describe('ProductsService', () => {
@@ -143,6 +159,27 @@ describe('ProductsService', () => {
     const { service, findOne } = makeDeps({ taken: [`SARI-WPRO${yy}-00001`] });
     await service.create({ name: 'Saturimètre' } as Partial<ProductEntity>);
     expect(findOne).toHaveBeenCalledWith({ sku: `SARI-WPRO${yy}-00001` }, true);
+  });
+
+  it('archives aussi les traductions liées du produit dans les autres langues', async () => {
+    const makeRecord = (id: number, locale: string, status: string) => ({
+      id, locale, status, legacyId: 'product-group-1', name: 'Équipement', slug: `equipement-${id}`, inStock: true,
+      createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
+    }) as ProductEntity;
+    const { service, findById } = makeDeps({ records: [
+      makeRecord(1, 'fr', 'published'),
+      makeRecord(2, 'en', 'published'),
+      makeRecord(3, 'ar', 'draft'),
+    ] });
+
+    await service.update(1, { status: 'archived' });
+
+    const rows = await Promise.all([1, 2, 3].map((id) => findById(id)));
+    await expect(Promise.all(rows)).resolves.toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 1, status: 'archived' }),
+      expect.objectContaining({ id: 2, status: 'archived' }),
+      expect.objectContaining({ id: 3, status: 'archived' }),
+    ]));
   });
 
   it('refuse d’inventer une référence plutôt que de boucler sans fin', async () => {
