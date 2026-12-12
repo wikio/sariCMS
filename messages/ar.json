@@ -2007,7 +2007,7 @@
       "duplicateImpossible": "تعذّر التكرار",
       "confirmTrash": "نقل هذه البطاقة إلى سلة المهملات؟",
       "copySuffix": "(نسخة)",
-      "translationBanner": "تم تحميل نموذج {lang}: {count} حقل(حقول) مترجم بالفعل، والباقي فارغ. تظهر ملاحظة الأصل ({origin}) أسفل كل حقل.",
+      "translationBanner": "ترجمة {lang}: {count} حقول مترجمة. يحفظ زر «حفظ» كل ترجمة كسجل CMS بلغتها، وتتبع حالتها حالة السجل الأساسي ({origin}).",
       "replaceInTranslation": "استبدال في هذه الترجمة",
       "defaultLocale": "افتراضي",
       "contentPlaceholder": "اكتب المحتوى التفصيلي…",

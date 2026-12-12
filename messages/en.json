@@ -2007,7 +2007,7 @@
       "duplicateImpossible": "Unable to duplicate",
       "confirmTrash": "Move this record to trash?",
       "copySuffix": "(copy)",
-      "translationBanner": "{lang} form loaded: {count} field(s) already translated, others are empty. An origin note ({origin}) appears under each field.",
+      "translationBanner": "{lang} translation: {count} translated field(s). Use Save to store each translation as a CMS record in its language; its status follows the main record ({origin}).",
       "replaceInTranslation": "Replace in this translation",
       "defaultLocale": "default",
       "contentPlaceholder": "Write the detailed content…",

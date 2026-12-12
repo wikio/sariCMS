@@ -23,9 +23,49 @@ const LANGS = [
   { id: 'ar', label: 'AR' },
 ];
 
+type CmsRecord = Record<string, unknown>;
+
+function isLocaleSibling(moduleKey: string, source: CmsRecord, candidate: CmsRecord, locale: string): boolean {
+  if (String(candidate.locale ?? '') !== locale) return false;
+  if (source.legacyId != null && String(source.legacyId) !== '') {
+    return String(candidate.legacyId ?? '') === String(source.legacyId);
+  }
+  if (moduleKey === 'pages' && String(source.kind ?? '') === 'about') {
+    return String(candidate.kind ?? '') === 'about';
+  }
+  if (moduleKey === 'legal') {
+    return String(candidate.kind ?? '') === 'legal'
+      && String(candidate.category ?? '') === String(source.category ?? '');
+  }
+  if (moduleKey === 'menus') return String(candidate.location ?? '') === String(source.location ?? '');
+  if (moduleKey === 'hero') return String(candidate.sortOrder ?? '') === String(source.sortOrder ?? '');
+  if (source.slug != null && String(source.slug) !== '') {
+    return String(candidate.slug ?? '') === String(source.slug);
+  }
+  return false;
+}
+
+function translationListQuery(moduleKey: string, source: CmsRecord): Record<string, string> {
+  if (source.legacyId != null && String(source.legacyId) !== '') {
+    return { filter: JSON.stringify({ legacyId: source.legacyId }) };
+  }
+  if (moduleKey === 'pages' && String(source.kind ?? '') === 'about') {
+    return { filter: JSON.stringify({ kind: 'about' }) };
+  }
+  if (moduleKey === 'legal') {
+    return { filter: JSON.stringify({ kind: 'legal', category: source.category }) };
+  }
+  if (moduleKey === 'menus') return { filter: JSON.stringify({ location: source.location }) };
+  if (moduleKey === 'hero') return { filter: JSON.stringify({ sortOrder: source.sortOrder }) };
+  if (source.slug != null && String(source.slug) !== '') {
+    return { filter: JSON.stringify({ slug: source.slug }) };
+  }
+  return {};
+}
+
 export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
   const locale = useLocale();
-  const messages = useMessages() as Record<string, any>;
+  const messages = useMessages() as Record<string, unknown>;
   const tEditor = useTranslations('admin.editor');
   const tTitles = useTranslations('admin.titles');
   const tFields = useTranslations('admin.careersFields');
@@ -54,7 +94,8 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
     'Connexion obligatoire': 'applyRequired',
   };
   const translateOptionLabel = (fieldKey: string, value: string, label: string) => {
-    const editorDict = messages?.admin?.editor;
+    const adminMessages = messages.admin as Record<string, unknown> | undefined;
+    const editorDict = adminMessages?.editor as Record<string, unknown> | undefined;
     if (editorDict && typeof editorDict === 'object') {
       const specificKey = `option_${fieldKey}_${value}`;
       if (typeof editorDict[specificKey] === 'string' && editorDict[specificKey]) return editorDict[specificKey];
@@ -80,20 +121,23 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
       ...(ph !== undefined ? { placeholder: ph } : {}),
       ...(nextOptions ? { options: nextOptions } : {}),
     };
-  }), [mod.fields, messages, labels]);
+  }), [mod.fields, messages, labels, translateOptionLabel]);
 
   const router = useRouter();
   const params = useSearchParams();
   const consult = params.get('consult') === '1';
   const { showToast } = useToast();
   const settings = loadAdminSettings();
-  const [record, setRecord] = useState<Record<string, unknown> | null>(null);
+  const [record, setRecord] = useState<Record<string, unknown> | null>(() =>
+    id === 'new' ? { ...mod.defaults, locale: settings.defaultLocale } : null,
+  );
   const [loading, setLoading] = useState(id !== 'new');
   const [saving, setSaving] = useState(false);
   const [slugLocked, setSlugLocked] = useState(false);
   const [tab, setTab] = useState(settings.defaultLocale);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [overlays, setOverlays] = useState<Record<string, Record<string, unknown>>>({});
+  const [localizedRecords, setLocalizedRecords] = useState<CmsRecord[]>([]);
 
   const transKeys = useMemo(
     () => mod.fields.filter((f) => isTranslatableField(f.kind, f.i18n)).map((f) => f.key),
@@ -101,10 +145,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
   );
 
   useEffect(() => {
-    if (id === 'new') {
-      setRecord({ ...mod.defaults, locale: settings.defaultLocale });
-      return;
-    }
+    if (id === 'new') return;
     (async () => {
       try {
         const row = await cmsAdminFetch<Record<string, unknown>>(`/${mod.resource}/${id}?view=block`);
@@ -117,34 +158,31 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
         setRecord(row);
         setSlugLocked(Boolean(row.slug));
 
-        // Récupère les versions traduites (fiches sœurs) de la même fiche.
-        const translatableKeys = mod.fields.filter((f) => isTranslatableField(f.kind, f.i18n)).map((f) => f.key);
-        const linkKeys: Array<keyof Record<string, unknown>> = ['legacyId', 'slug'];
-        let siblings: Record<string, unknown>[] = [];
+        // Les variantes de langue sont de vraies fiches CMS, reliées par
+        // legacyId (ou par la clé stable du module quand il n'existe pas).
+        let siblings: CmsRecord[] = [];
         try {
-          const all = await cmsAdminList<Record<string, unknown>>(mod.resource, {});
-          const linkKey = linkKeys.find((k) => row[k] != null && String(row[k]) !== '');
-          if (linkKey) {
-            const ref = String(row[linkKey]);
-            siblings = all.filter((r) => r.id !== row.id && String(r[linkKey]) === ref);
-          }
+          const all = await cmsAdminList<CmsRecord>(mod.resource, translationListQuery(mod.key, row));
+          siblings = all.filter((candidate) => candidate.id !== row.id
+            && LANGS.some((lang) => isLocaleSibling(mod.key, row, candidate, lang.id)));
         } catch {
           siblings = [];
         }
+        setLocalizedRecords(siblings);
 
         const next: Record<string, Record<string, unknown>> = {};
+        const translatableKeys = mod.fields.filter((f) => isTranslatableField(f.kind, f.i18n)).map((f) => f.key);
         for (const lang of LANGS) {
-          const saved = loadFicheLocale(mod.resource, String(row.id), lang.id);
-          const sibling = siblings.find((s) => String(s.locale ?? '') === lang.id);
-          const merged: Record<string, unknown> = {};
+          const sibling = siblings.find((candidate) => isLocaleSibling(mod.key, row, candidate, lang.id));
+          const translated: Record<string, unknown> = lang.id === String(row.locale ?? '')
+            ? {}
+            : loadFicheLocale(mod.resource, String(row.id), lang.id);
           if (sibling && lang.id !== String(row.locale ?? '')) {
-            for (const k of translatableKeys) {
-              if (sibling[k] !== undefined && sibling[k] !== null && String(sibling[k]) !== '') {
-                merged[k] = sibling[k];
-              }
+            for (const key of translatableKeys) {
+              if (sibling[key] !== undefined && sibling[key] !== null) translated[key] = sibling[key];
             }
           }
-          next[lang.id] = { ...merged, ...saved };
+          next[lang.id] = translated;
         }
         setOverlays(next);
       } catch (err) {
@@ -247,6 +285,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
       return;
     }
     setSaving(true);
+    let persistedPrimaryId: string | null = null;
     try {
       const payload: Record<string, unknown> = { ...record, locale: record.locale || settings.defaultLocale };
       
@@ -285,29 +324,86 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
         // publiant la même référence, la base sans contrainte d'unicité pour le
         // refuser. `pick()` écarte de toute façon une chaîne vide pour `sku`.
       }
-      const saved = id === 'new' || !record.id
-        ? await cmsAdminCreate(mod.resource, payload)
-        : await cmsAdminUpdate(mod.resource, String(record.id), payload);
+      const saved = await (id === 'new' || !record.id
+        ? cmsAdminCreate(mod.resource, payload)
+        : cmsAdminUpdate(mod.resource, String(record.id), payload));
       const newId = String((saved as { id?: string }).id || record.id);
-      if (newId) {
-        for (const [lang, fields] of Object.entries(overlays)) {
-          // Générer automatiquement le slug dans les traductions s'il est vide
-          const slugField = mod.fields.find((f) => f.kind === 'slug');
-          if (slugField && !String(fields[slugField.key] || '').trim()) {
-            const sourceField = slugField.slugFrom || 'title';
-            const sourceValue = String(fields[sourceField] || '');
-            if (sourceValue.trim()) {
-              fields[slugField.key] = slugify(sourceValue);
-            }
-          }
-          
-          saveFicheLocale(mod.resource, newId, lang, fields);
+      persistedPrimaryId = newId || null;
+      const sourceRecord: CmsRecord = { ...payload, ...(saved as CmsRecord), id: newId };
+      const sourceLocale = String(sourceRecord.locale || settings.defaultLocale);
+      const savedSiblings: CmsRecord[] = [];
+      const syncedOverlays: Record<string, Record<string, unknown>> = {};
+
+      // Une seule action « Enregistrer » publie la fiche de base et écrit aussi
+      // ses traductions en fiches de la base, une par locale. Les anciens champs
+      // localStorage servent seulement de migration au premier enregistrement.
+      for (const lang of LANGS) {
+        if (lang.id === sourceLocale) continue;
+        const overlay = overlays[lang.id] || {};
+        const sibling = localizedRecords.find((candidate) =>
+          isLocaleSibling(mod.key, sourceRecord, candidate, lang.id),
+        );
+        const imageKeys = mod.fields
+          .filter((field) => field.kind === 'image' && overlay[`${field.key}Keep`] === 'replace')
+          .map((field) => field.key);
+        const translatedKeys = [...new Set([...transKeys, ...imageKeys])]
+          .filter((key) => Object.prototype.hasOwnProperty.call(overlay, key));
+        const hasTranslation = translatedKeys.some((key) => {
+          const value = overlay[key];
+          return value !== undefined && value !== null && (typeof value !== 'string' || value.trim() !== '');
+        });
+
+        // Ne pas créer une fiche vide simplement parce que la fiche FR est
+        // publiée. Une fiche déjà existante, elle, hérite bien de son statut.
+        if (!sibling && !hasTranslation) continue;
+
+        const translatedPatch: CmsRecord = {};
+        for (const key of translatedKeys) translatedPatch[key] = overlay[key];
+        const localizedStatus = sourceRecord.status ?? 'draft';
+        try {
+          const localized = sibling
+            ? await cmsAdminUpdate(mod.resource, String(sibling.id), {
+                ...translatedPatch,
+                locale: lang.id,
+                status: localizedStatus,
+              })
+            : await cmsAdminCreate(mod.resource, {
+                ...sourceRecord,
+                ...translatedPatch,
+                id: undefined,
+                locale: lang.id,
+                status: localizedStatus,
+                // Les références produits sont uniques : la version traduite
+                // reçoit sa propre référence attribuée par le serveur.
+                ...(mod.key === 'products' ? { sku: undefined } : {}),
+              });
+          savedSiblings.push(localized as CmsRecord);
+          syncedOverlays[lang.id] = translatedPatch;
+        } catch (error) {
+          console.error(`[cms-editor] translated record save failed module=${mod.key} locale=${lang.id}`, error);
+          throw error;
         }
+      }
+
+      if (savedSiblings.length) {
+        setLocalizedRecords((previous) => [
+          ...previous.filter((item) => !savedSiblings.some((savedItem) => String(savedItem.id) === String(item.id))),
+          ...savedSiblings,
+        ]);
+        setOverlays((previous) => ({ ...previous, ...syncedOverlays }));
       }
       showToast(tEditor('recordSaved'), 'success');
       if (id === 'new') router.replace(`/${locale}/admin/${mod.path}/${newId}`);
       else setRecord(saved as Record<string, unknown>);
     } catch (err) {
+      // Si la fiche principale a été créée mais qu'une traduction échoue, garder
+      // les saisies en local pour reprise, puis rouvrir la fiche persistée.
+      if (id === 'new' && persistedPrimaryId) {
+        for (const [lang, fields] of Object.entries(overlays)) {
+          saveFicheLocale(mod.resource, persistedPrimaryId, lang, fields);
+        }
+        router.replace(`/${locale}/admin/${mod.path}/${persistedPrimaryId}`);
+      }
       showToast(err instanceof CmsError ? err.message : tEditor('saveImpossible'), 'error');
     } finally {
       setSaving(false);

@@ -19,19 +19,6 @@
   "exportButton": "تنزيل التصدير",
   "loadingData": "جارٍ تحميل البيانات…",
   "rowCount": "{filtered} صف للتصدير من أصل {loaded} تم تحميلها.",
-  "modules": {
-    "news": "الأخبار",
-    "events": "الفعاليات",
-    "pages": "الصفحات",
-    "careers": "الوظائف",
-    "authors": "المؤلفون",
-    "testimonials": "الشهادات",
-    "services": "الخدمات",
-    "solutions": "الحلول",
-    "partners": "الشركاء",
-    "products": "المنتجات",
-    "hero": "شرائح الواجهة"
-  },
   "selectAllFields": "تحديد جميع الحقول",
   "clearFields": "إلغاء تحديد جميع الحقول"
 }

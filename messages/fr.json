@@ -2007,7 +2007,7 @@
       "duplicateImpossible": "Duplication impossible",
       "confirmTrash": "Déplacer cette fiche dans la corbeille ?",
       "copySuffix": "(copie)",
-      "translationBanner": "Formulaire {lang} rechargé : {count} champ(s) déjà traduit(s), les autres sont vides. Une note d’origine ({origin}) apparaît sous chaque champ.",
+      "translationBanner": "Formulaire {lang} : {count} champ(s) traduit(s). Les traductions sont enregistrées dans les fiches CMS par langue avec le bouton Enregistrer; leur statut suit celui de la fiche principale ({origin}).",
       "replaceInTranslation": "Remplacer dans cette traduction",
       "defaultLocale": "défaut",
       "contentPlaceholder": "Rédigez le contenu détaillé…",

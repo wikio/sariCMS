@@ -19,19 +19,6 @@
   "exportButton": "Download export",
   "loadingData": "Loading data…",
   "rowCount": "{filtered} row(s) to export from {loaded} loaded.",
-  "modules": {
-    "news": "News",
-    "events": "Events",
-    "pages": "Pages",
-    "careers": "Careers",
-    "authors": "Authors",
-    "testimonials": "Testimonials",
-    "services": "Services",
-    "solutions": "Solutions",
-    "partners": "Partners",
-    "products": "Products",
-    "hero": "Hero slides"
-  },
   "selectAllFields": "Select all fields",
   "clearFields": "Clear all fields"
 }

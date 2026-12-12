@@ -29,23 +29,5 @@
   "applyResult": "Application result",
   "previewReady": "Preview completed. Review the report below before deciding to apply it.",
   "noOutput": "No details returned.",
-  "jobFailed": "The operation failed (exit code {code}).",
-  "states": {
-    "running": "Running",
-    "completed": "Completed",
-    "failed": "Failed"
-  },
-  "modules": {
-    "news": "News",
-    "events": "Events",
-    "pages": "Pages",
-    "careers": "Careers",
-    "authors": "Authors",
-    "testimonials": "Testimonials",
-    "services": "Services",
-    "solutions": "Solutions",
-    "partners": "Partners",
-    "products": "Products",
-    "hero": "Hero slides"
-  }
+  "jobFailed": "The operation failed (exit code {code})."
 }

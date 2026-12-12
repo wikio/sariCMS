@@ -29,23 +29,5 @@
   "applyResult": "نتيجة التطبيق",
   "previewReady": "اكتملت المعاينة. راجع التقرير أدناه قبل التطبيق.",
   "noOutput": "لم يتم إرجاع تفاصيل.",
-  "jobFailed": "فشلت العملية (رمز الخروج {code}).",
-  "states": {
-    "running": "جارٍ التنفيذ",
-    "completed": "مكتمل",
-    "failed": "فشل"
-  },
-  "modules": {
-    "news": "الأخبار",
-    "events": "الفعاليات",
-    "pages": "الصفحات",
-    "careers": "الوظائف",
-    "authors": "المؤلفون",
-    "testimonials": "الشهادات",
-    "services": "الخدمات",
-    "solutions": "الحلول",
-    "partners": "الشركاء",
-    "products": "المنتجات",
-    "hero": "شرائح الواجهة"
-  }
+  "jobFailed": "فشلت العملية (رمز الخروج {code})."
 }

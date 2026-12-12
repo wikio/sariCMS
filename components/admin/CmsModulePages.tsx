@@ -17,7 +17,7 @@ export function ModuleEditPage({ moduleKey, id }: { moduleKey: string; id: strin
   if (!mod) return <div className="ad-card p-8">Module not found</div>;
   return (
     <Suspense fallback={<div className="ad-card"><PixelGridLoader label="..." /></div>}>
-      <CmsEditor mod={mod} id={id} />
+      <CmsEditor key={`${moduleKey}:${id}`} mod={mod} id={id} />
     </Suspense>
   );
 }

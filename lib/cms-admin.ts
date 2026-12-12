@@ -31,7 +31,7 @@ export const WRITABLE_FIELDS: Record<string, string[]> = {
   products: [
     'name', 'slug', 'locale', 'category', 'sku', 'price', 'shortDesc', 'fullDesc',
     'image', 'gallery', 'inStock', 'stockQty', 'stockFinal', 'currency', 'deliveryTime', 'features', 'specs', 'options',
-    'catalogPdf', 'status', 'sortOrder',
+    'catalogPdf', 'status', 'sortOrder', 'legacyId', 'parentId',
   ],
   services: ['title', 'slug', 'locale', 'icon', 'color', 'image', 'shortDesc', 'fullDesc', 'features', 'faq', 'sortOrder', 'status', 'legacyId', 'parentId', 'isDefault'],
   careers: [

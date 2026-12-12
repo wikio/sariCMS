@@ -19,19 +19,6 @@
   "exportButton": "Télécharger l’export",
   "loadingData": "Chargement des données…",
   "rowCount": "{filtered} ligne(s) à exporter sur {loaded} chargée(s).",
-  "modules": {
-    "news": "Articles",
-    "events": "Événements",
-    "pages": "Pages",
-    "careers": "Offres d’emploi",
-    "authors": "Auteurs",
-    "testimonials": "Témoignages",
-    "services": "Services",
-    "solutions": "Solutions",
-    "partners": "Partenaires",
-    "products": "Produits",
-    "hero": "Diaporama"
-  },
   "selectAllFields": "Tout sélectionner",
   "clearFields": "Tout désélectionner"
 }

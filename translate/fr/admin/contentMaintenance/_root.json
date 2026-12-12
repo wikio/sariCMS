@@ -29,23 +29,5 @@
   "applyResult": "Résultat de l’application",
   "previewReady": "Aperçu terminé. Vérifiez le rapport ci-dessous avant de décider d’appliquer.",
   "noOutput": "Aucun détail renvoyé.",
-  "jobFailed": "L’opération a échoué (code {code}).",
-  "states": {
-    "running": "En cours",
-    "completed": "Terminé",
-    "failed": "Échec"
-  },
-  "modules": {
-    "news": "Articles",
-    "events": "Événements",
-    "pages": "Pages",
-    "careers": "Offres d’emploi",
-    "authors": "Auteurs",
-    "testimonials": "Témoignages",
-    "services": "Services",
-    "solutions": "Solutions",
-    "partners": "Partenaires",
-    "products": "Produits",
-    "hero": "Diaporama"
-  }
+  "jobFailed": "L’opération a échoué (code {code})."
 }
