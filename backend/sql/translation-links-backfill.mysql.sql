@@ -3,7 +3,8 @@
 --   1. sauvegarder la base ;
 --   2. depuis backend/, exécuter `npm run db:schema-fix` pour ajouter les colonnes absentes ;
 --   3. exécuter ce fichier une seule fois (les UPDATE sont rejouables).
--- Ce fichier ne modifie ni les textes, ni les slugs, ni les statuts.
+-- Le rattrapage archive aussi les traductions EN/AR des produits et carrières
+-- dont la fiche française est déjà archivée; il ne modifie ni textes ni slugs.
 
 START TRANSACTION;
 
@@ -69,7 +70,7 @@ INNER JOIN `products` AS parent
   AND parent.`locale` = 'fr'
   AND child.`locale` <> 'fr'
 SET child.`parentId` = parent.`id`
-WHERE child.`parentId` IS NULL OR child.`parentId` <> parent.`id`;
+WHERE child.`parentId` IS NULL;
 
 UPDATE `services` AS child
 INNER JOIN `services` AS parent
@@ -93,7 +94,7 @@ INNER JOIN `careers` AS parent
   AND parent.`locale` = 'fr'
   AND child.`locale` <> 'fr'
 SET child.`parentId` = parent.`id`
-WHERE child.`parentId` IS NULL OR child.`parentId` <> parent.`id`;
+WHERE child.`parentId` IS NULL;
 
 UPDATE `solutions` AS child
 INNER JOIN `solutions` AS parent
@@ -118,5 +119,39 @@ INNER JOIN `authors` AS parent
   AND child.`locale` <> 'fr'
 SET child.`parentId` = parent.`id`
 WHERE child.`parentId` IS NULL OR child.`parentId` <> parent.`id`;
+
+-- L'archive française est l'état canonique du catalogue : masquer aussi les
+-- variantes EN/AR déjà publiées, y compris celles reliées seulement par parentId.
+UPDATE `products` AS child
+INNER JOIN `products` AS parent
+  ON parent.`legacyId` = child.`legacyId`
+  AND parent.`locale` = 'fr'
+  AND child.`locale` <> 'fr'
+SET child.`status` = 'archived'
+WHERE parent.`status` = 'archived' AND child.`status` <> 'archived';
+
+UPDATE `products` AS child
+INNER JOIN `products` AS parent
+  ON child.`parentId` = parent.`id`
+  AND parent.`locale` = 'fr'
+  AND child.`locale` <> 'fr'
+SET child.`status` = 'archived'
+WHERE parent.`status` = 'archived' AND child.`status` <> 'archived';
+
+UPDATE `careers` AS child
+INNER JOIN `careers` AS parent
+  ON parent.`legacyId` = child.`legacyId`
+  AND parent.`locale` = 'fr'
+  AND child.`locale` <> 'fr'
+SET child.`status` = 'archived'
+WHERE parent.`status` = 'archived' AND child.`status` <> 'archived';
+
+UPDATE `careers` AS child
+INNER JOIN `careers` AS parent
+  ON child.`parentId` = parent.`id`
+  AND parent.`locale` = 'fr'
+  AND child.`locale` <> 'fr'
+SET child.`status` = 'archived'
+WHERE parent.`status` = 'archived' AND child.`status` <> 'archived';
 
 COMMIT;

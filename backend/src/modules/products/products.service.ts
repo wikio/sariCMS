@@ -87,19 +87,40 @@ export class ProductsService extends BaseCrudService<ProductEntity> {
     const localized = updated as ProductEntity & { parentId?: number | string | null };
     const legacyId = String(localized?.legacyId ?? '').trim();
     const rootId = localized.parentId ? Number(localized.parentId) : id;
-    if (!legacyId && (!Number.isFinite(rootId) || this.repository.knowsField?.('parentId') === false)) return updated;
+    const siblings = new Map<number, ProductEntity>();
+    const knowsParent = this.repository.knowsField?.('parentId') !== false;
 
-    const siblings = await this.repository.findMany({
-      filters: legacyId
-        ? [{ field: 'legacyId', op: 'eq', value: legacyId }]
-        : [{ field: 'parentId', op: 'eq', value: rootId }],
-      limit: 100,
-    });
-    for (const sibling of siblings.data) {
+    // Chercher par les deux clés : des fiches historiques peuvent avoir un
+    // legacyId différent tout en pointant correctement vers le parent français.
+    const lookups = [];
+    if (legacyId) {
+      lookups.push(this.repository.findMany({
+        filters: [{ field: 'legacyId', op: 'eq', value: legacyId }],
+        limit: 100,
+      }));
+    }
+    if (knowsParent && Number.isFinite(rootId)) {
+      lookups.push(this.repository.findMany({
+        filters: [{ field: 'parentId', op: 'eq', value: rootId }],
+        limit: 100,
+      }));
+      const root = await this.repository.findById(rootId);
+      if (root) siblings.set(root.id, root);
+    }
+    for (const result of await Promise.all(lookups)) {
+      for (const sibling of result.data) siblings.set(sibling.id, sibling);
+    }
+
+    const archivedLocales: string[] = [];
+    for (const sibling of siblings.values()) {
       if (sibling.id === id || String(sibling.status ?? '').toLowerCase() === 'archived') continue;
       // Passer par le CRUD parent conserve audit, updatedAt et invalidation du cache.
       await super.update(sibling.id, { status: 'archived' } as Partial<ProductEntity>, actor);
+      archivedLocales.push(String(sibling.locale ?? 'unknown'));
     }
+    this.logger.log(
+      `archive-translation-sync resource=products sourceId=${id} rootId=${rootId} legacyId=${legacyId || 'none'} siblings=${siblings.size} updated=${archivedLocales.length} locales=${archivedLocales.join(',') || 'none'}`,
+    );
     return updated;
   }
 

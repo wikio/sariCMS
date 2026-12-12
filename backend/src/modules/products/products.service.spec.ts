@@ -56,10 +56,12 @@ function makeDeps(opts: {
   });
   const alignFloor = jest.fn(async () => undefined);
   const findMany = jest.fn(async (query?: { filters?: Array<{ field: string; value: unknown }> }) => {
-    const legacy = query?.filters?.find((filter) => filter.field === 'legacyId')?.value;
-    const data = legacy !== undefined
-      ? [...records.values()].filter((record) => String(record.legacyId) === String(legacy))
-      : (opts.existingSkus ?? []).map((sku) => ({ sku })) as ProductEntity[];
+    const filter = query?.filters?.[0];
+    const data = filter?.field === 'legacyId'
+      ? [...records.values()].filter((record) => String(record.legacyId) === String(filter.value))
+      : filter?.field === 'parentId'
+        ? [...records.values()].filter((record) => String(record.parentId) === String(filter.value))
+        : (opts.existingSkus ?? []).map((sku) => ({ sku })) as ProductEntity[];
     return { data, meta: { total: data.length, page: 1, limit: 200, totalPages: 1 } };
   });
   const findOne = jest.fn(async (where: Record<string, unknown>) =>
@@ -162,14 +164,14 @@ describe('ProductsService', () => {
   });
 
   it('archives aussi les traductions liées du produit dans les autres langues', async () => {
-    const makeRecord = (id: number, locale: string, status: string) => ({
-      id, locale, status, legacyId: 'product-group-1', name: 'Équipement', slug: `equipement-${id}`, inStock: true,
+    const makeRecord = (id: number, locale: string, status: string, legacyId: string, parentId?: number) => ({
+      id, locale, status, legacyId, parentId, name: 'Équipement', slug: `equipement-${id}`, inStock: true,
       createdAt: new Date(), updatedAt: new Date(), deletedAt: null,
     }) as ProductEntity;
     const { service, findById } = makeDeps({ records: [
-      makeRecord(1, 'fr', 'published'),
-      makeRecord(2, 'en', 'published'),
-      makeRecord(3, 'ar', 'draft'),
+      makeRecord(1, 'fr', 'published', 'product-group-1'),
+      makeRecord(2, 'en', 'published', 'product-group-1', 1),
+      makeRecord(3, 'ar', 'draft', 'old-ar-group', 1),
     ] });
 
     await service.update(1, { status: 'archived' });
