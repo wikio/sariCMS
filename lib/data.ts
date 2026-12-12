@@ -20,7 +20,6 @@ import type {
 import { CMS_BROWSE_LIMIT, cmsPagedList, cmsPublicList, cmsPublicOne, cmsPublicTranslations, cmsFetch } from '@/lib/cms';
 import { decodeBuilderDoc } from '@/lib/builder-doc';
 import { LEGAL_DOC_TYPES, isLegalDocRow, legalDocTypeOf, type LegalDocType } from '@/lib/legal-docs';
-import { loadFicheLocale } from '@/lib/fiche-i18n';
 import { asPublicId, matchesEntity } from '@/lib/ids';
 import { findByRouteKey } from '@/lib/entity-url';
 import {
@@ -40,14 +39,13 @@ import {
  * n'apparaissait sur la vitrine qu'après un redémarrage complet : le contenu
  * était bien enregistré et bien renvoyé par l'API, mais jamais relu.
  *
- * Trente secondes gardent l'intérêt du cache — les rafales de requêtes d'un
- * même rendu ne touchent l'API qu'une fois — tout en rendant les changements
- * visibles d'eux-mêmes. `CMS_CACHE_TTL=0` désactive complètement la mise en
- * cache, ce qui est pratique pendant qu'on règle les contenus.
+ * Le cache mémoire n'est plus activé par défaut : les changements du CMS doivent
+ * apparaître dès la requête suivante, y compris entre langues et instances.
+ * On peut le réactiver explicitement avec `CMS_CACHE_TTL` (millisecondes).
  */
 const CACHE_TTL_MS = (() => {
   const raw = Number(process.env.CMS_CACHE_TTL ?? process.env.NEXT_PUBLIC_CMS_CACHE_TTL);
-  return Number.isFinite(raw) && raw >= 0 ? raw : 30_000;
+  return Number.isFinite(raw) && raw >= 0 ? raw : 0;
 })();
 
 type CacheEntry = { value: unknown; expiresAt: number };
@@ -59,15 +57,16 @@ function cacheGet(cacheKey: string): unknown | undefined {
   const hit = dataCache.get(cacheKey);
   if (!hit) return undefined;
   if (hit.expiresAt <= Date.now()) {
-    // Entrée périmée : on la retire pour que le prochain appel recharge.
     dataCache.delete(cacheKey);
+    console.info(`[data-cache] expired key=${cacheKey}`);
     return undefined;
   }
+  console.info(`[data-cache] hit key=${cacheKey} ttlMs=${hit.expiresAt - Date.now()}`);
   return hit.value;
 }
 
 async function loadData<T>(locale: string, key: string, fallback: T): Promise<T> {
-  const cacheKey = `${locale}_${key}`;
+  const cacheKey = `${locale}_local_${key}`;
 
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) {
@@ -77,10 +76,11 @@ async function loadData<T>(locale: string, key: string, fallback: T): Promise<T>
   try {
     const data = await import(`@/data/${locale}/${key}.json`);
     const result = (data.default || fallback) as T;
-    cacheSet(locale, key, result);
+    console.warn(`[data-source] source=local locale=${locale} key=${key} reason=explicit-local-loader`);
+    cacheSet(locale, `local_${key}`, result);
     return result;
-  } catch {
-    console.warn(`⚠️ Données non trouvées: ${locale}/${key}.json, utilisation du fallback`);
+  } catch (error) {
+    console.warn(`[data-source] source=local-fallback locale=${locale} key=${key} reason=file-not-found`, error);
     return fallback;
   }
 }
@@ -104,15 +104,15 @@ async function fromCmsOrJson<T>(
   try {
     const remote = await loader();
     if (remote !== null && remote !== undefined) {
-      const emptyArray = Array.isArray(remote) && remote.length === 0;
-      const emptyObject =
-        !Array.isArray(remote) && typeof remote === 'object' && Object.keys(remote as object).length === 0;
-      if (!emptyArray && !emptyObject) {
-        return cacheSet(locale, key, remote);
-      }
+      const count = Array.isArray(remote) ? remote.length : 'object';
+      console.info(`[data-source] source=cms locale=${locale} key=${key} rows=${count}`);
+      // Une réponse vide est une réponse valide de la base : ne jamais la
+      // remplacer par l'ancien fichier local, qui masque les mises à jour.
+      return cacheSet(locale, key, remote);
     }
-  } catch {
-    // API down — JSON fallback
+    console.warn(`[data-source] source=local-fallback locale=${locale} key=${key} reason=cms-returned-null`);
+  } catch (error) {
+    console.error(`[data-source] source=local-fallback locale=${locale} key=${key} reason=cms-error`, error);
   }
   return loadData<T>(locale, key, fallback);
 }
@@ -141,10 +141,10 @@ function mapProduct(row: Record<string, unknown>): Product {
   };
 }
 
-function mapNews(row: Record<string, unknown>): News {
+function mapNews(row: Record<string, unknown>, requestedLocale = 'fr'): News {
   return {
     id: asPublicId(row),
-    locale: row.locale ? String(row.locale) : 'fr',
+    locale: row.locale ? String(row.locale) : requestedLocale,
     title: String(row.title ?? ''),
     category: String(row.category ?? ''),
     date: String(row.date ?? row.publishedAt ?? ''),
@@ -324,33 +324,6 @@ function mapSolution(row: Record<string, unknown>): SolutionCategory {
 }
 
 /**
- * Applique les traductions depuis localStorage (fiche i18n) sur les données CMS.
- * Les champs traduisibles sont remplacés par leur version traduite si disponible.
- */
-function applyFicheTranslation<T extends Record<string, unknown>>(
-  row: T,
-  resource: string,
-  locale: string,
-  translatableFields: string[],
-): T {
-  if (locale === 'fr') return row; // Pas de traduction pour la langue par défaut
-  const id = String(row.id ?? '');
-  if (!id) return row;
-  
-  const fiche = loadFicheLocale(resource, id, locale);
-  if (Object.keys(fiche).length === 0) return row;
-  
-  const merged = { ...row };
-  for (const field of translatableFields) {
-    if (fiche[field] !== undefined && fiche[field] !== '') {
-      (merged as Record<string, unknown>)[field] = fiche[field];
-    }
-  }
-  
-  return merged;
-}
-
-/**
  * Vérifie qu'une ligne CMS correspond à la locale demandée. Les lignes sans
  * `locale` (données héritées) sont conservées pour ne rien casser.
  */
@@ -376,8 +349,8 @@ function pickLastUpdate(row?: Record<string, unknown>): string | undefined {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
 }
 
-function mapMenu(rows: Array<Record<string, unknown>>): Menu | null {
-  if (!rows.length) return null;
+function mapMenu(rows: Array<Record<string, unknown>>): Menu {
+  if (!rows.length) return { mainMenu: [], footerMenu: { navigation: [], legal: [] }, socialLinks: {} };
   const byLocation = (loc: string) => rows.find((r) => r.location === loc);
   const itemsOf = (loc: string): unknown => {
     const row = byLocation(loc);
@@ -393,7 +366,9 @@ function mapMenu(rows: Array<Record<string, unknown>>): Menu | null {
       return only.items as Menu;
     }
   }
-  if (!byLocation('main') && !byLocation('footer-nav') && !byLocation('footer-legal')) return null;
+  if (!byLocation('main') && !byLocation('footer-nav') && !byLocation('footer-legal')) {
+    return { mainMenu: [], footerMenu: { navigation: [], legal: [] }, socialLinks: {} };
+  }
   return {
     mainMenu: Array.isArray(main) ? (main as Menu['mainMenu']) : [],
     footerMenu: {
@@ -432,7 +407,7 @@ export async function getConfig(locale: string): Promise<Config> {
   return fromCmsOrJson(locale, 'config', fallback, async () => {
     try {
       const info = (await cmsFetch<Record<string, unknown>>(`/public/contact?locale=${encodeURIComponent(locale)}`)) || {};
-      if (!info || (!info.company && !info.email && !info.phone)) return null;
+      if (!info || (!info.company && !info.email && !info.phone)) return fallback;
       const extras = (info.extras && typeof info.extras === 'object' ? info.extras : {}) as Record<string, unknown>;
       const social = (info.social && typeof info.social === 'object' ? info.social : {}) as Config['meta']['social'];
       const stats = (extras.stats && typeof extras.stats === 'object' ? extras.stats : fallback.stats) as Config['stats'];
@@ -543,20 +518,27 @@ export async function getHero(locale: string): Promise<HeroSlide[]> {
       CMS_BROWSE_LIMIT,
       {},
     );
+    console.info(`[data-source] source=cms locale=${locale} key=hero rows=${rows.length}`);
     return rows.map(mapHero);
-  } catch {
+  } catch (error) {
     // Hors ligne seulement : repli sur le fichier de la même langue, jamais un autre.
+    console.error(`[data-source] source=local-fallback locale=${locale} key=hero reason=cms-error`, error);
     return loadData(locale, 'hero', []);
   }
 }
 
 export async function getProducts(locale: string): Promise<Product[]> {
-  // Pas de cache applicatif : archiver une fiche dans une langue doit se voir au
-  // prochain rendu, au lieu de conserver les cartes une trentaine de secondes.
-  const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
-  // L'API publique applique déjà status=published; ce contrôle protège aussi si un
-  // proxy renvoie une ligne non publiée. Une liste vide reste vide, sans JSON ancien.
-  return rows.map(mapProduct).filter((product) => isPublished(product));
+  try {
+    const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
+    console.info(`[data-source] source=cms locale=${locale} key=products rows=${rows.length}`);
+    // Une liste vide retournée avec succès reste vide : aucune donnée JSON ne
+    // doit masquer l'état réel de la langue dans la base.
+    return rows.map(mapProduct).filter((product) => isPublished(product));
+  } catch (error) {
+    console.error(`[data-source] source=local-fallback locale=${locale} key=products reason=cms-error`, error);
+    const local = await loadData<Product[]>(locale, 'products', []);
+    return local.map((row) => ({ ...row })).filter(isPublished);
+  }
 }
 
 export async function getNews(locale: string): Promise<News[]> {
@@ -571,9 +553,11 @@ export async function getNews(locale: string): Promise<News[]> {
       CMS_BROWSE_LIMIT,
       {},
     );
-    return rows.map(mapNews).filter(isPublished);
-  } catch {
+    console.info(`[data-source] source=cms locale=${locale} key=news rows=${rows.length}`);
+    return rows.map((row) => mapNews(row, locale)).filter(isPublished);
+  } catch (error) {
     // Repli hors ligne dans la même langue, jamais sur la copie française.
+    console.error(`[data-source] source=local-fallback locale=${locale} key=news reason=cms-error`, error);
     const local = await loadData<News[]>(locale, 'news', []);
     return local.filter(isPublished);
   }
@@ -602,11 +586,7 @@ function mapAuthor(row: Record<string, unknown>): Author {
 export async function getAuthors(locale: string): Promise<Author[]> {
   return fromCmsOrJson(locale, 'authors', [], async () => {
     const rows = await cmsPublicList<Record<string, unknown>>('authors', locale);
-    if (rows.length === 0 && locale !== 'fr') {
-      const frRows = await cmsPublicList<Record<string, unknown>>('authors', 'fr');
-      return frRows.length ? frRows.map(mapAuthor) : [];
-    }
-    return rows.length ? rows.map(mapAuthor) : [];
+    return rows.map(mapAuthor);
   });
 }
 
@@ -638,15 +618,7 @@ export async function getDefaultAuthor(locale: string): Promise<Author | null> {
 export async function getEvents(locale: string): Promise<Event[]> {
   return fromCmsOrJson(locale, 'events', [], async () => {
     const rows = await cmsPublicList<Record<string, unknown>>('events', locale);
-    
-    // Si pas de résultats et locale != 'fr', essayer avec le français (fallback)
-    if (rows.length === 0 && locale !== 'fr') {
-      console.warn(`[getEvents] Aucun événement trouvé pour locale=${locale}, fallback sur fr`);
-      const frRows = await cmsPublicList<Record<string, unknown>>('events', 'fr');
-      return frRows.length ? frRows.map(mapEvent) : [];
-    }
-    
-    return rows.length ? rows.map(mapEvent) : [];
+    return rows.map(mapEvent);
   });
 }
 
@@ -663,9 +635,12 @@ export async function getCareers(locale: string): Promise<Career[]> {
     // L'API publique est autoritaire : une liste vide signifie qu'il n'y a
     // aucune offre publiée à afficher, pas qu'il faut ressortir le JSON local.
     const rows = await cmsPublicList<Record<string, unknown>>('careers', locale);
-    return cacheSet(locale, 'careers', rows.filter(isPublicCareer).map(mapCareer));
-  } catch {
+    const publicRows = rows.filter(isPublicCareer);
+    console.info(`[data-source] source=cms locale=${locale} key=careers rows=${publicRows.length}`);
+    return cacheSet(locale, 'careers', publicRows.map(mapCareer));
+  } catch (error) {
     // Repli hors ligne, soumis aux mêmes règles strictes de publication.
+    console.error(`[data-source] source=local-fallback locale=${locale} key=careers reason=cms-error`, error);
     const local = await loadData<Career[]>(locale, 'careers', []);
     return cacheSet(locale, 'careers', local.filter(isPublicCareer));
   }
@@ -674,30 +649,21 @@ export async function getCareers(locale: string): Promise<Career[]> {
 export async function getServices(locale: string): Promise<Service[]> {
   return fromCmsOrJson(locale, 'services', [], async () => {
     const rows = await cmsPublicList<Record<string, unknown>>('services', locale);
-    if (!rows.length) return null;
-    
-    // Appliquer les traductions depuis localStorage pour chaque service
-    const translatedRows = rows.map(row => 
-      applyFicheTranslation(row, 'services', locale, [
-        'title', 'slug', 'icon', 'color', 'shortDesc', 'fullDesc', 'features', 'faq', 'image'
-      ])
-    );
-    
-    return translatedRows.map(mapService);
+    return rows.map(mapService);
   });
 }
 
 export async function getTestimonials(locale: string): Promise<Testimonial[]> {
   return fromCmsOrJson(locale, 'testimonials', [], async () => {
     const rows = await cmsPublicList<Record<string, unknown>>('testimonials', locale);
-    return rows.length ? rows.map(mapTestimonial) : null;
+    return rows.map(mapTestimonial);
   });
 }
 
 export async function getPartners(locale: string): Promise<Partner[]> {
   return fromCmsOrJson(locale, 'partners', [], async () => {
     const rows = await cmsPublicList<Record<string, unknown>>('partners', locale);
-    return rows.length ? rows.map(mapPartner) : null;
+    return rows.map(mapPartner);
   });
 }
 
@@ -781,9 +747,15 @@ export async function getAboutPage(locale: string): Promise<AboutPageContent | n
     const rows = await cmsPublicList<Record<string, unknown>>('pages', locale, {
       filter: JSON.stringify({ kind: 'about' }),
     });
-    row = rows.find((r) => String(r.content ?? '').trim() || String(r.title ?? '').trim()) ?? null;
-  } catch {
+    row = rows.find((r) => String(r.kind ?? '').toLowerCase() === 'about'
+      && (String(r.content ?? '').trim() || String(r.title ?? '').trim())) ?? null;
+    console.info(`[data-source] source=${row ? 'cms' : 'messages'} locale=${locale} key=about_page rows=${rows.length} selected=${row ? 'yes' : 'no'}`);
+    if (!row) {
+      console.warn(`[data-source] about page absent in CMS for locale=${locale}; page title/body will use messages/${locale}.json. Verify a published kind=about row exists for this locale.`);
+    }
+  } catch (error) {
     row = null;
+    console.error(`[data-source] source=messages locale=${locale} key=about_page reason=cms-error`, error);
   }
 
   if (!row) return cacheSet(locale, 'about_page', null);
@@ -800,7 +772,6 @@ export async function getGenericContent(locale: string): Promise<GenericContent[
     const rows = (await cmsPublicList<Record<string, unknown>>('pages', locale)).filter(
       (r) => String(r.kind ?? '') === 'generic' && rowMatchesLocale(r, locale),
     );
-    if (!rows.length) return null;
     return rows.map((row) => ({
       id: asPublicId(row),
       legacyId: row.legacyId ? String(row.legacyId) : undefined,
@@ -822,36 +793,10 @@ export async function getVerificationCodes(locale: string): Promise<Verification
   return loadData<VerificationCode[]>(locale, 'verification-codes', []);
 }
 
-/** Champs d'une solution qui peuvent être traduits fiche par fiche. */
-const SOLUTION_TRANSLATABLE_FIELDS = [
-  'title',
-  'slug',
-  'icon',
-  'color',
-  'shortDesc',
-  'fullDesc',
-  'features',
-  'faq',
-  'image',
-];
-
 export async function getSolutionCategories(locale: string): Promise<SolutionCategory[]> {
   return fromCmsOrJson(locale, 'solution-categories', [], async () => {
-    let rows = await cmsPublicList<Record<string, unknown>>('solutions', locale);
-
-    // Fallback FR : une solution non encore traduite doit rester accessible,
-    // ses champs traduits seront appliqués depuis la fiche i18n ci-dessous.
-    if (!rows.length && locale !== 'fr') {
-      rows = await cmsPublicList<Record<string, unknown>>('solutions', 'fr');
-    }
-    if (!rows.length) return null;
-
-    // Appliquer les traductions (fiches i18n) pour chaque catégorie
-    const translatedRows = rows.map((row) =>
-      applyFicheTranslation(row, 'solutions', locale, SOLUTION_TRANSLATABLE_FIELDS),
-    );
-
-    const mapped = translatedRows.map(mapSolution);
+    const rows = await cmsPublicList<Record<string, unknown>>('solutions', locale);
+    const mapped = rows.map(mapSolution);
     mapped.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
     return mapped;
   });
@@ -995,7 +940,7 @@ export async function getNewsById(locale: string, id: number | string): Promise<
   // Ne pas afficher un article FR (et son image) sous une URL EN/AR quand la
   // traduction n'existe pas : la fiche doit réellement exister dans la langue.
   const remote = await cmsPublicOne<Record<string, unknown>>('news', String(id), locale);
-  if (remote) return mapNews(remote);
+  if (remote) return mapNews(remote, locale);
   const news = await getNews(locale);
   return findByRouteKey(news, String(id));
 }

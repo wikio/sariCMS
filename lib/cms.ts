@@ -3,7 +3,8 @@
  *
  * Côté navigateur : URL relative `/api/v1` (proxy Next → backend).
  * Côté serveur     : `CMS_API_INTERNAL_URL` (127.0.0.1:3001 par défaut).
- * Si l’API est down ou vide, les appelants retombent sur les JSON statiques.
+ * Une liste vide de l'API est une réponse valide ; seul un échec réseau autorise
+ * les chargeurs concernés à utiliser un JSON de secours. Les appels sont `no-store`.
  */
 
 export const CMS_PREFIX = '/api/v1';
@@ -28,6 +29,22 @@ export interface CmsListMeta {
   total?: number;
   pageCount?: number;
   totalPages?: number;
+}
+
+const CMS_DIAGNOSTICS = process.env.CMS_DATA_LOGS !== '0';
+
+function diagnosticPath(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const safe = new URLSearchParams();
+    for (const key of ['locale', 'view', 'page', 'limit']) {
+      const value = parsed.searchParams.get(key);
+      if (value) safe.set(key, value);
+    }
+    return `${parsed.pathname}${safe.size ? `?${safe.toString()}` : ''}`;
+  } catch {
+    return url.split('?')[0];
+  }
 }
 
 export class CmsError extends Error {
@@ -77,6 +94,9 @@ export async function cmsFetch<T = unknown>(path: string, options: CmsRequestOpt
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const url = `${cmsBase()}${path.startsWith('/') ? path : `/${path}`}`;
 
+  const startedAt = Date.now();
+  const method = String(init.method || 'GET').toUpperCase();
+  const diagnostic = CMS_DIAGNOSTICS && (url.includes('/public/') || url.includes('/home/sections'));
   try {
     const res = await fetch(url, {
       ...init,
@@ -101,6 +121,10 @@ export async function cmsFetch<T = unknown>(path: string, options: CmsRequestOpt
       }
     }
 
+    if (diagnostic) {
+      console.info(`[cms] ${method} ${diagnosticPath(url)} -> ${res.status} (${Date.now() - startedAt} ms)`);
+    }
+
     if (!res.ok) {
       const raw = parsed && typeof parsed === 'object' && 'message' in parsed
         ? (parsed as { message: unknown }).message
@@ -110,6 +134,12 @@ export async function cmsFetch<T = unknown>(path: string, options: CmsRequestOpt
     }
 
     return unwrap<T>(parsed);
+  } catch (error) {
+    if (diagnostic) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[cms] ${method} ${diagnosticPath(url)} failed after ${Date.now() - startedAt} ms: ${message}`);
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -140,12 +170,23 @@ export async function cmsPublicList<T>(
     ...(locale ? { locale } : {}),
     ...extra,
   });
-  try {
-    const payload = await cmsFetch<unknown>(`/public/${resource}?${params.toString()}`);
-    return unwrapList<T>(payload);
-  } catch {
-    return [];
+  const payload = await cmsFetch<unknown>(`/public/${resource}?${params.toString()}`);
+  const received = unwrapList<T>(payload);
+  const rows = locale
+    ? received.filter((row) => {
+        const rowLocale = row && typeof row === 'object' ? (row as { locale?: unknown }).locale : undefined;
+        return rowLocale === undefined || rowLocale === null || String(rowLocale).trim() === ''
+          || String(rowLocale).trim().toLowerCase() === locale.toLowerCase();
+      })
+    : received;
+  if (CMS_DIAGNOSTICS) {
+    const locales = [...new Set(received.map((row) => {
+      const value = row && typeof row === 'object' ? (row as { locale?: unknown }).locale : undefined;
+      return String(value ?? '∅');
+    }))].join(',');
+    console.info(`[cms] list resource=${resource} locale=${locale || '∅'} rows=${rows.length} rejected=${received.length - rows.length} rowLocales=${locales || '∅'}`);
   }
+  return rows;
 }
 
 export async function cmsPublicOne<T>(resource: string, idOrSlug: string, locale?: string): Promise<T | null> {

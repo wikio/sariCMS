@@ -118,17 +118,19 @@ function withHomeLock<T>(locale: string, task: () => Promise<T>): Promise<T> {
 
 /** Lit la configuration API, sans jamais lever : `null` = indisponible. */
 async function readApiRows(locale: string, token?: string | null) {
+  const qs = `locale=${encodeURIComponent(locale)}`;
+  const target = token ? `/home/sections?${qs}` : `/public/home/sections?${qs}`;
   try {
-    const qs = `locale=${encodeURIComponent(locale)}`;
-    const target = token ? `/home/sections?${qs}` : `/public/home/sections?${qs}`;
     const rows = await cmsFetch<unknown>(target, { token: token || undefined, timeoutMs: 4000 });
     const list = Array.isArray(rows)
       ? rows
       : Array.isArray((rows as { data?: unknown })?.data)
         ? ((rows as { data: unknown[] }).data as unknown[])
         : [];
+    console.info(`[home-data] source=cms locale=${locale} rows=${list.length}`);
     return list as Array<Partial<HomeSectionConfig> & { key: string; locale?: string }>;
-  } catch {
+  } catch (error) {
+    console.error(`[home-data] source=unavailable locale=${locale} route=${target}`, error);
     return null;
   }
 }
@@ -152,24 +154,26 @@ export async function loadHome(locale: string, token?: string | null): Promise<H
   ]);
 
   const apiRows = [...(apiRef || []), ...(apiCurrent || [])];
-  const resolved = resolveHomeSections({
-    locale: safe,
-    ref,
-    current,
-    apiRows,
-    legacy,
-    legacyRef,
-  });
+  // Sur la vitrine, une réponse 200 de l'API est la source de vérité — même si
+  // elle est vide. Ne pas mélanger les home.json avec les lignes de la base :
+  // sinon une langue sans ligne CMS réaffiche silencieusement l'ancien contenu.
+  const cmsIsSource = !token && apiCurrent !== null;
+  const resolved = resolveHomeSections(cmsIsSource
+    ? { locale: safe, apiRows }
+    : { locale: safe, ref, current, apiRows, legacy, legacyRef });
 
-  // Un bloc est « repris des fichiers du site » dès qu'aucune ligne — API ou
-  // `home.json` — ne le décrit : c'est ce qui permet au studio de le dire à
-  // l'administrateur au lieu de lui montrer un formulaire vide.
-  const saved = new Set<string>([
-    ...apiRows.map((row) => String(row.key)),
-    ...Object.keys((current?.sections || {}) as Record<string, unknown>),
-    ...Object.keys((ref?.sections || {}) as Record<string, unknown>),
-  ]);
-  const seeded = (Object.keys(legacy) as HomeSectionKey[]).filter((key) => !saved.has(key));
+  let seeded: HomeSectionKey[] = [];
+  if (cmsIsSource) {
+    console.info(`[home-data] selected=cms locale=${safe} rows=${apiRows.length} sourceLocaleRows=${apiCurrent?.length ?? 0}`);
+  } else {
+    const saved = new Set<string>([
+      ...apiRows.map((row) => String(row.key)),
+      ...Object.keys((current?.sections || {}) as Record<string, unknown>),
+      ...Object.keys((ref?.sections || {}) as Record<string, unknown>),
+    ]);
+    seeded = (Object.keys(legacy) as HomeSectionKey[]).filter((key) => !saved.has(key));
+    console.warn(`[home-data] selected=local-fallback locale=${safe} reason=cms-unavailable admin=${Boolean(token)}`);
+  }
 
   return {
     locale: safe,
@@ -506,7 +510,7 @@ function touchStorefrontCache() {
  * est le seul consommateur, et `lib/data.ts` est importé par des composants
  * client — y référencer ce module ferait entrer `fs` dans le bundle navigateur.
  */
-const HOME_TTL_MS = Number(process.env.HOME_CACHE_TTL_MS ?? 30_000);
+const HOME_TTL_MS = Number(process.env.HOME_CACHE_TTL_MS ?? 0);
 
 type HomeCacheEntry = { value: HomeSnapshot; expiresAt: number };
 
@@ -529,7 +533,11 @@ export async function getHomeSnapshot(locale: string): Promise<HomeSnapshot> {
   if (!Number.isFinite(HOME_TTL_MS) || HOME_TTL_MS <= 0) return loadHome(locale);
   const key = safeLocale(locale);
   const hit = homeCache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.value;
+  if (hit && hit.expiresAt > Date.now()) {
+    console.info(`[home-cache] hit locale=${key} ttlMs=${hit.expiresAt - Date.now()}`);
+    return hit.value;
+  }
+  if (hit) homeCache.delete(key);
   const value = await loadHome(key);
   homeCache.set(key, { value, expiresAt: Date.now() + HOME_TTL_MS });
   return value;
