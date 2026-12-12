@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -145,6 +146,24 @@ export class CreatePageDto {
   @IsOptional()
   @IsDateString()
   publishedAt?: string;
+
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions localisées' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(191)
+  legacyId?: string;
+
+  @ApiPropertyOptional({ description: 'ID de la fiche dans la langue par défaut' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  parentId?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isDefault?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

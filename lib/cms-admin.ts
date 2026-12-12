@@ -58,6 +58,7 @@ export const WRITABLE_FIELDS: Record<string, string[]> = {
   pages: [
     'slug', 'locale', 'kind', 'subtype', 'title', 'subtitle', 'category', 'content',
     'media', 'slides', 'sections', 'features', 'pdfUrl', 'status', 'publishedAt', 'sortOrder',
+    'legacyId', 'parentId', 'isDefault',
   ],
   menus: ['name', 'location', 'items', 'locale', 'status'],
   users: [

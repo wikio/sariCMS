@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { AppCacheService } from '../../common/cache/cache.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PAGE_REPOSITORY } from '../../common/constants/tokens';
@@ -12,12 +13,12 @@ export class PagesService extends BaseCrudService<PageEntity> {
   protected readonly repository: ICrudRepository<PageEntity>;
   protected readonly options: CrudServiceOptions = {
     resource: 'pages',
-    // Table sans colonne `legacyId` (contenu non traduit par fiches sœurs) :
-    // l'injecter faisait échouer la création sous MySQL.
-    hasLegacyId: false,
+    // Les pages traduites partagent un legacyId, comme les autres fiches de contenu.
     searchFields: ['title', 'slug', 'subtitle', 'category', 'content'],
     sortableFields: ['createdAt', 'updatedAt', 'title', 'sortOrder', 'publishedAt', 'kind'],
-    listFields: ['id', 'slug', 'locale', 'kind', 'subtype', 'title', 'status', 'updatedAt'],
+    listFields: [
+      'id', 'slug', 'locale', 'kind', 'subtype', 'title', 'legacyId', 'parentId', 'isDefault', 'status', 'updatedAt',
+    ],
     cardFields: [
       'id',
       'slug',
@@ -25,6 +26,9 @@ export class PagesService extends BaseCrudService<PageEntity> {
       'kind',
       'subtype',
       'title',
+      'legacyId',
+      'parentId',
+      'isDefault',
       'subtitle',
       'category',
       'media',
@@ -53,6 +57,10 @@ export class PagesService extends BaseCrudService<PageEntity> {
       out.locale = out.locale || 'fr';
       out.subtype = out.subtype || 'simple';
       out.status = out.status || 'draft';
+    }
+    out.isDefault ??= existing?.isDefault ?? (out.locale ?? existing?.locale) === 'fr';
+    if (!out.legacyId && op === 'update') {
+      out.legacyId = existing?.legacyId || `page-${randomUUID()}`;
     }
     if (out.status === 'published' && !out.publishedAt && !existing?.publishedAt) {
       out.publishedAt = new Date().toISOString();

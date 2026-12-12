@@ -364,6 +364,10 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
           const localized = sibling
             ? await cmsAdminUpdate(mod.resource, String(sibling.id), {
                 ...translatedPatch,
+                legacyId: sourceRecord.legacyId,
+                parentId: sibling.parentId
+                  ?? (sourceRecord.id ? Number(sourceRecord.id) : undefined),
+                isDefault: lang.id === settings.defaultLocale,
                 locale: lang.id,
                 status: localizedStatus,
               })
@@ -371,6 +375,9 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
                 ...sourceRecord,
                 ...translatedPatch,
                 id: undefined,
+                legacyId: sourceRecord.legacyId,
+                parentId: undefined,
+                isDefault: lang.id === settings.defaultLocale,
                 locale: lang.id,
                 status: localizedStatus,
                 // Les références produits sont uniques : la version traduite

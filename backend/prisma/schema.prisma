@@ -182,6 +182,9 @@ model Page {
   pdfUrl      String?
   status      String    @default("draft") // draft | published | archived
   publishedAt DateTime?
+  legacyId    String?   @db.VarChar(191)
+  parentId    Int?
+  isDefault   Boolean   @default(false)
   sortOrder   Int       @default(0)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -192,6 +195,8 @@ model Page {
   @@unique([slug, locale])
   @@index([kind, subtype])
   @@index([status])
+  @@index([legacyId])
+  @@index([parentId])
   @@index([deletedAt])
   @@map("pages")
 }

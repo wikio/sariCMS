@@ -168,6 +168,9 @@ CREATE TABLE `pages` (
   `pdfUrl`      VARCHAR(255) NULL,
   `status`      VARCHAR(255) NOT NULL DEFAULT 'draft',
   `publishedAt` DATETIME(3)  NULL,
+  `legacyId`    VARCHAR(191) NULL,
+  `parentId`    INT          NULL,
+  `isDefault`   TINYINT(1)   NOT NULL DEFAULT 0,
   `sortOrder`   INT          NOT NULL DEFAULT 0,
   `createdAt`   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt`   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -178,6 +181,8 @@ CREATE TABLE `pages` (
   UNIQUE KEY `pages_slug_locale_key` (`slug`, `locale`),
   KEY `pages_kind_subtype_idx` (`kind`, `subtype`),
   KEY `pages_status_idx` (`status`),
+  KEY `pages_legacyId_idx` (`legacyId`),
+  KEY `pages_parentId_idx` (`parentId`),
   KEY `pages_deletedAt_idx` (`deletedAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

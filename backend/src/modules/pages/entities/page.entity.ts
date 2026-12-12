@@ -36,5 +36,8 @@ export interface PageEntity extends BaseEntity {
   pdfUrl?: string | null;
   status: string;
   publishedAt?: Date | string | null;
+  legacyId?: string | null;
+  parentId?: number | null;
+  isDefault?: boolean;
   sortOrder?: number;
 }

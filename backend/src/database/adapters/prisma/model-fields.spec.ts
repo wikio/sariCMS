@@ -83,13 +83,12 @@ describe('model-fields — fidélité au schéma', () => {
     // Le couple qui a fait tomber l’import des candidatures : le service injectait
     // un `legacyId` là où le modèle n’a rien pour le recevoir.
     expect(fieldsOf('jobapplication')).not.toContain('legacyId');
-    expect(fieldsOf('page')).not.toContain('legacyId');
     expect(fieldsOf('contactmessage')).not.toContain('legacyId');
     expect(fieldsOf('auditlog')).not.toContain('legacyId');
   });
 
   it('donne la colonne de traduction aux fiches qui en ont une', () => {
-    for (const model of ['newsarticle', 'eventitem', 'product', 'serviceitem', 'career', 'testimonial']) {
+    for (const model of ['newsarticle', 'eventitem', 'page', 'product', 'serviceitem', 'career', 'testimonial']) {
       expect(fieldsOf(model)).toContain('legacyId');
     }
   });
@@ -147,7 +146,7 @@ describe('PrismaRepository — une clé que le modèle ne déclare pas', () => {
 
   it('sait répondre à la question du service : le modèle a-t-il la colonne ?', () => {
     expect(repo('page').knowsField('title')).toBe(true);
-    expect(repo('page').knowsField('legacyId')).toBe(false);
+    expect(repo('page').knowsField('legacyId')).toBe(true);
     expect(repo('career').knowsField('legacyId')).toBe(true);
   });
 });
