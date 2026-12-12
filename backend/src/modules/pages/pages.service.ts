@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { AppCacheService } from '../../common/cache/cache.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PAGE_REPOSITORY } from '../../common/constants/tokens';
-import { BaseCrudService, CrudServiceOptions } from '../../common/crud/base-crud.service';
+import { ActorContext, BaseCrudService, CrudServiceOptions } from '../../common/crud/base-crud.service';
 import { ICrudRepository } from '../../common/crud/interfaces/repository.interface';
 import { slugify } from '../../common/crud/query.util';
 import { PageEntity } from './entities/page.entity';
@@ -67,6 +67,30 @@ export class PagesService extends BaseCrudService<PageEntity> {
       out.publishedAt = new Date().toISOString();
     }
     return out;
+  }
+
+  override async create(dto: Partial<PageEntity>, actor?: ActorContext): Promise<unknown> {
+    try {
+      return await super.create(dto, actor);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const code = (error as { code?: unknown } | null)?.code;
+      if (code === 'P2002' || message.includes('pages_slug_locale_key')) {
+        const slug = String(dto.slug ?? '');
+        const locale = String(dto.locale ?? 'fr');
+        try {
+          const existing = slug ? await this.repository.findOne({ slug, locale }, true) : null;
+          this.pagesLogger.error(
+            `page-create unique-conflict slug=${slug || 'none'} locale=${locale} kind=${String(dto.kind ?? 'unknown')} existingId=${String(existing?.id ?? 'none')} existingKind=${String(existing?.kind ?? 'none')} existingStatus=${String(existing?.status ?? 'none')} existingDeleted=${String(existing?.deletedAt ?? 'none')} existingLegacyId=${String(existing?.legacyId ?? 'none')} existingParentId=${String(existing?.parentId ?? 'none')}`,
+          );
+        } catch (diagnosticError) {
+          this.pagesLogger.error(
+            `page-create unique-conflict diagnostics-failed slug=${slug || 'none'} locale=${locale} error=${diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError)}`,
+          );
+        }
+      }
+      throw error;
+    }
   }
 
   async logEmptyPublicLocale(locale: string): Promise<void> {

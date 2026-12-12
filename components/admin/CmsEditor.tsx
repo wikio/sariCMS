@@ -30,41 +30,59 @@ function isLocaleSibling(moduleKey: string, source: CmsRecord, candidate: CmsRec
   // Les slides hero n'ont pas d'ID de groupe compatible avec les autres modules;
   // leur ordre est la clé stable entre les langues.
   if (moduleKey === 'hero') return String(candidate.sortOrder ?? '') === String(source.sortOrder ?? '');
-  if (source.legacyId != null && String(source.legacyId) !== '') {
-    return String(candidate.legacyId ?? '') === String(source.legacyId);
-  }
-  if (moduleKey === 'pages' && String(source.kind ?? '') === 'about') {
-    return String(candidate.kind ?? '') === 'about';
+
+  const sourceLegacyId = String(source.legacyId ?? '');
+  const candidateLegacyId = String(candidate.legacyId ?? '');
+  if (sourceLegacyId && sourceLegacyId === candidateLegacyId) return true;
+
+  // Rattrapage des pages créées avant l'ajout du legacyId. À propos est unique
+  // par locale; les pages légales sont identifiées par catégorie; parentId ou le
+  // slug d'origine servent de clés stables pour les autres pages.
+  if (moduleKey === 'pages') {
+    if (source.id != null && String(candidate.parentId ?? '') === String(source.id)) return true;
+    if (String(source.kind ?? '') === 'about') return String(candidate.kind ?? '') === 'about';
+    if (String(source.kind ?? '') === 'legal') {
+      return String(candidate.kind ?? '') === 'legal'
+        && String(candidate.category ?? '') === String(source.category ?? '');
+    }
+    return source.slug != null && String(source.slug) !== ''
+      && String(candidate.slug ?? '') === String(source.slug);
   }
   if (moduleKey === 'legal') {
     return String(candidate.kind ?? '') === 'legal'
       && String(candidate.category ?? '') === String(source.category ?? '');
   }
+  if (sourceLegacyId) return false;
   if (moduleKey === 'menus') return String(candidate.location ?? '') === String(source.location ?? '');
-  if (moduleKey === 'hero') return String(candidate.sortOrder ?? '') === String(source.sortOrder ?? '');
   if (source.slug != null && String(source.slug) !== '') {
     return String(candidate.slug ?? '') === String(source.slug);
   }
   return false;
 }
 
-function translationListQuery(moduleKey: string, source: CmsRecord): Record<string, string> {
-  if (moduleKey === 'hero') return { filter: JSON.stringify({ sortOrder: source.sortOrder }) };
+function translationListQueries(moduleKey: string, source: CmsRecord): Record<string, string>[] {
+  const filters: Record<string, unknown>[] = [];
   if (source.legacyId != null && String(source.legacyId) !== '') {
-    return { filter: JSON.stringify({ legacyId: source.legacyId }) };
+    filters.push({ legacyId: source.legacyId });
   }
-  if (moduleKey === 'pages' && String(source.kind ?? '') === 'about') {
-    return { filter: JSON.stringify({ kind: 'about' }) };
-  }
-  if (moduleKey === 'legal') {
-    return { filter: JSON.stringify({ kind: 'legal', category: source.category }) };
-  }
-  if (moduleKey === 'menus') return { filter: JSON.stringify({ location: source.location }) };
-  if (moduleKey === 'hero') return { filter: JSON.stringify({ sortOrder: source.sortOrder }) };
-  if (source.slug != null && String(source.slug) !== '') {
-    return { filter: JSON.stringify({ slug: source.slug }) };
-  }
-  return {};
+  if (moduleKey === 'hero') filters.push({ sortOrder: source.sortOrder });
+  else if (moduleKey === 'pages') {
+    if (source.id != null) filters.push({ parentId: source.id });
+    if (String(source.kind ?? '') === 'about') filters.push({ kind: 'about' });
+    else if (String(source.kind ?? '') === 'legal') {
+      filters.push({ kind: 'legal', category: source.category });
+    } else if (source.slug != null && String(source.slug) !== '') {
+      filters.push({ slug: source.slug });
+    }
+  } else if (moduleKey === 'legal') {
+    filters.push({ kind: 'legal', category: source.category });
+  } else if (moduleKey === 'menus') filters.push({ location: source.location });
+  else if (source.slug != null && String(source.slug) !== '') filters.push({ slug: source.slug });
+
+  const uniqueFilters = [...new Map(filters.map((filter) => [JSON.stringify(filter), filter])).values()];
+  return (uniqueFilters.length ? uniqueFilters : [{}]).map((filter) => ({
+    filter: JSON.stringify(filter),
+  }));
 }
 
 export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
@@ -165,12 +183,23 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
         // Les variantes de langue sont de vraies fiches CMS, reliées par
         // legacyId (ou par la clé stable du module quand il n'existe pas).
         let siblings: CmsRecord[] = [];
+        const queries = translationListQueries(mod.key, row);
         try {
-          const all = await cmsAdminList<CmsRecord>(mod.resource, translationListQuery(mod.key, row));
-          siblings = all.filter((candidate) => candidate.id !== row.id
+          const lists = await Promise.all(queries.map(async (query) => {
+            try {
+              return await cmsAdminList<CmsRecord>(mod.resource, query);
+            } catch (error) {
+              console.warn(
+                `[cms-editor] translation query failed module=${mod.key} sourceId=${String(row.id)} filter=${query.filter} error=${error instanceof Error ? error.message : String(error)}`,
+              );
+              return [];
+            }
+          }));
+          const all = [...new Map(lists.flat().map((candidate) => [String(candidate.id), candidate])).values()];
+          siblings = all.filter((candidate) => String(candidate.id) !== String(row.id)
             && LANGS.some((lang) => isLocaleSibling(mod.key, row, candidate, lang.id)));
           console.info(
-            `[cms-editor] translations loaded module=${mod.key} sourceId=${String(row.id)} sourceLocale=${String(row.locale ?? settings.defaultLocale)} legacyId=${String(row.legacyId ?? 'none')} parentId=${String(row.parentId ?? 'none')} candidates=${all.length} siblings=${siblings.length} locales=${siblings.map((item) => String(item.locale ?? '?')).join(',') || 'none'}`,
+            `[cms-editor] translations loaded module=${mod.key} sourceId=${String(row.id)} sourceLocale=${String(row.locale ?? settings.defaultLocale)} legacyId=${String(row.legacyId ?? 'none')} parentId=${String(row.parentId ?? 'none')} queries=${queries.length} candidates=${all.length} siblings=${siblings.length} locales=${siblings.map((item) => String(item.locale ?? '?')).join(',') || 'none'}`,
           );
         } catch (error) {
           siblings = [];
