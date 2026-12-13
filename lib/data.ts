@@ -22,6 +22,7 @@ import { decodeBuilderDoc } from '@/lib/builder-doc';
 import { LEGAL_DOC_TYPES, isLegalDocRow, legalDocTypeOf, type LegalDocType } from '@/lib/legal-docs';
 import { asPublicId, matchesEntity } from '@/lib/ids';
 import { findByRouteKey } from '@/lib/entity-url';
+import { normalizeMediaUrl } from '@/lib/media-url';
 import {
   applyAutoMenus,
   isPublished,
@@ -268,7 +269,7 @@ function mapHero(row: Record<string, unknown>): HeroSlide {
     eyebrow: String(row.eyebrow ?? ''),
     subtitle: String(row.subtitle ?? ''),
     description: String(row.description ?? ''),
-    image: String(row.image ?? ''),
+    image: normalizeMediaUrl(row.image),
     cta: String(row.cta ?? ''),
     ctaLink: String(row.ctaLink ?? ''),
   };

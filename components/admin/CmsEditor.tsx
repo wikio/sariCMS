@@ -16,6 +16,7 @@ import { CmsError } from '@/lib/cms';
 import { loadAdminSettings } from '@/lib/admin-settings';
 import { isTranslatableField, loadFicheLocale, saveFicheLocale } from '@/lib/fiche-i18n';
 import { useAdminLabels } from '@/lib/admin-labels';
+import { normalizeMediaUrl } from '@/lib/media-url';
 
 const LANGS = [
   { id: 'fr', label: 'FR' },
@@ -209,13 +210,14 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
 
         const next: Record<string, Record<string, unknown>> = {};
         const translatableKeys = mod.fields.filter((f) => isTranslatableField(f.kind, f.i18n)).map((f) => f.key);
+        const localizedImageKeys = mod.fields.filter((f) => f.kind === 'image').map((f) => f.key);
         for (const lang of LANGS) {
           const sibling = siblings.find((candidate) => isLocaleSibling(mod.key, row, candidate, lang.id));
           const translated: Record<string, unknown> = lang.id === String(row.locale ?? '')
             ? {}
             : loadFicheLocale(mod.resource, String(row.id), lang.id);
           if (sibling && lang.id !== String(row.locale ?? '')) {
-            for (const key of translatableKeys) {
+            for (const key of [...translatableKeys, ...localizedImageKeys]) {
               if (sibling[key] !== undefined && sibling[key] !== null) translated[key] = sibling[key];
             }
           }
@@ -246,6 +248,18 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
     const field = mod.fields.find((f) => f.key === key);
     const translatable = field ? isTranslatableField(field.kind, field.i18n) : false;
     
+    // Les images de traductions sont stockées sur leurs propres fiches, comme
+    // les textes. Afficher la valeur de la fiche sœur quand elle existe; sinon
+    // garder l'image source comme valeur de repli, sans l'enregistrer en traduction.
+    if (!isDefault && field?.kind === 'image') {
+      const overlay = overlays[tab] || {};
+      if (overlay[`${key}Keep`] === 'replace') {
+        return normalizeMediaUrl(overlay[key] ?? '');
+      }
+      const translatedImage = normalizeMediaUrl(overlay[key]);
+      return translatedImage || normalizeMediaUrl(record?.[key]);
+    }
+
     if (!isDefault && translatable) {
       const overlay = overlays[tab] || {};
       const overlayValue = overlay[key];
@@ -256,17 +270,6 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
       }
       
       return overlayValue ?? '';
-    }
-    
-    // Pour les champs image en traduction
-    if (!isDefault && field?.kind === 'image') {
-      const overlay = overlays[tab] || {};
-      // Si on est en mode "replace", retourner la valeur de l'overlay (même vide)
-      if (overlay[`${key}Keep`] === 'replace') {
-        return overlay[key] ?? '';
-      }
-      // Sinon, retourner l'image originale (pas de remplacement)
-      return record?.[key];
     }
     
     return record?.[key];
@@ -493,7 +496,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
   if (loading || !record) return <div className="ad-card"><PixelGridLoader label={tEditor('record')} /></div>;
 
   const Icon = mod.icon;
-  const previewImg = mod.imageKey ? String(record[mod.imageKey] || '') : '';
+  const previewImg = mod.imageKey ? normalizeMediaUrl(valueOf(mod.imageKey)) : '';
   const iconName = String(record.icon || '');
   const translatedCount = transKeys.filter((k) => {
     const v = overlays[tab]?.[k];
@@ -597,7 +600,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
                         <div>
                           {locked || (field.kind === 'image' && overlays[tab]?.[`${field.key}Keep`] !== 'replace') ? (
                             <div className="space-y-2">
-                              <ConsultValue spec={field} value={record[field.key]} />
+                              <ConsultValue spec={field} value={field.kind === 'image' ? valueOf(field.key) : record[field.key]} />
                               {field.kind === 'image' && (
                                 <button className="ad-btn ad-btn-ghost" onClick={() => {
                                   set(field.key + 'Keep', 'replace');

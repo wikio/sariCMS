@@ -6,6 +6,7 @@ import type { FieldSpec } from '@/lib/cms-modules';
 import { getAuthors, getProducts } from '@/lib/data';
 import { resolveColor } from '@/lib/colors';
 import { useDateFormat } from '@/lib/use-date-format';
+import { normalizeMediaUrl } from '@/lib/media-url';
 import HtmlEditor from '@/components/admin/fields/HtmlEditor';
 import IconMark from '@/components/admin/IconMark';
 import ProcessFlow, { normalizeSteps } from '@/components/admin/ProcessFlow';
@@ -105,9 +106,13 @@ export default function ConsultValue({ spec, value }: { spec: FieldSpec; value: 
       </div>
     );
   }
-  if (spec.kind === 'image' || spec.kind === 'file') {
+  if (spec.kind === 'image') {
+    const src = normalizeMediaUrl(value);
+    return <img src={src} alt="" className="max-h-40 object-contain" />;
+  }
+  if (spec.kind === 'file') {
     const src = String(value);
-    if (src.match(/\.(png|jpe?g|webp|gif|svg)$/i)) {
+    if (src.match(/\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i)) {
       return <img src={src} alt="" className="max-h-40 object-contain" />;
     }
     return <a className="underline text-sm" href={src} target="_blank" rel="noreferrer">{src}</a>;

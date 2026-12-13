@@ -21,6 +21,7 @@ import ProductMultiSelect from '@/components/admin/fields/ProductMultiSelect';
 import AuthorPicker from '@/components/admin/fields/AuthorPicker';
 import { activeCurrencies, defaultCurrency, FALLBACK_CURRENCY, loadCurrencies, saveCurrencies, type Currency } from '@/lib/currencies';
 import { useAdminLabels } from '@/lib/admin-labels';
+import { normalizeMediaUrl } from '@/lib/media-url';
 import { COLOR_PRESETS, resolveColor } from '@/lib/colors';
 import { useLocale, useMessages, useTranslations } from 'next-intl';
 
@@ -841,6 +842,7 @@ export function MediaPicker({ value, onChange, moduleName = 'ged', recordId, rec
   const t = useTranslations('admin.editor');
   const [busy, setBusy] = useState(false);
   const [ged, setGed] = useState(false);
+  const previewUrl = normalizeMediaUrl(value);
   const upload = async (file: File) => {
     setBusy(true);
     try {
@@ -865,9 +867,9 @@ export function MediaPicker({ value, onChange, moduleName = 'ged', recordId, rec
         </label>
         <button type="button" className="ad-btn ad-btn-ghost" onClick={() => setGed(true)}><FolderOpen className="w-4 h-4" /> {t("ged")}</button>
       </div>
-      {value && (
+      {previewUrl && (
         <div className="min-h-24 p-2" style={{ border: '1px solid var(--ad-line)', background: 'var(--ad-surface-2)' }}>
-          <img src={value} alt="" className="max-h-40 max-w-full object-contain mx-auto" />
+          <img src={previewUrl} alt="" className="max-h-40 max-w-full object-contain mx-auto" />
         </div>
       )}
       {ged && <GedPicker onClose={() => setGed(false)} onPick={(url) => { onChange(url); setGed(false); }} />}
