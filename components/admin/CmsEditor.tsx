@@ -22,7 +22,7 @@ const LANGS = [
   { id: 'fr', label: 'FR' },
   { id: 'en', label: 'EN' },
   { id: 'ar', label: 'AR' },
-];
+] as const;
 
 type CmsRecord = Record<string, unknown>;
 
@@ -180,6 +180,9 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
         
         setRecord(row);
         setSlugLocked(Boolean(row.slug));
+        const rowLocale = String(row.locale ?? locale ?? settings.defaultLocale).toLowerCase();
+        const activeRowLocale = LANGS.find((lang) => lang.id === rowLocale)?.id;
+        setTab(activeRowLocale ?? settings.defaultLocale);
 
         // Les variantes de langue sont de vraies fiches CMS, reliées par
         // legacyId (ou par la clé stable du module quand il n'existe pas).
@@ -242,7 +245,10 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
     return Array.from(map.entries());
   }, [translatedFields]);
 
-  const isDefault = tab === settings.defaultLocale;
+  // La fiche ouverte est la source active de l'éditeur, quelle que soit la
+  // langue par défaut globale : l'onglet actif doit suivre sa propre locale.
+  const sourceLocale = String(record?.locale ?? settings.defaultLocale).toLowerCase();
+  const isSourceLocale = tab === sourceLocale;
 
   const valueOf = (key: string) => {
     const field = mod.fields.find((f) => f.key === key);
@@ -251,7 +257,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
     // Les images de traductions sont stockées sur leurs propres fiches, comme
     // les textes. Afficher la valeur de la fiche sœur quand elle existe; sinon
     // garder l'image source comme valeur de repli, sans l'enregistrer en traduction.
-    if (!isDefault && field?.kind === 'image') {
+    if (!isSourceLocale && field?.kind === 'image') {
       const overlay = overlays[tab] || {};
       if (overlay[`${key}Keep`] === 'replace') {
         return normalizeMediaUrl(overlay[key] ?? '');
@@ -260,7 +266,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
       return translatedImage || normalizeMediaUrl(record?.[key]);
     }
 
-    if (!isDefault && translatable) {
+    if (!isSourceLocale && translatable) {
       const overlay = overlays[tab] || {};
       const overlayValue = overlay[key];
       
@@ -276,7 +282,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
   };
 
   const originOf = (key: string) => {
-    if (isDefault) return undefined;
+    if (isSourceLocale) return undefined;
     return record?.[key];
   };
 
@@ -286,9 +292,9 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
     // Toujours mettre les clés *Keep dans overlays (pour "Remplacer dans cette traduction")
     const isKeepKey = key.endsWith('Keep');
     // Pour les champs image en traduction, TOUJOURS stocker dans overlays pour ne pas écraser l'original
-    const isImageInTranslation = !isDefault && field?.kind === 'image';
+    const isImageInTranslation = !isSourceLocale && field?.kind === 'image';
     
-    if (!isDefault && (translatable || isKeepKey || isImageInTranslation)) {
+    if (!isSourceLocale && (translatable || isKeepKey || isImageInTranslation)) {
       setOverlays((prev) => {
         const newOverlays = { ...prev, [tab]: { ...(prev[tab] || {}), [key]: value } };
         
@@ -532,21 +538,21 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
         <div className="flex flex-wrap gap-2">
           {LANGS.map((lang) => {
             const done = transKeys.filter((k) => {
-              const v = lang.id === settings.defaultLocale ? record[k] : overlays[lang.id]?.[k];
+              const v = lang.id === sourceLocale ? record[k] : overlays[lang.id]?.[k];
               return v != null && String(v) !== '';
             }).length;
             const pct = transKeys.length ? Math.round((done / transKeys.length) * 100) : 100;
             return (
               <button key={lang.id} type="button" className={`ad-btn ${tab === lang.id ? 'ad-btn-primary' : 'ad-btn-ghost'}`} onClick={() => switchLang(lang.id)}>
-                {lang.label} {lang.id === settings.defaultLocale ? tEditor('origin') : ''}
+                {lang.label} {lang.id === sourceLocale ? tEditor('origin') : ''}
                 <span className="ad-chip ad-chip-acc">{pct}%</span>
               </button>
             );
           })}
         </div>
-        {!isDefault && (
+        {!isSourceLocale && (
           <p className="text-sm" style={{ color: 'var(--ad-muted)' }}>
-            {tEditor('translationBanner', { lang: tab.toUpperCase(), count: translatedCount, origin: settings.defaultLocale.toUpperCase() })}
+            {tEditor('translationBanner', { lang: tab.toUpperCase(), count: translatedCount, origin: sourceLocale.toUpperCase() })}
           </p>
         )}
       </div>
@@ -571,7 +577,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
       {groups.map(([group, fields], i) => {
         const htmlHeavy = fields.some((f) => f.kind === 'html' || f.kind === 'process');
         const open = openGroups[group] !== false;
-        const compare = !isDefault && !consult;
+        const compare = !isSourceLocale && !consult;
         return (
           <section id={`sec-${group}`} key={group} className="ad-card p-5 ad-rise scroll-mt-28" style={{ animationDelay: `${i * 40}ms` }}>
             <button type="button" className="ad-section-title w-full justify-between" onClick={() => setOpenGroups((p) => ({ ...p, [group]: !open }))}>
@@ -594,7 +600,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
                     return (
                       <div key={`${tab}-${field.key}`} className="ad-compare">
                         <div>
-                          <div className="text-[11px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--ad-muted)' }}>{fieldLabel(field)} · {settings.defaultLocale.toUpperCase()}</div>
+                          <div className="text-[11px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--ad-muted)' }}>{fieldLabel(field)} · {sourceLocale.toUpperCase()}</div>
                           <ConsultValue spec={field} value={record[field.key]} />
                         </div>
                         <div>
@@ -631,7 +637,7 @@ export default function CmsEditor({ mod, id }: { mod: CmsModule; id: string }) {
                           <ConsultValue spec={field} value={tab} />
                           <p className="text-[11px]" style={{ color: 'var(--ad-muted)' }}>{tEditor('lockedOnActiveLang')}</p>
                         </div>
-                      ) : renderField(field, valueOf(field.key), (v) => set(field.key, v), record, { origin: originOf(field.key), originLocale: settings.defaultLocale, t: tEditor, moduleKey: mod.key, valueOf, setField: set })}
+                      ) : renderField(field, valueOf(field.key), (v) => set(field.key, v), record, { origin: originOf(field.key), originLocale: sourceLocale, t: tEditor, moduleKey: mod.key, valueOf, setField: set })}
                     </div>
                   ))}
                 </div>
