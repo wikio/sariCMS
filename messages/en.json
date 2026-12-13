@@ -3034,7 +3034,23 @@
       "chooseSection": "Choose a block on the left",
       "blockSettings": "Block settings",
       "clearOverrides": "Use module values",
-      "customized": "Customized"
+      "customized": "Customized",
+      "blocksFields": {
+        "badge": "Eyebrow",
+        "title": "Title",
+        "description": "Description",
+        "ctaLabel": "Button label",
+        "ctaHref": "Button link",
+        "image": "Image",
+        "position": "Image position",
+        "enabled": "Visible"
+      },
+      "blocksOptions": {
+        "left": "Left",
+        "right": "Right"
+      },
+      "characterLimit": "Maximum: {count} characters.",
+      "blocksImageFallback": "Images are shared across languages. The French image is used unless a localized image is provided."
     },
     "newsletter": {
       "title": "Newsletter subscribers",

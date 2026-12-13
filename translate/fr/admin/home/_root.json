@@ -100,5 +100,7 @@
   "chooseSection": "Choisissez un bloc à gauche",
   "blockSettings": "Réglages du bloc",
   "clearOverrides": "Rétablir les valeurs de la fiche",
-  "customized": "Personnalisé"
+  "customized": "Personnalisé",
+  "characterLimit": "Maximum : {count} caractères.",
+  "blocksImageFallback": "Les images sont communes aux langues : l’image française reste utilisée en l’absence d’image localisée."
 }

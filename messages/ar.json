@@ -3034,7 +3034,23 @@
       "chooseSection": "اختر كتلة على اليسار",
       "blockSettings": "إعدادات الكتلة",
       "clearOverrides": "استعادة قيم السجل",
-      "customized": "مخصص"
+      "customized": "مخصص",
+      "blocksFields": {
+        "badge": "العنوان التمهيدي",
+        "title": "العنوان",
+        "description": "الوصف",
+        "ctaLabel": "نص الزر",
+        "ctaHref": "رابط الزر",
+        "image": "الصورة",
+        "position": "موضع الصورة",
+        "enabled": "ظاهر"
+      },
+      "blocksOptions": {
+        "left": "يسار",
+        "right": "يمين"
+      },
+      "characterLimit": "الحد الأقصى: {count} حرفًا.",
+      "blocksImageFallback": "الصور مشتركة بين اللغات. تُستخدم الصورة الفرنسية ما لم تُحدَّد صورة محلية."
     },
     "newsletter": {
       "title": "مشتركو النشرة البريدية",

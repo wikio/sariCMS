@@ -574,16 +574,16 @@ export const HOME_CATALOG: HomeCatalogEntry[] = [
       label: 'Blocs', labelKey: 'blocksList', titleKey: 'title',
       defaults: { position: 'left', enabled: true },
       fields: [
-        { key: 'badge', label: 'Surtitre', kind: 'text', i18n: true },
-        { key: 'title', label: 'Titre', kind: 'text', i18n: true, wide: true },
-        { key: 'description', label: 'Texte', kind: 'textarea', i18n: true, wide: true },
-        { key: 'ctaLabel', label: 'Texte du bouton', kind: 'text', i18n: true },
-        { key: 'ctaHref', label: 'Lien du bouton', kind: 'text', placeholder: '/solutions' },
-        { key: 'image', label: 'Image', kind: 'image', wide: true },
-        { key: 'position', label: 'Image à', kind: 'select', options: [
+        { key: 'badge', label: 'Surtitre', labelKey: 'badge', kind: 'text', i18n: true, max: 80 },
+        { key: 'title', label: 'Titre', labelKey: 'title', kind: 'text', i18n: true, max: 160, wide: true },
+        { key: 'description', label: 'Description', labelKey: 'description', kind: 'textarea', i18n: true, max: 400, wide: true },
+        { key: 'ctaLabel', label: 'Texte du bouton', labelKey: 'ctaLabel', kind: 'text', i18n: true, max: 60 },
+        { key: 'ctaHref', label: 'Lien du bouton', labelKey: 'ctaHref', kind: 'text', placeholder: '/solutions' },
+        { key: 'image', label: 'Image', labelKey: 'image', kind: 'image', wide: true },
+        { key: 'position', label: 'Image à', labelKey: 'position', kind: 'select', options: [
           { value: 'left', label: 'Gauche' }, { value: 'right', label: 'Droite' },
         ] },
-        { key: 'enabled', label: 'Affiché', kind: 'toggle' },
+        { key: 'enabled', label: 'Affiché', labelKey: 'enabled', kind: 'toggle' },
       ],
     },
     fields: [

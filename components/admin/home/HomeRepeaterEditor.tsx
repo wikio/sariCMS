@@ -137,7 +137,7 @@ export default function HomeRepeaterEditor({
                     return (
                       <label key={field.key} className={`space-y-1.5 block ${field.wide ? 'md:col-span-2' : ''}`}>
                         <span className="text-[11px] font-black uppercase tracking-[0.14em]" style={{ color: 'var(--ad-muted)' }}>
-                          {field.label}
+                          {field.labelKey && t.has(`blocksFields.${field.labelKey}`) ? t(`blocksFields.${field.labelKey}`) : field.label}
                           {field.i18n ? <span className="ms-2 normal-case tracking-normal opacity-70">· {t('perLanguage')}</span> : null}
                         </span>
                         {locked ? (
@@ -145,7 +145,7 @@ export default function HomeRepeaterEditor({
                             {t('structureInRef', { locale: t('refLocale') })}
                           </p>
                         ) : field.kind === 'textarea' ? (
-                          <textarea className={`${TEXT_FIELD} min-h-[80px]`} value={String(readItem(item, field.key) ?? '')} placeholder={field.placeholder} disabled={disabled} onChange={(e) => update(index, writeItem(item, field.key, e.target.value))} />
+                          <textarea className={`${TEXT_FIELD} min-h-[80px]`} value={String(readItem(item, field.key) ?? '')} placeholder={field.placeholder} maxLength={field.max} disabled={disabled} onChange={(e) => update(index, writeItem(item, field.key, e.target.value))} />
                         ) : field.kind === 'number' ? (
                           <input
                             className={TEXT_FIELD}
@@ -172,7 +172,7 @@ export default function HomeRepeaterEditor({
                             <option value="">{t('defaultValue')}</option>
                             {(field.options || []).map((option) => (
                               <option key={option.value} value={option.value}>
-                                {option.label}
+                                {field.labelKey === 'position' && t.has(`blocksOptions.${option.value}`) ? t(`blocksOptions.${option.value}`) : option.label}
                               </option>
                             ))}
                           </select>
@@ -197,6 +197,14 @@ export default function HomeRepeaterEditor({
                         ) : (
                           <input className={TEXT_FIELD} value={String(readItem(item, field.key) ?? '')} placeholder={field.placeholder} maxLength={field.max} disabled={disabled} onChange={(e) => update(index, writeItem(item, field.key, e.target.value))} />
                         )}
+                        {field.i18n ? (
+                          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ad-muted)' }}>
+                            {t('textsFallbackHint')}
+                            {field.max ? ` ${t('characterLimit', { count: field.max })}` : ''}
+                          </p>
+                        ) : field.key === 'image' ? (
+                          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ad-muted)' }}>{t('blocksImageFallback')}</p>
+                        ) : null}
                       </label>
                     );
                   })}

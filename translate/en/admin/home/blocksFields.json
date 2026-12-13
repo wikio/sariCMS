@@ -1,0 +1,10 @@
+{
+  "badge": "Eyebrow",
+  "title": "Title",
+  "description": "Description",
+  "ctaLabel": "Button label",
+  "ctaHref": "Button link",
+  "image": "Image",
+  "position": "Image position",
+  "enabled": "Visible"
+}

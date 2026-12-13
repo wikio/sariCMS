@@ -100,5 +100,7 @@
   "chooseSection": "اختر كتلة على اليسار",
   "blockSettings": "إعدادات الكتلة",
   "clearOverrides": "استعادة قيم السجل",
-  "customized": "مخصص"
+  "customized": "مخصص",
+  "characterLimit": "الحد الأقصى: {count} حرفًا.",
+  "blocksImageFallback": "الصور مشتركة بين اللغات. تُستخدم الصورة الفرنسية ما لم تُحدَّد صورة محلية."
 }

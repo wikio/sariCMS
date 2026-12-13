@@ -1,0 +1,10 @@
+{
+  "badge": "Surtitre",
+  "title": "Titre",
+  "description": "Description",
+  "ctaLabel": "Texte du bouton",
+  "ctaHref": "Lien du bouton",
+  "image": "Image",
+  "position": "Image à",
+  "enabled": "Affiché"
+}

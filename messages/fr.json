@@ -3034,7 +3034,23 @@
       "chooseSection": "Choisissez un bloc à gauche",
       "blockSettings": "Réglages du bloc",
       "clearOverrides": "Rétablir les valeurs de la fiche",
-      "customized": "Personnalisé"
+      "customized": "Personnalisé",
+      "blocksFields": {
+        "badge": "Surtitre",
+        "title": "Titre",
+        "description": "Description",
+        "ctaLabel": "Texte du bouton",
+        "ctaHref": "Lien du bouton",
+        "image": "Image",
+        "position": "Image à",
+        "enabled": "Affiché"
+      },
+      "blocksOptions": {
+        "left": "Gauche",
+        "right": "Droite"
+      },
+      "characterLimit": "Maximum : {count} caractères.",
+      "blocksImageFallback": "Les images sont communes aux langues : l’image française reste utilisée en l’absence d’image localisée."
     },
     "newsletter": {
       "title": "Abonnés à la newsletter",

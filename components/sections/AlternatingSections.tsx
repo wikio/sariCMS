@@ -157,6 +157,13 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
               ? index % 2 === 0
               : index % 2 !== 0;
           const checks = itemChecks(item);
+          const localizedText = (key: 'badge' | 'title' | 'description' | 'ctaLabel', fallback: string) => {
+            const value = itemField(item, key);
+            if (value) return value;
+            const suffix = { badge: 'Subtitle', title: 'Title', description: 'Desc', ctaLabel: 'Cta' }[key];
+            return index < 3 ? t(`block${index + 1}${suffix}`) : fallback;
+          };
+          const title = localizedText('title', t('title'));
           const radius = config?.style?.radius ?? 16;
           const shadow = config?.style?.shadow !== false;
           const imageHeight = numberSetting(config, 'imageHeight', 400);
@@ -173,7 +180,7 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
                   <ImageWithFallback
                     key={imageSrc}
                     src={imageSrc}
-                    alt={itemField(item, 'title') || t('title')}
+                    alt={title}
                     className="w-full h-full"
                   />
                 </div>
@@ -191,13 +198,13 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
               {media}
               <div className="w-full lg:w-1/2 reveal">
                 <span className={`font-bold uppercase tracking-wider text-sm ${invert ? 'text-sari-lime' : 'text-sari-lime'}`}>
-                  {itemField(item, 'badge') || txt(config, 'subtitle', t('subtitle'))}
+                  {localizedText('badge', txt(config, 'subtitle', t('subtitle')))}
                 </span>
                 <h3 className={`text-3xl md:text-4xl font-bold mt-4 mb-6 ${invert ? 'text-white' : 'text-sari-dark dark:text-white'}`}>
-                  {itemField(item, 'title') || t('title')}
+                  {title}
                 </h3>
                 <p className={`text-lg leading-relaxed mb-8 ${invert ? 'text-blue-50' : 'text-gray-600 dark:text-gray-400'}`}>
-                  {itemField(item, 'description') || t('description')}
+                  {localizedText('description', t('description'))}
                 </p>
                 {renderChecks(checks, true)}
                 <Link
@@ -208,7 +215,7 @@ export default function AlternatingSections({ config }: AlternatingSectionsProps
                   )}
                   className="btn-primary text-white px-8 py-4 font-semibold inline-flex items-center gap-2"
                 >
-                  {itemField(item, 'ctaLabel') || ctaLabel}
+                  {localizedText('ctaLabel', ctaLabel)}
                   <ArrowRight className="w-5 h-5" />
                 </Link>
               </div>

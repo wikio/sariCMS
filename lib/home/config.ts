@@ -379,24 +379,28 @@ export function mergeLocale(
 
   // Les `items` de la langue courante ne portent que leurs textes : on les
   // recolle sur la structure de la référence, bloc par bloc, par `id`.
-  if (current?.items?.length) {
-    const overrides = new Map(current.items.map((item) => [String(item.id ?? ''), item]));
-    merged.items = (ref.items || []).map((item) => {
-      const patch = overrides.get(String(item.id ?? ''));
-      if (!patch) return item;
-      const next: HomeItem = { ...item };
-      for (const [k, v] of Object.entries(patch)) {
-        if (k === 'id') continue;
-        if (typeof v === 'string' ? v.trim() : v !== undefined && v !== null) next[k] = v;
-      }
-      return next;
-    });
-    // Blocs ajoutés dans la langue courante uniquement : conservés à la fin.
-    for (const item of current.items) {
-      if (!merged.items.some((x) => String(x.id ?? '') === String(item.id ?? ''))) merged.items.push(item);
+  const isAlternatingBlocks = ref.key === 'blocks';
+  const blockTextFields = ['badge', 'title', 'description', 'ctaLabel'] as const;
+  const localizedItems = (ref.items || []).map((item) => {
+    const next: HomeItem = { ...item };
+    // Ne jamais reprendre le texte français par défaut dans une autre langue :
+    // le composant applique ensuite la traduction du site comme fallback.
+    if (isAlternatingBlocks) {
+      for (const field of blockTextFields) next[field] = '';
     }
-  } else {
-    merged.items = ref.items ?? [];
+    const patch = current?.items?.find((candidate) => String(candidate.id ?? '') === String(item.id ?? ''));
+    if (!patch) return next;
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'id') continue;
+      if (isAlternatingBlocks && !blockTextFields.includes(k as (typeof blockTextFields)[number])) continue;
+      if (typeof v === 'string' ? v.trim() : v !== undefined && v !== null) next[k] = v;
+    }
+    return next;
+  });
+  merged.items = localizedItems;
+  // Blocs ajoutés dans la langue courante uniquement : conservés à la fin.
+  for (const item of current?.items || []) {
+    if (!merged.items.some((x) => String(x.id ?? '') === String(item.id ?? ''))) merged.items.push(item);
   }
   return merged;
 }

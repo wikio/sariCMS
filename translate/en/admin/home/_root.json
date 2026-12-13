@@ -100,5 +100,7 @@
   "chooseSection": "Choose a block on the left",
   "blockSettings": "Block settings",
   "clearOverrides": "Use module values",
-  "customized": "Customized"
+  "customized": "Customized",
+  "characterLimit": "Maximum: {count} characters.",
+  "blocksImageFallback": "Images are shared across languages. The French image is used unless a localized image is provided."
 }
