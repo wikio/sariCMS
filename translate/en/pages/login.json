@@ -60,5 +60,7 @@
   "loggingIn": "Signing in…",
   "loginError": "Incorrect credentials",
   "captchaError": "Please complete the captcha",
-  "createAccount": "Create an account"
+  "createAccount": "Create an account",
+  "visitorAccessDisabled": "Visitor sign-in is temporarily disabled.",
+  "backToSite": "Back to the website"
 }

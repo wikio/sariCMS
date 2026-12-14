@@ -55,6 +55,7 @@ function makeService(state: {
     { get: () => undefined } as never,
     {} as never,
     {} as never,
+    { find: jest.fn().mockResolvedValue({}) } as never,
   );
   return { service, users, resetTokens, refreshTokens };
 }

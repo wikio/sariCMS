@@ -55,6 +55,8 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
   const getLinkHref = (href: string) => menuHref(href, locale, locales);
 
   const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
+  const loginButtonVisible = visitorAccessEnabled && visibility['button.login'] !== false;
 
   // ✅ Mapping : id de menu → clé de visibilité page/module correspondante.
   // Si la page ou le module cible est masqué, le lien du menu l'est aussi.
@@ -177,8 +179,8 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
               </Link>
               )}
 
-              {/* Connexion / Utilisateur */}
-              <div className="relative">
+              {/* Connexion / Utilisateur — masqué pour les visiteurs si l'accès est désactivé. */}
+              {(isAuthenticated || (visitorAccessEnabled && (visibility['button.login'] !== false || visibility['button.register'] !== false))) && <div className="relative">
                 <button onClick={() => setShowUserMenu(!showUserMenu)} className="relative p-2.5 text-sari-lime hover:text-white transition-all group flex items-center gap-2" aria-label={t('account')}>
                   <div className="absolute inset-0 bg-sari-lime/0 group-hover:bg-sari-lime/20 transition-all"></div>
                   <div className="relative z-10 w-8 h-8 bg-sari-lime/20 rounded-full flex items-center justify-center border-2 border-sari-lime">
@@ -227,28 +229,30 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
                           </>
                         ) : (
                           <>
-                            <Link href={`/${locale}/connexion`} onClick={() => setShowUserMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors rounded">
+                            {loginButtonVisible && <Link href={`/${locale}/connexion`} onClick={() => setShowUserMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors rounded">
                               <User className="w-4 h-4 text-sari-blue" />
                               <span className="text-sm font-medium">{t('login')}</span>
-                            </Link>
-                            <Link href={`/${locale}/inscription`} onClick={() => setShowUserMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors rounded">
+                            </Link>}
+                            {visitorAccessEnabled && visibility['button.register'] !== false && <Link href={`/${locale}/inscription`} onClick={() => setShowUserMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors rounded">
                               <FileText className="w-4 h-4 text-sari-blue" />
                               <span className="text-sm font-medium">{t('signUp')}</span>
-                            </Link>
+                            </Link>}
                           </>
                         )}
                       </div>
                     </div>
                   </>
                 )}
-              </div>
+              </div>}
 
               <div className="hidden sm:block h-8 w-px bg-gradient-to-b from-transparent via-white/20 to-transparent"></div>
-              <Link href={getLinkHref('#contact')} className="relative p-2.5 text-sari-lime hover:text-white transition-all group flex items-center gap-2">
-                <div className="absolute inset-0 bg-sari-lime/0 group-hover:bg-sari-lime/20 transition-all"></div>
-                <FileText className="w-5 h-5 relative z-10" />
-                <span className="hidden sm:inline font-semibold relative z-10">{t('freeQuote')}</span>
-              </Link>
+              {visibility['button.quote'] !== false && (
+                <Link href={getLinkHref('#contact')} className="relative p-2.5 text-sari-lime hover:text-white transition-all group flex items-center gap-2">
+                  <div className="absolute inset-0 bg-sari-lime/0 group-hover:bg-sari-lime/20 transition-all"></div>
+                  <FileText className="w-5 h-5 relative z-10" />
+                  <span className="hidden sm:inline font-semibold relative z-10">{t('freeQuote')}</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -356,13 +360,13 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
               </div>
             ))}
             <div className="border-t border-gray-200 dark:border-gray-800 my-3 pt-3 space-y-2">
-              <Link href={isAuthenticated ? getLinkHref('#dashboard') : `/${locale}/connexion`} onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 py-3 px-3 text-sari-dark dark:text-white font-medium border-b border-gray-100 dark:border-gray-800">
+              {(isAuthenticated || loginButtonVisible) && <Link href={isAuthenticated ? getLinkHref('#dashboard') : `/${locale}/connexion`} onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 py-3 px-3 text-sari-dark dark:text-white font-medium border-b border-gray-100 dark:border-gray-800">
                 {isAuthenticated ? <LayoutDashboard className="w-5 h-5 text-sari-lime" /> : <User className="w-5 h-5 text-sari-lime" />}
                 {isAuthenticated ? t('dashboard') : t('login')}
-              </Link>
-              <Link href={getLinkHref('#contact')} onClick={() => setMobileMenuOpen(false)} className="btn-primary text-white px-6 py-3 font-semibold block text-center mt-4">
+              </Link>}
+              {visibility['button.quote'] !== false && <Link href={getLinkHref('#contact')} onClick={() => setMobileMenuOpen(false)} className="btn-primary text-white px-6 py-3 font-semibold block text-center mt-4">
                 {t('freeQuote')}
-              </Link>
+              </Link>}
             </div>
           </div>
         </div>

@@ -19,6 +19,7 @@ import { loadTaxes, type TaxRule, type Coupon } from '@/lib/shop-store';
 import { fetchPublicTaxes, validateCouponCode } from '@/lib/shop-sync';
 import { loadShopConfig, type ShopConfig, formatZoneLabel, getShippingFeeForZone } from '@/lib/shop-config';
 import { loadAdminSettings } from '@/lib/admin-settings';
+import { useVisibility } from '@/lib/site-visibility';
 
 type Step = 1 | 2 | 3;
 
@@ -38,6 +39,9 @@ export default function CartPage() {
   const { format: formatMoney, withSymbol } = useCurrency();
   const { items: cart, removeFromCart, updateQuantity, clearCart } = useCart();
   const { isAuthenticated, user } = useAuth();
+  const visibility = useVisibility();
+  const loginButtonVisible = visibility['auth.visitorAccess'] !== false && visibility['button.login'] !== false;
+  const quoteButtonVisible = visibility['button.quote'] !== false;
   const { addOrder } = useOrders();
 
   const [step, setStep] = useState<Step>(1);
@@ -516,7 +520,7 @@ export default function CartPage() {
             <div className="lg:col-span-2 space-y-6">
               <div className="bg-white dark:bg-[#1a1a1a] p-6 border border-gray-200 dark:border-gray-800 shadow-2xl rounded-2xl space-y-5">
                 <h3 className="font-black text-xl flex items-center gap-3 text-sari-dark dark:text-white"><span className="w-10 h-10 rounded-xl bg-sari-blue text-white flex items-center justify-center shadow"><MapPin className="w-5 h-5"/></span> Livraison — <span className="text-sari-blue">Algérie & hors Algérie</span></h3>
-                {!isAuthenticated && (
+                {!isAuthenticated && loginButtonVisible && (
                   <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-gradient-to-r from-sari-blue/10 to-sari-lime/10 border-2 border-sari-blue/20 p-4 rounded-2xl">
                     <div className="flex gap-3">
                       <span className="w-10 h-10 rounded-full bg-sari-blue text-white flex items-center justify-center shrink-0"><LogIn className="w-5 h-5"/></span>
@@ -756,24 +760,24 @@ export default function CartPage() {
               </div>
             )}
             <div className="space-y-3">
-              <button onClick={() => handleCheckoutOption('login')} className="w-full p-4 border-2 border-gray-200 dark:border-gray-700 hover:border-sari-blue hover:shadow-lg transition-all rounded-2xl text-left group">
+              {loginButtonVisible && <button onClick={() => handleCheckoutOption('login')} className="w-full p-4 border-2 border-gray-200 dark:border-gray-700 hover:border-sari-blue hover:shadow-lg transition-all rounded-2xl text-left group">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-sari-blue/10 rounded-xl flex items-center justify-center group-hover:bg-sari-blue transition-colors"><LogIn className="w-5 h-5 text-sari-blue group-hover:text-white" /></div>
                   <div className="flex-1"><div className="font-black text-sari-dark dark:text-white">{t('optionLogin')}</div><div className="text-xs text-gray-500 dark:text-gray-400">{t('optionLoginDesc')}</div></div>
                 </div>
-              </button>
+              </button>}
               <button onClick={() => handleCheckoutOption('pay')} className="w-full p-4 border-2 border-gray-200 dark:border-gray-700 hover:border-emerald-500 hover:shadow-lg transition-all rounded-2xl text-left group bg-gradient-to-r from-white to-emerald-50/50">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-emerald-500/10 rounded-xl flex items-center justify-center group-hover:bg-emerald-500 transition-colors"><CreditCard className="w-5 h-5 text-emerald-600 group-hover:text-white" /></div>
                   <div className="flex-1"><div className="font-black text-sari-dark dark:text-white">{t('optionPay')}</div><div className="text-xs text-gray-500 dark:text-gray-400">{t('optionPayDesc')}</div></div>
                 </div>
               </button>
-              <button onClick={() => handleCheckoutOption('quote')} className="w-full p-4 border-2 border-gray-200 dark:border-gray-700 hover:border-purple-500 transition-all rounded-2xl text-left group">
+              {quoteButtonVisible && <button onClick={() => handleCheckoutOption('quote')} className="w-full p-4 border-2 border-gray-200 dark:border-gray-700 hover:border-purple-500 transition-all rounded-2xl text-left group">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-purple-500/10 rounded-xl flex items-center justify-center group-hover:bg-purple-500 transition-colors"><FileText className="w-5 h-5 text-purple-500 group-hover:text-white" /></div>
                   <div className="flex-1"><div className="font-black text-sari-dark dark:text-white">{t('optionQuote')}</div><div className="text-xs text-gray-500 dark:text-gray-400">{t('optionQuoteDesc')}</div></div>
                 </div>
-              </button>
+              </button>}
             </div>
             <button onClick={() => setShowCheckoutModal(false)} className="w-full mt-4 py-2 text-gray-500 hover:text-sari-dark dark:hover:text-white text-sm flex items-center justify-center gap-2 rounded-full hover:bg-gray-100"><span className="text-lg">×</span> {t('cancel')}</button>
           </div>

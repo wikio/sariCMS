@@ -40,7 +40,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<User | null>;
+  login: (email: string, password: string, locale?: string) => Promise<User | null>;
   logout: () => void;
   register: (data: Registration) => Promise<boolean>;
   refreshUser: () => Promise<void>;
@@ -135,12 +135,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { ++revision.current; window.removeEventListener('storage', onStorage); };
   }, [refreshUser]);
 
-  const login = async (email: string, password: string): Promise<User | null> => {
+  const login = async (email: string, password: string, locale = 'fr'): Promise<User | null> => {
     const request = ++revision.current;
     const previousToken = frontToken();
     try {
       const res = await cmsFetch<{ accessToken?: string; requires2fa?: boolean }>('/auth/login', {
-        method: 'POST', json: { email: email.trim().toLowerCase(), password }, timeoutMs: 8000,
+        method: 'POST', json: { email: email.trim().toLowerCase(), password, locale }, timeoutMs: 8000,
       });
       if (res?.requires2fa || !res?.accessToken) return null;
       const profile = await fetchProfile(res.accessToken);

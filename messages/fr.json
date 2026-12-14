@@ -932,7 +932,12 @@
       "action_contact": "Envoyer un message",
       "action_register": "Créer un compte",
       "action_order_hint": "Masque le bloc quantité + ajout au panier.",
-      "action_apply_hint": "Masque le formulaire de candidature."
+      "action_apply_hint": "Masque le formulaire de candidature.",
+      "access": "Accès visiteurs",
+      "visitor_access": "Autoriser la connexion et la création de comptes visiteurs",
+      "button_login": "Bouton de connexion / compte",
+      "button_quote": "Bouton « Devis gratuit »",
+      "visitor_access_hint": "Réglage par langue : utilisez « Copier vers les autres langues » pour appliquer partout. L’accès administrateur reste inchangé."
     },
     "titles": {
       "dashboard": "Tableau de bord",
@@ -5889,7 +5894,9 @@
       "applyDisabled": "Les candidatures sont closes pour cette offre.",
       "captchaLabel": "Vérification anti-spam",
       "captchaError": "Veuillez saisir le code captcha (5 caractères)",
-      "notifyFailed": "Votre candidature est bien enregistrée, mais la confirmation par e-mail n’a pas pu partir. Nous vous contacterons directement."
+      "notifyFailed": "Votre candidature est bien enregistrée, mais la confirmation par e-mail n’a pas pu partir. Nous vous contacterons directement.",
+      "visitorAccessDisabled": "La connexion des visiteurs est désactivée ; cette candidature exige un compte.",
+      "loginButtonHidden": "Le bouton de connexion est masqué par la configuration du site."
     },
     "legal": {
       "pageNotFound": "Page non trouvée",
@@ -5966,7 +5973,9 @@
       "loggingIn": "Connexion en cours…",
       "loginError": "Identifiants incorrects",
       "captchaError": "Veuillez valider le captcha",
-      "createAccount": "Créer un compte"
+      "createAccount": "Créer un compte",
+      "visitorAccessDisabled": "La connexion des visiteurs est temporairement désactivée.",
+      "backToSite": "Retour au site"
     },
     "forgotPassword": {
       "title": "Mot de passe oublié",
@@ -5988,7 +5997,8 @@
       "saving": "Enregistrement…",
       "resetDone": "Mot de passe modifié. Vous pouvez vous connecter.",
       "resetError": "Réinitialisation impossible.",
-      "backToLogin": "Retour à la connexion"
+      "backToLogin": "Retour à la connexion",
+      "backToSite": "Retour au site"
     },
     "news": {
       "noNewsTitle": "Aucune actualité pour le moment",
@@ -6210,7 +6220,9 @@
       "acceptTermsRequired": "Vous devez accepter les conditions",
       "home": "Accueil",
       "register": "Inscription",
-      "registrationFailed": "Inscription impossible. Vérifiez les informations et le code de vérification, puis réessayez."
+      "registrationFailed": "Inscription impossible. Vérifiez les informations et le code de vérification, puis réessayez.",
+      "registrationDisabled": "La création de comptes visiteurs est temporairement désactivée.",
+      "backToSite": "Retour au site"
     },
     "search": {
       "title": "Recherche",

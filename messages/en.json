@@ -932,7 +932,12 @@
       "action_contact": "Send a message",
       "action_register": "Create account",
       "action_order_hint": "Hides the quantity and add-to-cart controls.",
-      "action_apply_hint": "Hides the application form."
+      "action_apply_hint": "Hides the application form.",
+      "access": "Visitor access",
+      "visitor_access": "Allow visitor sign-in and account creation",
+      "button_login": "Login / account button",
+      "button_quote": "“Free quote” button",
+      "visitor_access_hint": "This setting is language-specific. Use “Copy to other languages” to apply it everywhere. Admin access is unaffected."
     },
     "titles": {
       "dashboard": "Dashboard",
@@ -5889,7 +5894,9 @@
       "applyDisabled": "Applications are closed for this position.",
       "captchaLabel": "Anti-spam check",
       "captchaError": "Please enter the captcha code (5 characters)",
-      "notifyFailed": "Your application has been saved, but the confirmation email could not be sent. We will contact you directly."
+      "notifyFailed": "Your application has been saved, but the confirmation email could not be sent. We will contact you directly.",
+      "visitorAccessDisabled": "Visitor sign-in is disabled; this application requires an account.",
+      "loginButtonHidden": "The login button is hidden by the site settings."
     },
     "legal": {
       "pageNotFound": "Page not found",
@@ -5966,7 +5973,9 @@
       "loggingIn": "Signing in…",
       "loginError": "Incorrect credentials",
       "captchaError": "Please complete the captcha",
-      "createAccount": "Create an account"
+      "createAccount": "Create an account",
+      "visitorAccessDisabled": "Visitor sign-in is temporarily disabled.",
+      "backToSite": "Back to the website"
     },
     "forgotPassword": {
       "title": "Forgot password",
@@ -5988,7 +5997,8 @@
       "saving": "Saving…",
       "resetDone": "Password changed. You can now sign in.",
       "resetError": "Could not reset the password.",
-      "backToLogin": "Back to sign in"
+      "backToLogin": "Back to sign in",
+      "backToSite": "Back to the website"
     },
     "news": {
       "noNewsTitle": "No news at the moment",
@@ -6210,7 +6220,9 @@
       "acceptTermsRequired": "You must accept the terms",
       "home": "Home",
       "register": "Register",
-      "registrationFailed": "Could not create your account. Check your details and verification code, then try again."
+      "registrationFailed": "Could not create your account. Check your details and verification code, then try again.",
+      "registrationDisabled": "Visitor account creation is temporarily disabled.",
+      "backToSite": "Back to the website"
     },
     "search": {
       "title": "Search",

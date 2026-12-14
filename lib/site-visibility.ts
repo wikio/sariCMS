@@ -116,11 +116,20 @@ export const VISIBILITY_GROUPS: VisibilityGroup[] = [
     key: 'buttons', labelKey: 'buttons',
     label: 'Boutons',
     items: [
+      { key: 'button.login', label: 'Connexion / compte', defaultOn: true, labelKey: 'button_login' },
+      { key: 'button.quote', label: 'Devis gratuit', defaultOn: true, labelKey: 'button_quote' },
       { key: 'button.addToCart', label: 'Ajouter au panier', defaultOn: true, labelKey: 'button_addToCart' },
       { key: 'button.apply', label: 'Postuler', defaultOn: true, labelKey: 'button_apply' },
       { key: 'button.contact', label: 'Contact / devis', defaultOn: true, labelKey: 'button_contact' },
       { key: 'button.register', label: 'Inscription', defaultOn: true, labelKey: 'button_register' },
       { key: 'button.cart', label: 'Icône panier', defaultOn: true, labelKey: 'button_cart' },
+    ],
+  },
+  {
+    key: 'access', labelKey: 'access',
+    label: 'Accès visiteurs',
+    items: [
+      { key: 'auth.visitorAccess', label: 'Autoriser connexion et création de compte', defaultOn: true, labelKey: 'visitor_access', hint: 'Réglage par langue : utilisez « Copier vers les autres langues » pour appliquer partout. L’accès administrateur reste inchangé.' },
     ],
   },
   {

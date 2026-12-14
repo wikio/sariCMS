@@ -60,5 +60,7 @@
   "loggingIn": "جارٍ تسجيل الدخول…",
   "loginError": "بيانات الاعتماد غير صحيحة",
   "captchaError": "يرجى إكمال رمز التحقق",
-  "createAccount": "إنشاء حساب"
+  "createAccount": "إنشاء حساب",
+  "visitorAccessDisabled": "تم تعطيل تسجيل دخول الزوار مؤقتًا.",
+  "backToSite": "العودة إلى الموقع"
 }

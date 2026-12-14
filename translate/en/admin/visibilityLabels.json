@@ -63,5 +63,10 @@
   "action_contact": "Send a message",
   "action_register": "Create account",
   "action_order_hint": "Hides the quantity and add-to-cart controls.",
-  "action_apply_hint": "Hides the application form."
+  "action_apply_hint": "Hides the application form.",
+  "access": "Visitor access",
+  "visitor_access": "Allow visitor sign-in and account creation",
+  "button_login": "Login / account button",
+  "button_quote": "“Free quote” button",
+  "visitor_access_hint": "This setting is language-specific. Use “Copy to other languages” to apply it everywhere. Admin access is unaffected."
 }

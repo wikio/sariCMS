@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -20,6 +20,7 @@ import { ChangePasswordDto } from '../users/dto/user.dto';
 import { UsersService } from '../users/users.service';
 import { isInternalKey } from '../../common/security/internal-key';
 import { UserEntity } from '../users/entities/user.entity';
+import { VisibilityService } from '../visibility/visibility.service';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -28,6 +29,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly users: UsersService,
     private readonly config: ConfigService,
+    private readonly visibility: VisibilityService,
   ) {}
 
   /**
@@ -92,7 +94,11 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Créer un compte client depuis la vitrine' })
-  register(@Body() dto: RegisterDto, @Req() req: Request) {
+  async register(@Body() dto: RegisterDto, @Req() req: Request) {
+    const visibility = await this.visibility.find(dto.locale || 'fr');
+    if (visibility['auth.visitorAccess'] === false) {
+      throw new ForbiddenException('Visitor registration is disabled');
+    }
     return this.users.create(
       {
         email: dto.email,

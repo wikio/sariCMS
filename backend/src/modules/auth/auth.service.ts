@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -24,6 +25,7 @@ import { BaseEntity, ICrudRepository } from '../../common/crud/interfaces/reposi
 import { UserEntity } from '../users/entities/user.entity';
 import { PermissionEntity, RoleEntity } from '../roles/entities/role.entity';
 import { LoginDto, TwoFaLoginDto } from './dto/auth.dto';
+import { VisibilityService } from '../visibility/visibility.service';
 
 interface RefreshTokenEntity extends BaseEntity {
   userId: number;
@@ -55,6 +57,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly cache: AppCacheService,
     private readonly audit: AuditService,
+    private readonly visibility: VisibilityService,
   ) {}
 
   async login(dto: LoginDto, meta: { ip?: string; userAgent?: string }) {
@@ -65,13 +68,22 @@ export class AuthService {
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
+    // L'option de la vitrine bloque les comptes visiteurs au niveau API, même
+    // si le formulaire est contourné. Les administrateurs gardent leur accès.
+    if (user.type !== 'admin') {
+      const visibility = await this.visibility.find(dto.locale || 'fr');
+      if (visibility['auth.visitorAccess'] === false) {
+        throw new ForbiddenException('Visitor sign-in is disabled');
+      }
+    }
+
     if (user.totpEnabled) {
       if (dto.totpCode) {
         this.assertTotp(user, dto.totpCode);
         return this.issueSession(user, meta);
       }
       const challengeToken = this.jwt.sign(
-        { sub: user.id, email: user.email, typ: '2fa' },
+        { sub: user.id, email: user.email, typ: '2fa', locale: dto.locale || 'fr' },
         {
           secret: this.config.get('JWT_ACCESS_SECRET'),
           expiresIn: '5m',
@@ -87,7 +99,7 @@ export class AuthService {
   }
 
   async verifyTwoFactor(dto: TwoFaLoginDto, meta: { ip?: string; userAgent?: string }) {
-    let payload: { sub: string | number; typ?: string };
+    let payload: { sub: string | number; typ?: string; locale?: string };
     try {
       payload = this.jwt.verify(dto.challengeToken, {
         secret: this.config.get('JWT_ACCESS_SECRET'),
@@ -104,6 +116,10 @@ export class AuthService {
       : rawSub) as unknown as number;
     const user = await this.users.findById(subId);
     if (!user || !user.totpEnabled) throw new UnauthorizedException('2FA is not enabled');
+    if (user.type !== 'admin') {
+      const visibility = await this.visibility.find(payload.locale || user.locale || 'fr');
+      if (visibility['auth.visitorAccess'] === false) throw new ForbiddenException('Visitor sign-in is disabled');
+    }
     this.assertTotp(user, dto.code);
     return this.issueSession(user, meta);
   }
@@ -118,6 +134,10 @@ export class AuthService {
     const user = await this.users.findById(stored.userId);
     if (!user || (user.status && user.status !== 'active')) {
       throw new UnauthorizedException('Account is not active');
+    }
+    if (user.type !== 'admin') {
+      const visibility = await this.visibility.find(user.locale || 'fr');
+      if (visibility['auth.visitorAccess'] === false) throw new ForbiddenException('Visitor sign-in is disabled');
     }
     await this.refreshTokens.update(stored.id, { revokedAt: new Date().toISOString() } as Partial<RefreshTokenEntity>);
     return this.issueSession(user, meta);

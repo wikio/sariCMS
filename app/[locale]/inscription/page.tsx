@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import ServerCaptcha from '@/components/ServerCaptcha';
 import { loadAdminSettings } from '@/lib/admin-settings';
 import { maskPhone } from '@/lib/masks';
+import { useVisibility } from '@/lib/site-visibility';
 
 export default function RegisterPage() {
   const locale = useLocale();
@@ -21,6 +22,8 @@ export default function RegisterPage() {
   const searchParams = useSearchParams();
   const t = useTranslations('pages.register');
   const { register, login } = useAuth();
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
 
   const source = searchParams.get('source');
 
@@ -112,10 +115,19 @@ export default function RegisterPage() {
       setError(t('registrationFailed'));
       return;
     }
-    const account = await login(formData.email, formData.password);
+    const account = await login(formData.email, formData.password, locale);
     setIsLoading(false);
     router.push(account ? `/${locale}/dashboard` : `/${locale}/connexion?registered=1`);
   };
+
+  if (!visitorAccessEnabled) return (
+    <div className="pt-40 pb-24 min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#111111]">
+      <div className="max-w-lg mx-auto p-8 bg-white dark:bg-[#1a1a1a] rounded-xl shadow-xl text-center">
+        <h1 className="text-2xl font-bold mb-3">{t('registrationDisabled', { defaultMessage: 'La création de comptes visiteurs est temporairement désactivée.' })}</h1>
+        <Link href={`/${locale}`} className="text-sari-blue font-semibold underline">{t('backToSite', { defaultMessage: 'Retour au site' })}</Link>
+      </div>
+    </div>
+  );
 
   return (
     <div className="pt-40 pb-24 min-h-screen bg-gray-50 dark:bg-[#111111] page-enter">
@@ -150,16 +162,18 @@ export default function RegisterPage() {
                   ))}
                 </div>
                 <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-800">
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    {t('alreadyHaveAccount')}
-                  </p>
-                  <Link
-                    href={`/${locale}/connexion${source ? `?source=${source}` : ''}`}
-                    className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
-                  >
-                    {t('login')}
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  {visibility['button.login'] !== false && <>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                      {t('alreadyHaveAccount')}
+                    </p>
+                    <Link
+                      href={`/${locale}/connexion${source ? `?source=${source}` : ''}`}
+                      className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
+                    >
+                      {t('login')}
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </>}
                 </div>
               </div>
             </div>

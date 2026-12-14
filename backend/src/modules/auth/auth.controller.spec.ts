@@ -5,17 +5,18 @@
  * le type doit être forcé à `client`, quoi que le visiteur envoie. Sans cette
  * garantie, n'importe qui pourrait s'inscrire en `admin` ou en `partner`.
  */
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import type { AuthService } from './auth.service';
 import type { UsersService } from '../users/users.service';
 import type { ConfigService } from '@nestjs/config';
 import type { RegisterDto } from './dto/auth.dto';
 
-function makeController(users: Partial<UsersService>, env: Record<string, string> = {}) {
+function makeController(users: Partial<UsersService>, env: Record<string, string> = {}, overrides: Record<string, boolean> = {}) {
   const auth = {} as AuthService;
   const config = { get: (key: string) => env[key] } as unknown as ConfigService;
-  return new AuthController(auth, users as UsersService, config);
+  const visibility = { find: jest.fn().mockResolvedValue(overrides) } as never;
+  return new AuthController(auth, users as UsersService, config, visibility);
 }
 
 const req = { ip: '203.0.113.7', headers: { 'user-agent': 'jest' } } as never;
@@ -29,6 +30,13 @@ const dto: RegisterDto = {
 };
 
 describe('AuthController — POST /auth/register', () => {
+  it('refuse l’inscription publique lorsque l’accès visiteurs est désactivé', async () => {
+    const create = jest.fn();
+    await expect(makeController({ create }, {}, { 'auth.visitorAccess': false }).register(dto, req))
+      .rejects.toBeInstanceOf(ForbiddenException);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('crée le compte et transmet l’origine de la requête', async () => {
     const create = jest.fn().mockResolvedValue({ id: 1 });
     await makeController({ create }).register(dto, req);

@@ -60,5 +60,7 @@
   "loggingIn": "Connexion en cours…",
   "loginError": "Identifiants incorrects",
   "captchaError": "Veuillez valider le captcha",
-  "createAccount": "Créer un compte"
+  "createAccount": "Créer un compte",
+  "visitorAccessDisabled": "La connexion des visiteurs est temporairement désactivée.",
+  "backToSite": "Retour au site"
 }

@@ -47,5 +47,7 @@
   "acceptTermsRequired": "You must accept the terms",
   "home": "Home",
   "register": "Register",
-  "registrationFailed": "Could not create your account. Check your details and verification code, then try again."
+  "registrationFailed": "Could not create your account. Check your details and verification code, then try again.",
+  "registrationDisabled": "Visitor account creation is temporarily disabled.",
+  "backToSite": "Back to the website"
 }

@@ -63,5 +63,10 @@
   "action_contact": "Envoyer un message",
   "action_register": "Créer un compte",
   "action_order_hint": "Masque le bloc quantité + ajout au panier.",
-  "action_apply_hint": "Masque le formulaire de candidature."
+  "action_apply_hint": "Masque le formulaire de candidature.",
+  "access": "Accès visiteurs",
+  "visitor_access": "Autoriser la connexion et la création de comptes visiteurs",
+  "button_login": "Bouton de connexion / compte",
+  "button_quote": "Bouton « Devis gratuit »",
+  "visitor_access_hint": "Réglage par langue : utilisez « Copier vers les autres langues » pour appliquer partout. L’accès administrateur reste inchangé."
 }

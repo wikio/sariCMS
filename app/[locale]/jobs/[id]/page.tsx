@@ -43,6 +43,8 @@ export default function JobDetailPage() {
   const [notifyError, setNotifyError] = useState('');
   const visibility = useVisibility();
   const canApply = visibility['action.apply'] !== false;
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
+  const loginButtonVisible = visitorAccessEnabled && visibility['button.login'] !== false;
 
   // Parcours de candidature
   const [flowSteps, setFlowSteps] = useState<FlowStep[]>([]);
@@ -200,6 +202,14 @@ export default function JobDetailPage() {
       return;
     }
     if (requiresAuth() && !isAuthenticated) {
+      if (!visitorAccessEnabled) {
+        setNotifyError(t('visitorAccessDisabled', { defaultMessage: 'La connexion des visiteurs est désactivée ; cette candidature exige un compte.' }));
+        return;
+      }
+      if (!loginButtonVisible) {
+        setNotifyError(t('loginButtonHidden', { defaultMessage: 'Le bouton de connexion est masqué par la configuration du site.' }));
+        return;
+      }
       localStorage.setItem('sari_pending_action', JSON.stringify({ type: 'apply', jobId: id }));
       router.push(`/${locale}/connexion?source=carriere`);
       return;

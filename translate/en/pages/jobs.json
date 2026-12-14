@@ -61,5 +61,7 @@
   "applyDisabled": "Applications are closed for this position.",
   "captchaLabel": "Anti-spam check",
   "captchaError": "Please enter the captcha code (5 characters)",
-  "notifyFailed": "Your application has been saved, but the confirmation email could not be sent. We will contact you directly."
+  "notifyFailed": "Your application has been saved, but the confirmation email could not be sent. We will contact you directly.",
+  "visitorAccessDisabled": "Visitor sign-in is disabled; this application requires an account.",
+  "loginButtonHidden": "The login button is hidden by the site settings."
 }

@@ -29,6 +29,7 @@ import { paymentTypeLabel, normalizeOrderPaymentType } from '@/lib/payments';
 import { cmsFetch } from '@/lib/cms';
 import { orderPdfHtml, printHtml } from '@/lib/pdf-templates';
 import { getConfig } from '@/lib/data';
+import { useVisibility } from '@/lib/site-visibility';
 
 export default function DashboardPage() {
   const locale = useLocale();
@@ -36,6 +37,8 @@ export default function DashboardPage() {
   const { withSymbol, format: formatMoney } = useCurrency();
   const router = useRouter();
   const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
   const { applications, removeApplication } = useApplications();
   const { orders, removeOrder, updateOrderStatus } = useOrders();
   const { items: cart, addToCart, removeFromCart, updateQuantity, total: cartTotal } = useCart();
@@ -100,7 +103,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
-      router.replace(`/${locale}/connexion`);
+      router.replace(visitorAccessEnabled ? `/${locale}/connexion` : `/${locale}`);
       return;
     }
     // L'espace personnel est réservé aux clients, partenaires et candidats :
@@ -108,7 +111,7 @@ export default function DashboardPage() {
     if (isBackOfficeUser(user?.type)) {
       router.replace(`/${locale}/admin/dashboard`);
     }
-  }, [isAuthenticated, isLoading, locale, router, user?.type]);
+  }, [isAuthenticated, isLoading, locale, router, user?.type, visitorAccessEnabled]);
 
   useEffect(() => {
     if (user?.type === 'client' || user?.type === 'partner') {

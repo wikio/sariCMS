@@ -21,10 +21,14 @@ import { useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, KeyRound, Loader, Lock, ShieldCheck } from 'lucide-react';
 import ServerCaptcha from '@/components/ServerCaptcha';
 import { loadAdminSettings } from '@/lib/admin-settings';
+import { useVisibility } from '@/lib/site-visibility';
 
 function ForgotPasswordForm() {
   const locale = useLocale();
   const t = useTranslations('pages.forgotPassword');
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
+  const loginButtonVisible = visitorAccessEnabled && visibility['button.login'] !== false;
   const searchParams = useSearchParams();
   const token = (searchParams.get('token') || '').trim();
 
@@ -285,10 +289,10 @@ function ForgotPasswordForm() {
 
             <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800 text-center">
               <Link
-                href={`/${locale}/connexion`}
+                href={loginButtonVisible ? `/${locale}/connexion` : `/${locale}`}
                 className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
               >
-                {t('backToLogin', { defaultMessage: 'Retour à la connexion' })}
+                {loginButtonVisible ? t('backToLogin', { defaultMessage: 'Retour à la connexion' }) : t('backToSite', { defaultMessage: 'Retour au site' })}
               </Link>
             </div>
           </div>

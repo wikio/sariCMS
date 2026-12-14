@@ -9,6 +9,7 @@ import { LogIn, Loader, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import ImageCaptcha from '@/components/ImageCaptcha';
 import { loadAdminSettings } from '@/lib/admin-settings';
+import { useVisibility } from '@/lib/site-visibility';
 
 /** Langues servies par le site ; garde-fou contre une valeur aberrante en base. */
 const LANGUES_VALIDES = ['fr', 'en', 'ar'];
@@ -20,6 +21,8 @@ export default function LoginPage() {
   const t = useTranslations('pages.login');
   const ta = useTranslations('common.auth');
   const { login } = useAuth();
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +47,7 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
-    const account = await login(email, password);
+    const account = await login(email, password, locale);
     setIsLoading(false);
 
     if (account) {
@@ -76,6 +79,15 @@ export default function LoginPage() {
       setError(t('loginError', { defaultMessage: 'Email ou mot de passe incorrect' }));
     }
   };
+
+  if (!visitorAccessEnabled) return (
+    <div className="pt-40 pb-24 min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#111111]">
+      <div className="max-w-lg mx-auto p-8 bg-white dark:bg-[#1a1a1a] rounded-xl shadow-xl text-center">
+        <h1 className="text-2xl font-bold mb-3">{t('visitorAccessDisabled', { defaultMessage: 'La connexion des visiteurs est temporairement désactivée.' })}</h1>
+        <Link href={`/${locale}`} className="text-sari-blue font-semibold underline">{t('backToSite', { defaultMessage: 'Retour au site' })}</Link>
+      </div>
+    </div>
+  );
 
   return (
     <div className="pt-40 pb-24 min-h-screen bg-gray-50 dark:bg-[#111111] page-enter">
@@ -170,19 +182,21 @@ export default function LoginPage() {
             </form>
 
             <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800 text-center">
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                {t('noAccount', { defaultMessage: 'Pas encore de compte ?' })}
-              </p>
-              <Link
-                href={`/${locale}/inscription${source ? `?source=${source}` : ''}`}
-                className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
-              >
-                {source === 'carriere'
-                  ? t('createCandidateAccount', { defaultMessage: 'Créer un compte candidat' })
-                  : source === 'produit'
-                  ? t('createClientAccount', { defaultMessage: 'Créer un compte client' })
-                  : t('createAccount', { defaultMessage: 'Créer un compte' })}
-              </Link>
+              {visibility['button.register'] !== false && <>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                  {t('noAccount', { defaultMessage: 'Pas encore de compte ?' })}
+                </p>
+                <Link
+                  href={`/${locale}/inscription${source ? `?source=${source}` : ''}`}
+                  className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
+                >
+                  {source === 'carriere'
+                    ? t('createCandidateAccount', { defaultMessage: 'Créer un compte candidat' })
+                    : source === 'produit'
+                    ? t('createClientAccount', { defaultMessage: 'Créer un compte client' })
+                    : t('createAccount', { defaultMessage: 'Créer un compte' })}
+                </Link>
+              </>}
             </div>
           </div>
         </div>

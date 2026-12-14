@@ -22,6 +22,11 @@ export class LoginDto {
   @MaxLength(128)
   password!: string;
 
+  @ApiPropertyOptional({ enum: ['fr', 'en', 'ar'], description: 'Langue du formulaire de connexion' })
+  @IsOptional()
+  @IsIn(['fr', 'en', 'ar'])
+  locale?: string;
+
   @ApiPropertyOptional({ description: 'Code TOTP si le compte a activé la 2FA' })
   @IsOptional()
   @IsString()

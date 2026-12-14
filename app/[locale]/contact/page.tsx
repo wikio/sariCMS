@@ -17,8 +17,11 @@ import SocialLinks from '@/components/shared/SocialLinks';
 import ServerCaptcha from '@/components/ServerCaptcha';
 import PageVisibilityGuard from '@/components/shared/PageVisibilityGuard';
 import { maskPhone } from '@/lib/masks';
+import { useVisibility } from '@/lib/site-visibility';
 
 export default function ContactPage() {
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
   const [config, setConfig] = useState<Config | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [formData, setFormData] = useState(() => {
@@ -359,18 +362,18 @@ export default function ContactPage() {
                   </div>
 
                   {/* CTA dashboard pour une demande de devis détaillée */}
-                  {formData.subject === 'devis' && (
+                  {formData.subject === 'devis' && visitorAccessEnabled && (visibility['button.login'] !== false || visibility['button.register'] !== false) && (
                     <div className="mt-3 bg-sari-blue/5 border border-sari-blue/30 rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <p className="text-sm text-gray-600 dark:text-gray-400">
                         {t('quoteCtaText', { defaultMessage: 'Pour une demande de devis plus détaillée (plusieurs produits, suivi de votre demande), créez un compte client et connectez-vous à votre dashboard.' })}
                       </p>
                       <div className="flex gap-2 shrink-0">
-                        <Link href={`/${locale}/connexion?source=produit`} className="btn-primary text-white px-4 py-2 text-sm font-semibold rounded-lg whitespace-nowrap">
+                        {visibility['button.login'] !== false && <Link href={`/${locale}/connexion?source=produit`} className="btn-primary text-white px-4 py-2 text-sm font-semibold rounded-lg whitespace-nowrap">
                           {t('quoteCtaLogin', { defaultMessage: 'Se connecter' })}
-                        </Link>
-                        <Link href={`/${locale}/inscription?source=produit`} className="border border-sari-blue text-sari-blue px-4 py-2 text-sm font-semibold rounded-lg whitespace-nowrap">
+                        </Link>}
+                        {visibility['button.register'] !== false && <Link href={`/${locale}/inscription?source=produit`} className="border border-sari-blue text-sari-blue px-4 py-2 text-sm font-semibold rounded-lg whitespace-nowrap">
                           {t('quoteCtaRegister', { defaultMessage: 'Créer un compte' })}
-                        </Link>
+                        </Link>}
                       </div>
                     </div>
                   )}
