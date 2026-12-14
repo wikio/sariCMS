@@ -11,7 +11,6 @@ import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import SearchHeader from '@/components/layout/SearchHeader';
 import IconMark from '@/components/admin/IconMark';
 import type { Config, Menu as MenuType } from '@/types';
-import { loadAdminSettings } from '@/lib/admin-settings';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVisibility } from '@/lib/site-visibility';
@@ -81,11 +80,8 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
     return true;
   });
 
-  // Logo du site : le logo configuré dans Paramètres prime sur celui des données CMS.
-  const [logo, setLogo] = useState<string>(config.meta?.logo || '');
-  useEffect(() => {
-    try { setLogo(loadAdminSettings().siteLogo || config.meta?.logo || ''); } catch { /* */ }
-  }, [config]);
+  // Le logo enregistré dans « Configuration du site » est la source de vérité publique.
+  const logo = config.meta?.headerLogo ?? config.meta?.logo ?? '';
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -143,18 +139,22 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
         <div className="container mx-auto px-6">
           <div className="flex items-center justify-between h-14">
             <div className="hidden lg:flex items-center gap-8 text-gray-200 text-sm">
-              <a href={`tel:${config.meta?.phone?.replace(/\s/g, '') || '+21321234567'}`} className="flex items-center gap-3 group hover:text-sari-lime transition-all">
-                <div className="w-8 h-8 bg-sari-lime/10 flex items-center justify-center group-hover:bg-sari-lime/20 transition-all">
-                  <Phone className="w-4 h-4 text-sari-lime" />
+              {config.meta?.phone ? (
+                <a href={`tel:${config.meta.phone.replace(/\s/g, '')}`} className="flex items-center gap-3 group hover:text-sari-lime transition-all">
+                  <div className="w-8 h-8 bg-sari-lime/10 flex items-center justify-center group-hover:bg-sari-lime/20 transition-all">
+                    <Phone className="w-4 h-4 text-sari-lime" />
+                  </div>
+                  <span className="font-medium">{config.meta.phone}</span>
+                </a>
+              ) : null}
+              {config.meta?.email ? (
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-sari-lime/10 flex items-center justify-center">
+                    <Mail className="w-4 h-4 text-sari-lime" />
+                  </div>
+                  <span className="font-medium">{config.meta.email}</span>
                 </div>
-                <span className="font-medium">{config.meta?.phone || '+213 21 23 45 67'}</span>
-              </a>
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-sari-lime/10 flex items-center justify-center">
-                  <Mail className="w-4 h-4 text-sari-lime" />
-                </div>
-                <span className="font-medium">{config.meta?.email || 'contact@sari-systeme.dz'}</span>
-              </div>
+              ) : null}
             </div>
 
             <div className="flex items-center gap-3 ml-auto lg:ml-0">
@@ -259,10 +259,10 @@ export default function Header({ config, menu }: { config: Config; menu: MenuTyp
         <div className="container mx-auto px-6">
           <div className="flex items-center justify-between h-16 lg:h-20">
             <Link href={getLinkHref('/')} className="flex items-center gap-3 group flex-shrink-0">
-              <img src={logo} alt={config.meta?.companyName} className="h-12 w-auto transition-transform duration-500 group-hover:scale-110" />
+              {logo ? <img src={logo} alt={config.meta?.companyName} className="h-12 w-auto transition-transform duration-500 group-hover:scale-110" /> : null}
               <div className="hidden md:block">
                 <h1 className="font-bold text-xl lg:text-2xl text-sari-dark dark:text-white leading-tight">{config.meta?.companyName || 'SARI Système'}</h1>
-                <p className="text-xs text-gray-500 dark:text-gray-400 -mt-1">{config.meta?.tagline || 'Équipements Médicaux'}</p>
+                {config.meta?.tagline ? <p className="text-xs text-gray-500 dark:text-gray-400 -mt-1">{config.meta.tagline}</p> : null}
               </div>
             </Link>
 

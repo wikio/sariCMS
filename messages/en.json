@@ -2684,7 +2684,32 @@
       "json": "JSON",
       "saveSuccess": "Configuration saved",
       "saveError": "Save failed",
-      "exportSuccess": "Configuration exported"
+      "exportSuccess": "Configuration exported",
+      "export": "Export",
+      "save": "Save",
+      "companyName": "Company name",
+      "tagline": "Tagline",
+      "description": "Site description",
+      "headerLogo": "Header logo",
+      "footerLogo": "Footer logo",
+      "chooseFromGed": "Choose from media library",
+      "removeLogo": "Remove logo",
+      "noLogo": "No logo selected",
+      "logoHint": "Logos are saved on the server and used on the storefront. You can choose separate logos for the header and footer.",
+      "phone": "Phone",
+      "email": "Email",
+      "address": "Address",
+      "hours": "Business hours",
+      "loadError": "Could not load the contact record; showing the local copy.",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn",
+      "twitter": "X / Twitter",
+      "youtube": "YouTube",
+      "stat_clients": "Clients",
+      "stat_experience": "Years of experience",
+      "stat_support": "Support",
+      "stat_satisfaction": "Satisfaction",
+      "loading": "Loading…"
     },
     "menus": {
       "autoTitle": "Automatic submenu",
@@ -4935,7 +4960,8 @@
         "designedWith": "Designed with passion for healthcare professionals",
         "contactUs": "Contact us",
         "logoFallback": "Logo",
-        "companyName": "Solution SARI Systeme"
+        "companyName": "Solution SARI Systeme",
+        "hours": "Hours"
       },
       "header": {
         "theme": "Change theme",

@@ -1,14 +1,12 @@
 // components/layout/Footer.tsx
 'use client';
 
-import { useEffect, useState } from 'react';
 import { locales } from '@/lib/i18n';
 import { externalLinkAttrs, menuHref } from '@/lib/link-kind.mjs';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Mail, Phone, MapPin, Compass, Shield, Send, Heart } from 'lucide-react';
+import { Mail, Phone, MapPin, Compass, Shield, Send, Heart, Clock3 } from 'lucide-react';
 import type { Config, Menu as MenuType } from '@/types';
-import { loadAdminSettings } from '@/lib/admin-settings';
 import { useVisibility } from '@/lib/site-visibility';
 
 // ✅ Icônes SVG inline pour éviter les bugs Turbopack
@@ -73,11 +71,8 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
     return true;
   });
 
-  // Logo du site : le logo configuré dans Paramètres prime sur celui des données CMS.
-  const [logo, setLogo] = useState<string>(config.meta?.logo || '');
-  useEffect(() => {
-    try { setLogo(loadAdminSettings().siteLogo || config.meta?.logo || ''); } catch { /* */ }
-  }, [config]);
+  // Le logo enregistré dans « Configuration du site » pilote le pied de page.
+  const logo = config.meta?.footerLogo ?? config.meta?.logo ?? '';
 
   // Même règle que le bandeau : un lien externe du pied de page doit sortir du site,
   // pas devenir un chemin préfixé par la langue.
@@ -140,12 +135,14 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
           
           {/* Colonne 1 : À propos */}
           <div>
-            <img
-              src={logo}
-              alt={config.meta?.companyName || 'Logo'}
-              className="h-12 mb-6 brightness-0 invert"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-            />
+            {logo ? (
+              <img
+                src={logo}
+                alt={config.meta?.companyName || 'Logo'}
+                className="h-12 mb-6 brightness-0 invert"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            ) : null}
             <p className="text-gray-400 text-sm mb-6">
               {config.meta?.description || ''}
             </p>
@@ -226,28 +223,34 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
               {t('contact')}
             </h4>
             <ul className="space-y-3 text-sm text-gray-400">
-              <li className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
-                <span>{config.meta?.address || ''}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Phone className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
-                <a 
-                  href={`tel:${config.meta?.phone}`} 
-                  className="hover:text-sari-lime transition-colors"
-                >
-                  {config.meta?.phone || '+213 21 23 45 67'}
-                </a>
-              </li>
-              <li className="flex items-start gap-2">
-                <Mail className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
-                <a 
-                  href={`mailto:${config.meta?.email}`} 
-                  className="hover:text-sari-lime transition-colors"
-                >
-                  {config.meta?.email || 'contact@sari-systeme.dz'}
-                </a>
-              </li>
+              {config.meta?.address ? (
+                <li className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <span>{config.meta.address}</span>
+                </li>
+              ) : null}
+              {config.meta?.hours ? (
+                <li className="flex items-start gap-2">
+                  <Clock3 className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <span>{t('hours')}: {config.meta.hours}</span>
+                </li>
+              ) : null}
+              {config.meta?.phone ? (
+                <li className="flex items-start gap-2">
+                  <Phone className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <a href={`tel:${config.meta.phone.replace(/\s/g, '')}`} className="hover:text-sari-lime transition-colors">
+                    {config.meta.phone}
+                  </a>
+                </li>
+              ) : null}
+              {config.meta?.email ? (
+                <li className="flex items-start gap-2">
+                  <Mail className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <a href={`mailto:${config.meta.email}`} className="hover:text-sari-lime transition-colors">
+                    {config.meta.email}
+                  </a>
+                </li>
+              ) : null}
             </ul>
             
             <Link 

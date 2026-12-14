@@ -2684,7 +2684,32 @@
       "json": "JSON",
       "saveSuccess": "Configuration enregistrée",
       "saveError": "Échec de l'enregistrement",
-      "exportSuccess": "Configuration exportée"
+      "exportSuccess": "Configuration exportée",
+      "export": "Exporter",
+      "save": "Enregistrer",
+      "companyName": "Nom de l’entreprise",
+      "tagline": "Slogan",
+      "description": "Description du site",
+      "headerLogo": "Logo du header",
+      "footerLogo": "Logo du footer",
+      "chooseFromGed": "Choisir dans la GED",
+      "removeLogo": "Retirer le logo",
+      "noLogo": "Aucun logo sélectionné",
+      "logoHint": "Les logos sont enregistrés sur le serveur et utilisés par la vitrine. Vous pouvez choisir un logo distinct pour le header et le footer.",
+      "phone": "Téléphone",
+      "email": "Courriel",
+      "address": "Adresse",
+      "hours": "Heures d’ouverture",
+      "loadError": "Impossible de charger la fiche de contact; la copie locale est affichée.",
+      "facebook": "Facebook",
+      "linkedin": "LinkedIn",
+      "twitter": "X / Twitter",
+      "youtube": "YouTube",
+      "stat_clients": "Clients",
+      "stat_experience": "Années d’expérience",
+      "stat_support": "Support",
+      "stat_satisfaction": "Satisfaction",
+      "loading": "Chargement…"
     },
     "menus": {
       "autoTitle": "Sous-menu automatique",
@@ -4935,7 +4960,8 @@
         "designedWith": "Conçu avec passion pour les professionnels de santé",
         "contactUs": "Nous contacter",
         "logoFallback": "Logo",
-        "companyName": "Solution SARI Systeme"
+        "companyName": "Solution SARI Systeme",
+        "hours": "Horaires"
       },
       "header": {
         "theme": "Changer le thème",

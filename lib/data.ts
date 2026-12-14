@@ -390,6 +390,7 @@ export async function getConfig(locale: string): Promise<Config> {
       phone: '+213 21 23 45 67',
       email: 'contact@sari-systeme.dz',
       address: 'Alger, Algérie',
+      hours: '',
       social: {
         facebook: 'https://facebook.com/sarisysteme',
         linkedin: 'https://linkedin.com/company/sari-systeme',
@@ -408,19 +409,25 @@ export async function getConfig(locale: string): Promise<Config> {
   return fromCmsOrJson(locale, 'config', fallback, async () => {
     try {
       const info = (await cmsFetch<Record<string, unknown>>(`/public/contact?locale=${encodeURIComponent(locale)}`)) || {};
-      if (!info || (!info.company && !info.email && !info.phone)) return fallback;
+      // Le contrôleur public renvoie `{}` en l'absence de fiche. Une fiche existante
+      // peut légitimement contenir des champs vides (par ex. slogan ou téléphone
+      // effacé dans l'administration) : ne pas la confondre avec l'absence de ligne.
+      if (!info || Object.keys(info).length === 0) return fallback;
       const extras = (info.extras && typeof info.extras === 'object' ? info.extras : {}) as Record<string, unknown>;
       const social = (info.social && typeof info.social === 'object' ? info.social : {}) as Config['meta']['social'];
       const stats = (extras.stats && typeof extras.stats === 'object' ? extras.stats : fallback.stats) as Config['stats'];
       return {
         meta: {
           companyName: String(info.company || fallback.meta.companyName),
-          tagline: String(info.tagline || fallback.meta.tagline),
-          description: String(extras.description || fallback.meta.description),
-          logo: String(info.logo || fallback.meta.logo),
-          phone: String(info.phone || fallback.meta.phone),
-          email: String(info.email || fallback.meta.email),
-          address: String(info.address || fallback.meta.address),
+          tagline: typeof info.tagline === 'string' ? info.tagline : fallback.meta.tagline,
+          description: typeof extras.description === 'string' ? extras.description : fallback.meta.description,
+          logo: typeof info.logo === 'string' ? info.logo : fallback.meta.logo,
+          headerLogo: typeof extras.headerLogo === 'string' ? extras.headerLogo : typeof info.logo === 'string' ? info.logo : fallback.meta.logo,
+          footerLogo: typeof extras.footerLogo === 'string' ? extras.footerLogo : typeof info.logo === 'string' ? info.logo : fallback.meta.logo,
+          phone: typeof info.phone === 'string' ? info.phone : fallback.meta.phone,
+          email: typeof info.email === 'string' ? info.email : fallback.meta.email,
+          address: typeof info.address === 'string' ? info.address : fallback.meta.address,
+          hours: typeof info.hours === 'string' ? info.hours : fallback.meta.hours,
           social: { ...fallback.meta.social, ...social },
         },
         stats,

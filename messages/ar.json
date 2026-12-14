@@ -2684,7 +2684,32 @@
       "json": "JSON",
       "saveSuccess": "تم حفظ الإعدادات",
       "saveError": "فشل الحفظ",
-      "exportSuccess": "تم تصدير الإعدادات"
+      "exportSuccess": "تم تصدير الإعدادات",
+      "export": "تصدير",
+      "save": "حفظ",
+      "companyName": "اسم الشركة",
+      "tagline": "الشعار",
+      "description": "وصف الموقع",
+      "headerLogo": "شعار الترويسة",
+      "footerLogo": "شعار التذييل",
+      "chooseFromGed": "اختر من مكتبة الوسائط",
+      "removeLogo": "إزالة الشعار",
+      "noLogo": "لم يتم اختيار شعار",
+      "logoHint": "تُحفظ الشعارات على الخادم وتُستخدم في واجهة الموقع. يمكنك اختيار شعار مختلف للترويسة والتذييل.",
+      "phone": "الهاتف",
+      "email": "البريد الإلكتروني",
+      "address": "العنوان",
+      "hours": "ساعات العمل",
+      "loadError": "تعذّر تحميل سجل الاتصال؛ تُعرض النسخة المحلية.",
+      "facebook": "فيسبوك",
+      "linkedin": "لينكدإن",
+      "twitter": "إكس / تويتر",
+      "youtube": "يوتيوب",
+      "stat_clients": "العملاء",
+      "stat_experience": "سنوات الخبرة",
+      "stat_support": "الدعم",
+      "stat_satisfaction": "رضا العملاء",
+      "loading": "جارٍ التحميل…"
     },
     "menus": {
       "autoTitle": "قائمة فرعية تلقائية",
@@ -4935,7 +4960,8 @@
         "designedWith": "مصمم بشغف للمهنيين الصحيين",
         "contactUs": "اتصل بنا",
         "logoFallback": "الشعار",
-        "companyName": "صولوسيون صاري سيستام"
+        "companyName": "صولوسيون صاري سيستام",
+        "hours": "ساعات العمل"
       },
       "header": {
         "theme": "تغيير السمة",

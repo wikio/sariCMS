@@ -44,6 +44,8 @@ export interface SiteContact {
     tagline: string;
     description: string;
     logo: string;
+    headerLogo: string;
+    footerLogo: string;
     phone: string;
     email: string;
     address: string;
@@ -51,6 +53,8 @@ export interface SiteContact {
     social: Record<string, string>;
   };
   stats: Record<string, string>;
+  /** Conserve les clés extras gérées par d'autres modules. */
+  extras?: Record<string, unknown>;
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v));
@@ -66,6 +70,8 @@ export function fromRow(row: SiteContactRow | null): SiteContact {
       tagline: text(row?.tagline),
       description: text(extras.description),
       logo: text(row?.logo),
+      headerLogo: Object.prototype.hasOwnProperty.call(extras, 'headerLogo') ? text(extras.headerLogo) : text(row?.logo),
+      footerLogo: Object.prototype.hasOwnProperty.call(extras, 'footerLogo') ? text(extras.footerLogo) : text(row?.logo),
       phone: text(row?.phone),
       email: text(row?.email),
       address: text(row?.address),
@@ -73,6 +79,7 @@ export function fromRow(row: SiteContactRow | null): SiteContact {
       social: Object.fromEntries(Object.entries(dict(row?.social)).map(([k, v]) => [k, text(v)])),
     },
     stats: Object.fromEntries(Object.entries(dict(extras.stats)).map(([k, v]) => [k, text(v)])),
+    extras,
   };
 }
 
@@ -88,7 +95,13 @@ function toRow(locale: string, c: SiteContact): Record<string, unknown> {
     hours: c.meta.hours,
     logo: c.meta.logo,
     social: c.meta.social,
-    extras: { description: c.meta.description, stats: c.stats },
+    extras: {
+      ...(c.extras || {}),
+      description: c.meta.description,
+      stats: c.stats,
+      headerLogo: c.meta.headerLogo,
+      footerLogo: c.meta.footerLogo,
+    },
   };
 }
 
