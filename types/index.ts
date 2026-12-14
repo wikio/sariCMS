@@ -10,6 +10,9 @@ export interface Config {
     /** Logos dédiés du bandeau et du pied de page; `logo` reste le repli commun. */
     headerLogo?: string;
     footerLogo?: string;
+    footerLogoWidth?: number;
+    footerLogoHeight?: number;
+    footerLogoEffect?: string;
     phone: string;
     email: string;
     address: string;

@@ -32,5 +32,14 @@
   "stat_experience": "Years of experience",
   "stat_support": "Support",
   "stat_satisfaction": "Satisfaction",
-  "loading": "Loading…"
+  "loading": "Loading…",
+  "footerLogoAppearance": "Footer logo appearance",
+  "footerLogoWidth": "Logo width (px)",
+  "footerLogoWidthHint": "0 = automatic width; the image keeps its proportions.",
+  "footerLogoHeight": "Logo height (px)",
+  "footerLogoEffect": "Visual effect",
+  "footerEffectOriginal": "Original colors",
+  "footerEffectWhite": "White (contrast on dark background)",
+  "footerEffectBlack": "Black",
+  "footerEffectGrayscale": "Grayscale"
 }

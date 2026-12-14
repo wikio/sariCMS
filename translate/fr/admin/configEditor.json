@@ -32,5 +32,14 @@
   "stat_experience": "Années d’expérience",
   "stat_support": "Support",
   "stat_satisfaction": "Satisfaction",
-  "loading": "Chargement…"
+  "loading": "Chargement…",
+  "footerLogoAppearance": "Apparence du logo du footer",
+  "footerLogoWidth": "Largeur du logo (px)",
+  "footerLogoWidthHint": "0 = largeur automatique; la hauteur conserve les proportions du PNG.",
+  "footerLogoHeight": "Hauteur du logo (px)",
+  "footerLogoEffect": "Effet visuel",
+  "footerEffectOriginal": "Couleurs originales",
+  "footerEffectWhite": "Blanc (contraste sur fond sombre)",
+  "footerEffectBlack": "Noir",
+  "footerEffectGrayscale": "Niveaux de gris"
 }

@@ -71,8 +71,15 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
     return true;
   });
 
-  // Le logo enregistré dans « Configuration du site » pilote le pied de page.
+  // Le logo et son apparence sont configurés dans « Configuration du site ».
   const logo = config.meta?.footerLogo ?? config.meta?.logo ?? '';
+  const footerLogoWidth = Math.max(0, Math.min(600, Number(config.meta?.footerLogoWidth ?? 0) || 0));
+  const footerLogoHeightValue = Number(config.meta?.footerLogoHeight ?? 48);
+  const footerLogoHeight = Number.isFinite(footerLogoHeightValue) ? Math.max(16, Math.min(240, footerLogoHeightValue)) : 48;
+  const footerLogoEffect = ['original', 'white', 'black', 'grayscale'].includes(config.meta?.footerLogoEffect || '')
+    ? config.meta.footerLogoEffect
+    : 'white';
+  const footerLogoFilter = footerLogoEffect === 'black' ? 'brightness(0)' : footerLogoEffect === 'grayscale' ? 'grayscale(1)' : undefined;
 
   // Même règle que le bandeau : un lien externe du pied de page doit sortir du site,
   // pas devenir un chemin préfixé par la langue.
@@ -139,7 +146,8 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
               <img
                 src={logo}
                 alt={config.meta?.companyName || 'Logo'}
-                className="h-12 mb-6 brightness-0 invert"
+                className={`h-12 mb-6 ${footerLogoEffect === 'white' ? 'brightness-0 invert' : ''}`}
+                style={{ height: `${footerLogoHeight}px`, width: footerLogoWidth > 0 ? `${footerLogoWidth}px` : 'auto', maxWidth: '100%', objectFit: 'contain', filter: footerLogoFilter }}
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
               />
             ) : null}

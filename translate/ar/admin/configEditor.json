@@ -32,5 +32,14 @@
   "stat_experience": "سنوات الخبرة",
   "stat_support": "الدعم",
   "stat_satisfaction": "رضا العملاء",
-  "loading": "جارٍ التحميل…"
+  "loading": "جارٍ التحميل…",
+  "footerLogoAppearance": "مظهر شعار التذييل",
+  "footerLogoWidth": "عرض الشعار (بكسل)",
+  "footerLogoWidthHint": "0 = عرض تلقائي؛ مع الحفاظ على تناسب الصورة.",
+  "footerLogoHeight": "ارتفاع الشعار (بكسل)",
+  "footerLogoEffect": "التأثير المرئي",
+  "footerEffectOriginal": "الألوان الأصلية",
+  "footerEffectWhite": "أبيض (للتباين على الخلفية الداكنة)",
+  "footerEffectBlack": "أسود",
+  "footerEffectGrayscale": "تدرج الرمادي"
 }

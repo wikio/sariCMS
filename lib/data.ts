@@ -387,6 +387,9 @@ export async function getConfig(locale: string): Promise<Config> {
       tagline: 'Équipements Médicaux',
       description: "Distribution d'équipements médicaux depuis plus de 20 ans",
       logo: '/logo.png',
+      footerLogoWidth: 0,
+      footerLogoHeight: 48,
+      footerLogoEffect: 'white',
       phone: '+213 21 23 45 67',
       email: 'contact@sari-systeme.dz',
       address: 'Alger, Algérie',
@@ -422,6 +425,12 @@ export async function getConfig(locale: string): Promise<Config> {
       const social = (info.social && typeof info.social === 'object' ? info.social : {}) as Config['meta']['social'];
       const stats = (extras.stats && typeof extras.stats === 'object' ? extras.stats : fallback.stats) as Config['stats'];
       const sharedLogo = savedText(info, 'logo', fallback.meta.logo);
+      const extraNumber = (key: string, defaultValue: number, min: number, max: number) => {
+        const parsed = Number(extras[key]);
+        return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : defaultValue;
+      };
+      const effect = savedText(extras, 'footerLogoEffect', fallback.meta.footerLogoEffect || 'white');
+      const footerLogoEffect = ['original', 'white', 'black', 'grayscale'].includes(effect) ? effect : 'white';
       return {
         meta: {
           companyName: String(info.company || fallback.meta.companyName),
@@ -430,6 +439,9 @@ export async function getConfig(locale: string): Promise<Config> {
           logo: sharedLogo,
           headerLogo: savedText(extras, 'headerLogo', sharedLogo),
           footerLogo: savedText(extras, 'footerLogo', sharedLogo),
+          footerLogoWidth: extraNumber('footerLogoWidth', fallback.meta.footerLogoWidth ?? 0, 0, 600),
+          footerLogoHeight: extraNumber('footerLogoHeight', fallback.meta.footerLogoHeight ?? 48, 16, 240),
+          footerLogoEffect,
           phone: savedText(info, 'phone', fallback.meta.phone),
           email: savedText(info, 'email', fallback.meta.email),
           address: savedText(info, 'address', fallback.meta.address),

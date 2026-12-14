@@ -46,6 +46,9 @@ export interface SiteContact {
     logo: string;
     headerLogo: string;
     footerLogo: string;
+    footerLogoWidth: number;
+    footerLogoHeight: number;
+    footerLogoEffect: string;
     phone: string;
     email: string;
     address: string;
@@ -60,10 +63,16 @@ export interface SiteContact {
 const text = (v: unknown): string => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v));
 const dict = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const numeric = (v: unknown, fallback: number): number => {
+  const value = Number(v);
+  return Number.isFinite(value) ? value : fallback;
+};
+const FOOTER_LOGO_EFFECTS = ['original', 'white', 'black', 'grayscale'];
 
 /** Fiche de contact, projetée sous la forme que les écrans manipulent. */
 export function fromRow(row: SiteContactRow | null): SiteContact {
   const extras = dict(row?.extras);
+  const footerLogoEffect = text(extras.footerLogoEffect);
   return {
     meta: {
       companyName: text(row?.company),
@@ -72,6 +81,9 @@ export function fromRow(row: SiteContactRow | null): SiteContact {
       logo: text(row?.logo),
       headerLogo: Object.prototype.hasOwnProperty.call(extras, 'headerLogo') ? text(extras.headerLogo) : text(row?.logo),
       footerLogo: Object.prototype.hasOwnProperty.call(extras, 'footerLogo') ? text(extras.footerLogo) : text(row?.logo),
+      footerLogoWidth: Math.max(0, Math.min(600, numeric(extras.footerLogoWidth, 0))),
+      footerLogoHeight: Math.max(16, Math.min(240, numeric(extras.footerLogoHeight, 48))),
+      footerLogoEffect: FOOTER_LOGO_EFFECTS.includes(footerLogoEffect) ? footerLogoEffect : 'white',
       phone: text(row?.phone),
       email: text(row?.email),
       address: text(row?.address),
@@ -103,6 +115,9 @@ function toRow(locale: string, c: SiteContact): Record<string, unknown> {
       stats: c.stats,
       headerLogo: c.meta.headerLogo,
       footerLogo: c.meta.footerLogo,
+      footerLogoWidth: c.meta.footerLogoWidth,
+      footerLogoHeight: c.meta.footerLogoHeight,
+      footerLogoEffect: c.meta.footerLogoEffect,
     },
   };
 }

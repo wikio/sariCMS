@@ -26,7 +26,7 @@ export default function AdminConfigPage() {
 
   const DEFAULTS: SiteContact = {
     meta: {
-      companyName: 'SARI Système', tagline: 'Équipements Médicaux', logo: '/logo.png', headerLogo: '/logo.png', footerLogo: '/logo.png',
+      companyName: 'SARI Système', tagline: 'Équipements Médicaux', logo: '/logo.png', headerLogo: '/logo.png', footerLogo: '/logo.png', footerLogoWidth: 0, footerLogoHeight: 48, footerLogoEffect: 'white',
       description: "Distribution d'équipements médicaux depuis plus de 20 ans", phone: '+213 21 23 45 67', email: 'contact@sari-systeme.dz', address: 'Alger, Algérie', hours: '',
       social: { facebook: 'https://facebook.com/sarisysteme', linkedin: 'https://linkedin.com/company/sari-systeme', twitter: 'https://twitter.com/sarisysteme', youtube: 'https://youtube.com/sarisysteme' },
     },
@@ -213,6 +213,29 @@ export default function AdminConfigPage() {
               {renderLogoField('footerLogo')}
             </div>
             <p className="text-xs text-gray-500">{tc('logoHint')}</p>
+            <fieldset className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+              <legend className="px-2 text-sm font-bold text-sari-dark dark:text-white">{tc('footerLogoAppearance')}</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1 block text-sm font-semibold">
+                  <span>{tc('footerLogoWidth')}</span>
+                  <input type="number" min={0} max={600} step={8} value={configData.meta?.footerLogoWidth ?? 0} onChange={(e) => handleFieldChange('meta', 'footerLogoWidth', e.target.value === '' ? 0 : Number(e.target.value))} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg" />
+                  <span className="block text-xs font-normal text-gray-500">{tc('footerLogoWidthHint')}</span>
+                </label>
+                <label className="space-y-1 block text-sm font-semibold">
+                  <span>{tc('footerLogoHeight')}</span>
+                  <input type="number" min={16} max={240} step={4} value={configData.meta?.footerLogoHeight ?? 48} onChange={(e) => handleFieldChange('meta', 'footerLogoHeight', e.target.value === '' ? 48 : Number(e.target.value))} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg" />
+                </label>
+                <label className="space-y-1 block text-sm font-semibold sm:col-span-2">
+                  <span>{tc('footerLogoEffect')}</span>
+                  <select value={configData.meta?.footerLogoEffect ?? 'white'} onChange={(e) => handleFieldChange('meta', 'footerLogoEffect', e.target.value)} className="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg">
+                    <option value="original">{tc('footerEffectOriginal')}</option>
+                    <option value="white">{tc('footerEffectWhite')}</option>
+                    <option value="black">{tc('footerEffectBlack')}</option>
+                    <option value="grayscale">{tc('footerEffectGrayscale')}</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('description')}</label>
               <textarea rows={4} value={configData.meta?.description || ''} onChange={(e) => handleFieldChange('meta', 'description', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue resize-none" />
