@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { createSwaggerDocsGuard } from './common/swagger-basic-auth';
 
 async function bootstrap() {
   // Canvas/template documents may contain hundreds of Fabric objects. Replace Nest's
@@ -83,6 +84,15 @@ async function bootstrap() {
     .addTag('public', 'Endpoints publics vitrine')
     .addTag('health', 'Santé')
     .build();
+
+  app.use(
+    createSwaggerDocsGuard({
+      username: config.get<string>('API_DOCS_USERNAME'),
+      password: config.get<string>('API_DOCS_PASSWORD'),
+      isProduction: (config.get<string>('NODE_ENV') || 'development') === 'production',
+      prefix,
+    }),
+  );
 
   const document = SwaggerModule.createDocument(app, swagger);
   SwaggerModule.setup(`${prefix}/docs`, app, document, {

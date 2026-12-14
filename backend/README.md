@@ -3,7 +3,7 @@
 API NestJS du CMS SARI Système. Elle remplace progressivement les fichiers JSON statiques du site vitrine Next.js (`/data/{fr,en,ar}/*.json`) par une API versionnée, authentifiée et multi-bases.
 
 Préfixe : `/api/v1`  
-Swagger : `/api/v1/docs`
+Swagger : `/api/v1/docs` (en production, protégé par HTTP Basic avec `API_DOCS_USERNAME` et `API_DOCS_PASSWORD`; masqué si l’un manque). En développement local sans ces variables, Swagger reste ouvert.
 
 ---
 

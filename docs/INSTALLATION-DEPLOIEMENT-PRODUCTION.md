@@ -174,6 +174,9 @@ JWT_ACCESS_SECRET=REMPLACER_PAR_UN_SECRET_ALEATOIRE
 JWT_REFRESH_SECRET=REMPLACER_PAR_UN_AUTRE_SECRET_ALEATOIRE
 JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=7d
+# Protéger Swagger (générer ces deux valeurs, le mot de passe doit être long et aléatoire).
+API_DOCS_USERNAME=api-docs
+API_DOCS_PASSWORD=REMPLACER_PAR_UN_SECRET_ALEATOIRE_LONG
 MAIL_INTERNAL_KEY=REMPLACER_PAR_LA_CLE_COMMUNE
 SMTP_HOST=smtp.example.org
 SMTP_PORT=587
@@ -326,7 +329,7 @@ sudo certbot --nginx --redirect -d cms.example.org
 sudo nginx -t && sudo certbot renew --dry-run
 ```
 
-Ne saisir aucun identifiant via HTTP : les cookies admin sont `Secure` en production. Vérifier le renouvellement (`systemctl list-timers | grep certbot` pour le paquet Ubuntu), l’absence d’accès public à `3000`, `3001`, `3306`, et le blocage de Swagger depuis Internet. Ne pas mettre le back-office ni les API en cache partagé. Le vhost ferme les routes commerciales historiques à son entrée publique ; ne pas enlever ces protections pour faire passer une recette. La passerelle authentifiée `/api/admin/cms` reste disponible pour le back-office. Garder tout environnement de recette du commerce derrière un accès réseau privé, avec des données fictives et les courriers sortants neutralisés.
+Ne saisir aucun identifiant via HTTP : les cookies admin sont `Secure` en production. Swagger exige `API_DOCS_USERNAME` et `API_DOCS_PASSWORD` (HTTP Basic) en production ; utiliser uniquement via HTTPS. Sans ces variables, la documentation répond 404. Vérifier le renouvellement (`systemctl list-timers | grep certbot` pour le paquet Ubuntu) et l’absence d’accès public direct à `3000`, `3001`, `3306` : le backend doit rester lié à `127.0.0.1`, même si Swagger est protégé. Ne pas mettre le back-office ni les API en cache partagé. Le vhost ferme les routes commerciales historiques à son entrée publique ; ne pas enlever ces protections pour faire passer une recette. La passerelle authentifiée `/api/admin/cms` reste disponible pour le back-office. Garder tout environnement de recette du commerce derrière un accès réseau privé, avec des données fictives et les courriers sortants neutralisés.
 
 ## 8. Recette avant d’ouvrir aux visiteurs
 
@@ -339,8 +342,10 @@ for l in fr en ar; do curl -fsS -o /dev/null -w "$l %{http_code}\n" "$SITE/$l"; 
 curl -fsS "$SITE/api/v1/health"         # enveloppe { success, data: { status, driver, env, ... } }
 curl -fsS "$SITE/api/v1/public/products?locale=fr&limit=1"  # lecture CMS réelle ; 200 même si liste vide
 curl -fsS "$SITE/api/v1/public/payment-methods"             # [] si aucun mode manuel n'a été publié
-# Au travers du vhost public, ces ressources ne sont PAS publiées : 403/404 attendus.
-for p in api/v1/docs api/v1/orders/my/list api/v1/quotes/my/list fr/cart; do
+# Swagger requiert le mot de passe ; le commerce historique reste bloqué.
+curl -sS -o /dev/null -w 'Swagger sans identifiants: %{http_code} (401 attendu)\n' "$SITE/api/v1/docs"
+curl -u "$API_DOCS_USERNAME:$API_DOCS_PASSWORD" -sS -o /dev/null -w 'Swagger authentifié: %{http_code} (200 attendu)\n' "$SITE/api/v1/docs"
+for p in api/v1/orders/my/list api/v1/quotes/my/list fr/cart; do
   curl -sS -o /dev/null -w "$p %{http_code}\n" "$SITE/$p"
 done
 sudo journalctl -u saricms-api -u saricms-web -n 80 --no-pager

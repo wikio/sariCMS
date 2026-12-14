@@ -40,10 +40,14 @@ for (const path of ['/api/admin/auth/me', '/api/admin/analytics']) {
 console.log('✓ Visiteur sans session : page et API administratives protégées');
 
 if (process.argv.includes('--edge')) {
-  for (const path of ['/api/v1/docs', '/api/v1/orders', '/api/v1/quotes', '/fr/cart', '/fr/payment/1']) {
+  const docs = await get('/api/v1/docs');
+  assert.equal(docs.status, 401, `/api/v1/docs : challenge Basic attendu, reçu ${docs.status}`);
+  assert.match(docs.headers.get('www-authenticate') || '', /^Basic/i);
+  await docs.arrayBuffer();
+  for (const path of ['/api/v1/orders', '/api/v1/quotes', '/fr/cart', '/fr/payment/1']) {
     const res = await get(path);
     assert.ok([403, 404].includes(res.status), `${path} : attendu 403/404, reçu ${res.status}`);
     await res.arrayBuffer();
   }
-  console.log('✓ Profil Nginx public : documentation API et commerce historique non exposés');
+  console.log('✓ Profil public : Swagger exige un mot de passe, commerce historique non exposé');
 }
