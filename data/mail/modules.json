@@ -119,6 +119,14 @@
     "bcc": "",
     "minIntervalHours": 1
   },
+  "user_email_verification": {
+    "enabled": true,
+    "subject": "Confirmez votre adresse email chez {{nom_societe}}",
+    "body": "<p>Bonjour {{nom_client}},</p><p>Pour activer votre compte, confirmez votre adresse email en suivant le lien sécurisé ci-dessous. Il est à usage unique et valable {{duree_validite_heures}} heures.</p><p><a href=\"{{lien_confirmation}}\">Confirmer mon adresse email</a></p><p>Si vous n’êtes pas à l’origine de cette inscription, ignorez ce message.</p><p>Cordialement,<br><strong>{{nom_societe}}</strong><br>{{telephone_societe}} · {{email_societe}}</p>",
+    "layoutId": "layout-defaut",
+    "bcc": "",
+    "minIntervalHours": 0
+  },
   "user_password_reset": {
     "enabled": false,
     "subject": "Réinitialiser votre mot de passe",

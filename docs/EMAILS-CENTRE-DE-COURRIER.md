@@ -289,7 +289,11 @@ Puis, sur les modules ajoutés ensuite :
   **aucune ligne** dans le journal ;
 - `POST /api/register` avec `"type":"admin"` dans le corps → 200, compte créé
   avec `type: "client"`, mot de passe haché, aucun mot de passe en clair, et
-  `user_welcome` `sent` ;
+  `user_welcome` `sent` quand la confirmation d’adresse est désactivée ;
+- si Paramètres → Sécurité → confirmation courriel est activée, le compte reste
+  `pending`, l’événement configurable `user_email_verification` envoie un lien
+  à usage unique; après activation, `user_welcome` est envoyé. La validité est
+  réglable en heures, le corps/objet/lien sont modifiables dans le Centre de courrier.
 - `POST /auth/register` sans `x-mail-internal-key` → 401; la route Next
   `/api/register` passe seule avec la clé partagée, après CAPTCHA serveur, piège
   anti-robot, délai minimal et limitation réglable. `POST /users` exige toujours
@@ -313,3 +317,6 @@ Puis, sur les modules ajoutés ensuite :
 | `app/api/applications/notify/route.ts` | candidature : `application_received` + `application_alert`, sans toucher à l'enregistrement hors-ligne |
 | `app/api/register/route.ts` | inscription : CAPTCHA local vérifié côté serveur, signaux anti-robot, limite par IP, puis création et `user_welcome` |
 | `backend/src/modules/auth/auth.controller.ts` | `POST /auth/register` protégé par la clé interne Next; type forcé à `client`; journal d'audit soumis à la rétention Maintenance |
+| `backend/src/modules/auth/registration-verification.service.ts` | Jetons hachés, à usage unique, activation du compte et renvoi contrôlé du lien |
+| `app/[locale]/confirm-email/page.tsx` + `/api/verify-email` | Page de validation du lien et activation côté backend |
+| `backend/prisma/migrations/20261123_email_verification_tokens/` | Table SQL des jetons; pilote JSON crée la collection à l'écriture |

@@ -29,6 +29,14 @@ export class SettingsController {
     private readonly socialPublishing: SocialPublishingTask,
   ) {}
 
+  private safeVerificationPath(value: unknown): string {
+    const path = typeof value === 'string' ? value.trim() : '';
+    if (!path.startsWith('/') || path.startsWith('//') || /[?#\\\\]/.test(path) || path.length > 200) {
+      return '/{locale}/confirm-email';
+    }
+    return path;
+  }
+
   /** Réglages anti-robot non sensibles utilisés par le serveur de la vitrine. */
   @Public()
   @Get('public-security')
@@ -46,6 +54,9 @@ export class SettingsController {
       registrationMaxAttempts: numberInRange(security.registrationMaxAttempts, 5, 1, 5),
       registrationWindowMinutes: numberInRange(security.registrationWindowMinutes, 5, 1, 1440),
       registrationHoneypot: security.registrationHoneypot !== false,
+      registrationEmailVerification: security.registrationEmailVerification === true,
+      registrationVerificationHours: numberInRange(security.registrationVerificationHours, 24, 1, 168),
+      registrationVerificationPath: this.safeVerificationPath(security.registrationVerificationPath),
     };
   }
 

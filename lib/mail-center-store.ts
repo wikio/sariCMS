@@ -141,7 +141,7 @@ function sanitizeEventConfig(eventId: string, input: unknown): MailEventConfig {
   const base = defaultEventConfig(eventId);
   const raw = (input && typeof input === 'object' ? input : {}) as Partial<MailEventConfig>;
   return {
-    enabled: !!raw.enabled,
+    enabled: raw.enabled === undefined ? base.enabled : !!raw.enabled,
     subject: str(raw.subject ?? base.subject, MAX_SUBJECT, base.subject),
     body: str(raw.body ?? base.body, MAX_BODY, base.body),
     layoutId: str(raw.layoutId ?? base.layoutId, 80, ''),

@@ -86,7 +86,7 @@ function makeTask(overrides: Record<string, unknown> = {}, factoryOpts: Paramete
 const JOUR = 86_400_000;
 
 describe('LogRetentionTask — cibles et fenêtres', () => {
-  it('cible les trois tables attendues', async () => {
+  it('cible les tables de journaux et de jetons attendues', async () => {
     const { task, calls } = makeTask();
     await task.purgeAll();
 
@@ -94,6 +94,7 @@ describe('LogRetentionTask — cibles et fenêtres', () => {
       COLLECTIONS.auditLogs,
       COLLECTIONS.refreshTokens,
       COLLECTIONS.passwordResetTokens,
+      COLLECTIONS.emailVerificationTokens,
     ]);
   });
 
@@ -108,7 +109,7 @@ describe('LogRetentionTask — cibles et fenêtres', () => {
     const jours = (avant - audit.cutoff.getTime()) / JOUR;
     expect(jours).toBeGreaterThanOrEqual(DEFAULT_AUDIT_RETENTION_DAYS - 0.01);
 
-    for (const label of [COLLECTIONS.refreshTokens, COLLECTIONS.passwordResetTokens]) {
+    for (const label of [COLLECTIONS.refreshTokens, COLLECTIONS.passwordResetTokens, COLLECTIONS.emailVerificationTokens]) {
       const c = calls.find((x) => x.collection === label)!;
       expect(c.field).toBe('expiresAt');
       expect(c.cutoff.getTime()).toBeGreaterThanOrEqual(avant);
@@ -132,12 +133,13 @@ describe('LogRetentionTask — cibles et fenêtres', () => {
           [COLLECTIONS.auditLogs]: 120,
           [COLLECTIONS.refreshTokens]: 8,
           [COLLECTIONS.passwordResetTokens]: 3,
+          [COLLECTIONS.emailVerificationTokens]: 2,
         },
       },
     );
     const out = await task.purgeAll();
 
-    expect(out).toEqual({ audit_logs: 120, refresh_tokens: 8, password_reset_tokens: 3 });
+    expect(out).toEqual({ audit_logs: 120, refresh_tokens: 8, password_reset_tokens: 3, email_verification_tokens: 2 });
   });
 
   it('continue sur les autres cibles quand l’une échoue', async () => {
@@ -149,7 +151,7 @@ describe('LogRetentionTask — cibles et fenêtres', () => {
 
     expect(out.audit_logs).toBe(42);
     expect(out.refresh_tokens).toBe(0);
-    expect(calls.map((c) => c.collection)).toHaveLength(3);
+    expect(calls.map((c) => c.collection)).toHaveLength(4);
   });
 });
 

@@ -12,11 +12,19 @@ import type { UsersService } from '../users/users.service';
 import type { ConfigService } from '@nestjs/config';
 import type { RegisterDto } from './dto/auth.dto';
 
-function makeController(users: Partial<UsersService>, env: Record<string, string> = {}, overrides: Record<string, boolean> = {}) {
+function makeController(
+  users: Partial<UsersService>,
+  env: Record<string, string> = {},
+  overrides: Record<string, boolean> = {},
+  security?: Record<string, unknown>,
+  verification?: { issueForPendingEmail: jest.Mock },
+) {
   const auth = {} as AuthService;
   const config = { get: (key: string) => env[key] ?? (key === 'MAIL_INTERNAL_KEY' ? 'test-secret' : undefined) } as unknown as ConfigService;
   const visibility = { find: jest.fn().mockResolvedValue(overrides) } as never;
-  return new AuthController(auth, users as UsersService, config, visibility);
+  const docs = security ? { read: jest.fn().mockResolvedValue({ security }) } as never : undefined;
+  return new AuthController(auth, users as UsersService, config, visibility, undefined, docs,
+    verification as never);
 }
 
 const req = { ip: '203.0.113.7', headers: { 'user-agent': 'jest' } } as never;
@@ -56,6 +64,22 @@ describe('AuthController — POST /auth/register', () => {
       locale: 'fr',
     });
     expect(actor).toEqual({ ip: '203.0.113.7', userAgent: 'jest' });
+  });
+
+  it('laisse le compte en attente et émet un jeton si la confirmation est configurée', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 11 });
+    const issueForPendingEmail = jest.fn().mockResolvedValue({
+      found: true, token: 'secret-token', email: dto.email, name: 'Sofiane Arkam', locale: 'fr',
+    });
+    const result = await makeController(
+      { create }, {}, {},
+      { registrationEmailVerification: true, registrationVerificationHours: 12 },
+      { issueForPendingEmail },
+    ).register('test-secret', dto, req);
+
+    expect(create.mock.calls[0][0].status).toBe('pending');
+    expect(issueForPendingEmail).toHaveBeenCalledWith(dto.email, 12, '203.0.113.7');
+    expect(result).toMatchObject({ user: { id: 11 }, verification: { token: 'secret-token' } });
   });
 
   it('force le type à client — même si la requête demande admin', async () => {

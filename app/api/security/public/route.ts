@@ -9,6 +9,9 @@ type PublicSecurity = {
   registrationMaxAttempts: number;
   registrationWindowMinutes: number;
   registrationHoneypot: boolean;
+  registrationEmailVerification: boolean;
+  registrationVerificationHours: number;
+  registrationVerificationPath: string;
 };
 
 /** Read-only, non-sensitive security switches used to render public forms. */

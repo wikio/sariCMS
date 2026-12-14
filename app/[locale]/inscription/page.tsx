@@ -122,6 +122,15 @@ export default function RegisterPage() {
       setError(t('registrationFailed'));
       return;
     }
+    if (created.requiresEmailVerification) {
+      try {
+        sessionStorage.setItem('sari_pending_verification_email', formData.email);
+        sessionStorage.setItem('sari_pending_verification_email_sent', String(created.emailSent !== false));
+      } catch { /* */ }
+      setIsLoading(false);
+      router.push(`/${locale}/confirm-email?sent=1`);
+      return;
+    }
     const account = await login(formData.email, formData.password, locale);
     setIsLoading(false);
     router.push(account ? `/${locale}/dashboard` : `/${locale}/connexion?registered=1`);

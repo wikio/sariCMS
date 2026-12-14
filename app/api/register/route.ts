@@ -27,6 +27,7 @@ import { captchaMatured, rateLimited, verifyCaptcha } from '@/lib/contact-captch
 import { internalPost } from '@/lib/server/internal-api';
 import { linkClientByEmail } from '@/lib/event-registrations';
 import { companyVars, requestOrigin, sendMailCenterEvent } from '@/lib/mail-center-send';
+import { sendRegistrationVerificationMail } from '@/lib/server/registration-verification-mail';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,9 +41,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Corps JSON attendu.' }, { status: 400 });
   }
 
-  let policy: { siteCaptcha: boolean; registrationMaxAttempts: number; registrationWindowMinutes: number; registrationHoneypot: boolean };
+  let policy: { siteCaptcha: boolean; registrationMaxAttempts: number; registrationWindowMinutes: number; registrationHoneypot: boolean; registrationEmailVerification: boolean; registrationVerificationHours: number; registrationVerificationPath: string };
   try {
-    policy = await cmsFetch<{ siteCaptcha: boolean; registrationMaxAttempts: number; registrationWindowMinutes: number; registrationHoneypot: boolean }>('/settings/public-security', { timeoutMs: 5000 });
+    policy = await cmsFetch<{ siteCaptcha: boolean; registrationMaxAttempts: number; registrationWindowMinutes: number; registrationHoneypot: boolean; registrationEmailVerification: boolean; registrationVerificationHours: number; registrationVerificationPath: string }>('/settings/public-security', { timeoutMs: 5000 });
   } catch {
     // Sans politique serveur fiable, ne pas accepter une inscription en mode permissif.
     return NextResponse.json({ ok: false, error: 'Service d’inscription temporairement indisponible.' }, { status: 503 });
@@ -119,11 +120,12 @@ export async function POST(req: NextRequest) {
       { status: creation.status >= 400 && creation.status < 600 ? creation.status : 502 },
     );
   }
-  const created: unknown = creation.data;
-
-  // Associer automatiquement d'éventuelles candidatures aux événements portant cet e-mail
-  const createdUser = (created as { user?: { id?: string | number }; id?: string | number } | null);
-  const createdId = createdUser?.user?.id ?? createdUser?.id;
+  const created = creation.data as {
+    user?: { id?: string | number };
+    id?: string | number;
+    verification?: { token?: string; email?: string; name?: string; locale?: string };
+  } | null;
+  const createdId = created?.user?.id ?? created?.id;
   if (createdId !== undefined && createdId !== null) {
     await linkClientByEmail(email, String(createdId)).catch(() => 0);
   }
@@ -137,15 +139,33 @@ export async function POST(req: NextRequest) {
     lien_espace_client: origin ? `${origin}/${locale}/dashboard` : '',
   };
 
-  void (async () => {
-    await sendMailCenterEvent({
-      event: 'user_welcome',
-      to: email,
-      toName: name,
-      dedupeKey: `user-${email}-user_welcome`,
-      vars,
+  if (policy.registrationEmailVerification) {
+    const proof = created?.verification;
+    if (!proof?.token || !origin) {
+      return NextResponse.json({ ok: false, error: 'Inscription créée, mais la confirmation par courriel n’a pas pu être préparée.' }, { status: 503 });
+    }
+    const emailSent = await sendRegistrationVerificationMail(req, {
+      token: proof.token,
+      email: proof.email || email,
+      name: proof.name || name,
+      locale: proof.locale || locale,
+    }, policy.registrationVerificationHours || 24, policy.registrationVerificationPath);
+    return NextResponse.json({
+      ok: true,
+      result: { created: true },
+      requiresEmailVerification: true,
+      emailSent,
+      email: email.replace(/^(.).+(@.+)$/, '$1•••$2'),
     });
-  })().catch(() => undefined);
+  }
+
+  void sendMailCenterEvent({
+    event: 'user_welcome',
+    to: email,
+    toName: name,
+    dedupeKey: `user-${email}-user_welcome`,
+    vars,
+  }).catch(() => undefined);
 
   return NextResponse.json({ ok: true, result: created });
 }

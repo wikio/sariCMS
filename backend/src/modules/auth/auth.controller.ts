@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Optional, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Optional, Post, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -15,6 +15,8 @@ import {
   ResetPasswordDto,
   TwoFaLoginDto,
   VerifyTotpDto,
+  VerifyEmailDto,
+  ResendVerificationDto,
 } from './dto/auth.dto';
 import { ChangePasswordDto } from '../users/dto/user.dto';
 import { UsersService } from '../users/users.service';
@@ -22,6 +24,8 @@ import { isInternalKey } from '../../common/security/internal-key';
 import { UserEntity } from '../users/entities/user.entity';
 import { VisibilityService } from '../visibility/visibility.service';
 import { AuditService } from '../../common/audit/audit.service';
+import { SettingsDocsService } from '../settings/settings-docs.service';
+import { RegistrationVerificationService } from './registration-verification.service';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -32,6 +36,8 @@ export class AuthController {
     private readonly config: ConfigService,
     private readonly visibility: VisibilityService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly settingsDocs?: SettingsDocsService,
+    @Optional() private readonly registrationVerification?: RegistrationVerificationService,
   ) {}
 
   /**
@@ -109,6 +115,12 @@ export class AuthController {
     if (visibility['auth.visitorAccess'] === false) {
       throw new ForbiddenException('Visitor registration is disabled');
     }
+    const adminDoc = await this.settingsDocs?.read('admin');
+    const security = (adminDoc?.security && typeof adminDoc.security === 'object'
+      ? adminDoc.security : {}) as Record<string, unknown>;
+    const requiresEmailVerification = security.registrationEmailVerification === true;
+    const ttlHoursRaw = Number(security.registrationVerificationHours);
+    const ttlHours = Number.isFinite(ttlHoursRaw) ? Math.max(1, Math.min(168, Math.floor(ttlHoursRaw))) : 24;
     const user = await this.users.create(
       {
         email: dto.email,
@@ -119,14 +131,55 @@ export class AuthController {
         company: dto.company,
         locale: dto.locale || 'fr',
         type: 'client',
-        status: 'active',
+        status: requiresEmailVerification ? 'pending' : 'active',
       } as unknown as Partial<UserEntity>,
       { ip: req.ip, userAgent: req.headers['user-agent'] },
     );
-    // Audit minimal : date (automatique), IP, résultat; la tâche de rétention
-    // admin existante purge audit_logs selon la fenêtre configurée.
-    await this.audit?.record({ action: 'register_success', resource: 'public_registration', ip: req.ip });
-    return user;
+    await this.audit?.record({
+      action: requiresEmailVerification ? 'register_pending_verification' : 'register_success',
+      resource: 'public_registration',
+      ip: req.ip,
+    });
+    if (!requiresEmailVerification) return user;
+
+    if (!this.registrationVerification) {
+      throw new ServiceUnavailableException('Email verification is not configured');
+    }
+    const verification = await this.registrationVerification.issueForPendingEmail(dto.email, ttlHours, req.ip);
+    if (!verification.found) throw new ServiceUnavailableException('Unable to issue confirmation email');
+    return { user, verification };
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Confirmer une adresse email avec son jeton à usage unique' })
+  verifyRegistrationEmail(@Body() dto: VerifyEmailDto, @Req() req: Request) {
+    if (!this.registrationVerification) throw new ServiceUnavailableException('Email verification unavailable');
+    return this.registrationVerification.verify(dto.token, req.ip);
+  }
+
+  /** Point d'entrée de renvoi réservé à Next; la réponse ne révèle jamais si le compte existe. */
+  @Public()
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Émettre un nouveau lien de confirmation (serveur Next.js)' })
+  async resendRegistrationVerification(
+    @Headers('x-mail-internal-key') key: string,
+    @Body() dto: ResendVerificationDto,
+    @Req() req: Request,
+  ) {
+    const expected = String(this.config.get<string>('MAIL_INTERNAL_KEY') || '');
+    if (!isInternalKey(key, expected)) throw new UnauthorizedException('Clé interne absente ou invalide');
+    const adminDoc = await this.settingsDocs?.read('admin');
+    const security = (adminDoc?.security && typeof adminDoc.security === 'object'
+      ? adminDoc.security : {}) as Record<string, unknown>;
+    if (security.registrationEmailVerification !== true || !this.registrationVerification) return { found: false };
+    const rawHours = Number(security.registrationVerificationHours);
+    const hours = Number.isFinite(rawHours) ? Math.max(1, Math.min(168, Math.floor(rawHours))) : 24;
+    return this.registrationVerification.issueForPendingEmail(dto.email, hours, req.ip);
   }
 
   @Public()

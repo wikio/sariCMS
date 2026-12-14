@@ -24,6 +24,12 @@ export interface SecuritySettings {
   registrationWindowMinutes: number;
   /** Champ piège anti-robot actif sur l'inscription publique. */
   registrationHoneypot: boolean;
+  /** Exiger une confirmation de l'adresse par lien avant d'activer le compte. */
+  registrationEmailVerification: boolean;
+  /** Durée de validité des liens de confirmation, en heures. */
+  registrationVerificationHours: number;
+  /** Chemin interne de la page de confirmation; {locale} est remplacé par la langue. */
+  registrationVerificationPath: string;
 }
 
 export interface QuoteSettings {
@@ -120,6 +126,9 @@ export const DEFAULT_SETTINGS: AdminSettings = {
     registrationMaxAttempts: 5,
     registrationWindowMinutes: 5,
     registrationHoneypot: true,
+    registrationEmailVerification: false,
+    registrationVerificationHours: 24,
+    registrationVerificationPath: '/{locale}/confirm-email',
   },
   smtp: {
     host: 'smtp.sarisysteme.com',

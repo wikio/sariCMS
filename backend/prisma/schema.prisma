@@ -54,6 +54,7 @@ model User {
   contactPenalties ContactPenalty[]
   refreshTokens RefreshToken[]
   passwordResetTokens PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
   auditLogs     AuditLog[]     @relation("ActorLogs")
   orders        Order[]        @relation("UserOrders")
   quotes        Quote[]        @relation("UserQuotes")
@@ -114,6 +115,28 @@ model PasswordResetToken {
   @@index([expiresAt])
   @@index([deletedAt])
   @@map("password_reset_tokens")
+}
+
+/// Jeton de confirmation d’adresse email, indépendant des jetons de session et de réinitialisation.
+/// Seul son hash est conservé; le jeton en clair ne quitte le serveur qu'au moment de l'envoi.
+model EmailVerificationToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy Int?
+  updatedBy Int?
+  ip        String?
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([deletedAt])
+  @@map("email_verification_tokens")
 }
 
 model Role {

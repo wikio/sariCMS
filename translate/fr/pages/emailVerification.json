@@ -1,0 +1,14 @@
+{
+  "title": "Confirmez votre adresse courriel",
+  "checking": "Vérification du lien…",
+  "successTitle": "Adresse courriel confirmée",
+  "successMessage": "Votre compte est activé. Vous pouvez maintenant vous connecter.",
+  "signIn": "Se connecter",
+  "invalidTitle": "Lien invalide ou expiré",
+  "invalidMessage": "Ce lien a déjà été utilisé ou sa durée de validité est dépassée. Demandez-en un nouveau ci-dessous.",
+  "sentMessage": "Si la confirmation est activée, un lien a été envoyé à l’adresse fournie. Vérifiez aussi vos courriers indésirables.",
+  "emailLabel": "Adresse courriel du compte",
+  "resend": "Renvoyer le lien de confirmation",
+  "resendSent": "Si un compte en attente correspond à cette adresse, un nouveau lien sera envoyé.",
+  "resendFailed": "Impossible d’envoyer la demande pour le moment. Réessayez plus tard."
+}

@@ -21,13 +21,13 @@ export const LOG_RETENTION_JOB = 'log-retention';
  *
  * `TrashPurgeTask` ne couvre pas ces tables, et pour cause : sa purge s'appuie
  * sur `deletedAt`, or la piste d'audit et les jetons ne passent jamais par la
- * corbeille. Sans cette tâche, `audit_logs`, `refresh_tokens` et
- * `password_reset_tokens` croissaient sans limite — une ligne d'audit par
+ * corbeille. Sans cette tâche, `audit_logs`, `refresh_tokens`,
+ * `password_reset_tokens` et `email_verification_tokens` croîtraient sans limite — une ligne d'audit par
  * création, modification ou suppression, sur 26 modules.
  *
- * Trois cibles, deux critères distincts :
+ * Quatre cibles, deux critères distincts :
  * - `audit_logs` : glissant, `createdAt` au-delà de la fenêtre de conservation ;
- * - `refresh_tokens` et `password_reset_tokens` : ce qui est déjà expiré, donc
+ * - les jetons de session, réinitialisation et confirmation email : déjà expirés, donc
  *   inutilisable par définition. Aucune fenêtre configurable, rien à décider.
  *
  * Réglages modifiables depuis l'écran d'administration (Paramètres > Journaux &
@@ -97,6 +97,7 @@ export class LogRetentionTask implements OnApplicationBootstrap {
       { label: 'audit_logs', collection: COLLECTIONS.auditLogs, field: 'createdAt', cutoff: auditCutoff },
       { label: 'refresh_tokens', collection: COLLECTIONS.refreshTokens, field: 'expiresAt', cutoff: now },
       { label: 'password_reset_tokens', collection: COLLECTIONS.passwordResetTokens, field: 'expiresAt', cutoff: now },
+      { label: 'email_verification_tokens', collection: COLLECTIONS.emailVerificationTokens, field: 'expiresAt', cutoff: now },
     ];
 
     const result: Record<string, number> = {};

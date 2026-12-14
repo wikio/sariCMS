@@ -201,7 +201,9 @@ export const MAIL_VARS: MailVarDef[] = [
   { key: 'date_livraison', label: 'Date de livraison', sample: '25/09/2026', group: 'dates' },
   { key: 'date_reapprovisionnement', label: 'Date de réapprovisionnement', sample: '02/10/2026', group: 'dates' },
   { key: 'date_expiration', label: 'Date d’expiration', sample: '18/10/2026', group: 'dates' },
+  { key: 'duree_validite_heures', label: 'Validité du lien (heures)', sample: '24', group: 'dates' },
 
+  { key: 'lien_confirmation', label: 'Lien de confirmation du compte', sample: 'https://sarisysteme.com/fr/confirm-email?token=JETON', group: 'liens' },
   { key: 'lien_document', label: 'Lien vers le document', sample: 'https://sarisysteme.com/fr/dashboard', group: 'liens' },
   { key: 'lien_espace_client', label: 'Lien espace client', sample: 'https://sarisysteme.com/fr/dashboard', group: 'liens' },
   { key: 'lien_desinscription', label: 'Lien de désinscription', sample: 'https://sarisysteme.com/fr/newsletter?unsub=JETON', group: 'liens' },
@@ -357,6 +359,12 @@ export const MAIL_CATALOG: MailModuleDef[] = [
         label: 'Bienvenue',
         description: 'Un seul email, à la création du compte.',
         vars: varsOf(...COMMON, 'lien_espace_client'),
+      },
+      {
+        id: 'user_email_verification',
+        label: 'Confirmation de l’adresse email',
+        description: 'À l’inscription lorsque la confirmation est exigée; lien unique dont la durée est réglée dans Sécurité.',
+        vars: varsOf(...COMMON, 'lien_confirmation', 'duree_validite_heures'),
       },
       {
         id: 'user_password_reset',
@@ -538,6 +546,14 @@ const DEFAULT_BODIES: Record<string, { subject: string; body: string }> = {
       + '<p><a href="{{lien_espace_client}}">Accéder à mon espace</a></p>'
       + SIGN,
   },
+  user_email_verification: {
+    subject: 'Confirmez votre adresse email chez {{nom_societe}}',
+    body: HELLO
+      + P('Pour activer votre compte, confirmez votre adresse email en suivant le lien sécurisé ci-dessous. Il est à usage unique et valable {{duree_validite_heures}} heures.')
+      + '<p><a href="{{lien_confirmation}}">Confirmer mon adresse email</a></p>'
+      + P('Si vous n’êtes pas à l’origine de cette inscription, ignorez ce message.')
+      + SIGN,
+  },
   user_password_reset: {
     subject: 'Réinitialiser votre mot de passe',
     body: HELLO
@@ -555,21 +571,21 @@ const DEFAULT_BODIES: Record<string, { subject: string; body: string }> = {
   },
 };
 
-/** Configuration par défaut d'un événement (désactivé tant qu'aucun envoi n'est câblé). */
-export function defaultEventConfig(eventId: string, enabled = false): MailEventConfig {
+/** Configuration par défaut : événements désactivés, sauf le lien de confirmation qui doit pouvoir partir lorsque l'option est activée. */
+export function defaultEventConfig(eventId: string, enabled?: boolean): MailEventConfig {
   const preset = DEFAULT_BODIES[eventId];
   const event = MAIL_EVENTS[eventId];
   return {
-    enabled,
+    enabled: enabled ?? eventId === 'user_email_verification',
     subject: preset?.subject || event?.label || eventId,
     body: preset?.body || '<p>Bonjour {{nom_client}},</p>',
     layoutId: DEFAULT_LAYOUT.id,
     bcc: '',
-    minIntervalHours: 1,
+    minIntervalHours: eventId === 'user_email_verification' ? 0 : 1,
   };
 }
 
-/** Toute la configuration par défaut : chaque événement connu, désactivé. */
+/** Toute la configuration par défaut : la confirmation est prête, les autres événements restent désactivés. */
 export function defaultMailCenterConfig(): MailCenterConfig {
   const modules: Record<string, MailEventConfig> = {};
   for (const eventId of Object.keys(MAIL_EVENTS)) modules[eventId] = defaultEventConfig(eventId);

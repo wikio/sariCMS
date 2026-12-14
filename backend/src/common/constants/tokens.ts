@@ -5,6 +5,7 @@ export const ROLE_REPOSITORY = Symbol('ROLE_REPOSITORY');
 export const PERMISSION_REPOSITORY = Symbol('PERMISSION_REPOSITORY');
 export const REFRESH_TOKEN_REPOSITORY = Symbol('REFRESH_TOKEN_REPOSITORY');
 export const PASSWORD_RESET_TOKEN_REPOSITORY = Symbol('PASSWORD_RESET_TOKEN_REPOSITORY');
+export const EMAIL_VERIFICATION_TOKEN_REPOSITORY = Symbol('EMAIL_VERIFICATION_TOKEN_REPOSITORY');
 export const PAGE_REPOSITORY = Symbol('PAGE_REPOSITORY');
 export const FAQ_REPOSITORY = Symbol('FAQ_REPOSITORY');
 export const TESTIMONIAL_REPOSITORY = Symbol('TESTIMONIAL_REPOSITORY');
@@ -39,6 +40,7 @@ export const COLLECTIONS = {
   permissions: 'permissions',
   refreshTokens: 'refresh_tokens',
   passwordResetTokens: 'password_reset_tokens',
+  emailVerificationTokens: 'email_verification_tokens',
   pages: 'pages',
   faqs: 'faqs',
   testimonials: 'testimonials',
@@ -76,6 +78,7 @@ export const PRISMA_MODEL_BY_COLLECTION: Record<string, string> = {
   permissions: 'permission',
   refresh_tokens: 'refreshToken',
   password_reset_tokens: 'passwordResetToken',
+  email_verification_tokens: 'emailVerificationToken',
   pages: 'page',
   faqs: 'faq',
   testimonials: 'testimonial',

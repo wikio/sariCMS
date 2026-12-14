@@ -117,6 +117,21 @@ export class ResetPasswordDto {
   password!: string;
 }
 
+export class VerifyEmailDto {
+  @ApiProperty({ description: 'Jeton secret reçu par courriel' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  token!: string;
+}
+
+export class ResendVerificationDto {
+  @ApiProperty({ example: 'client@sarisysteme.com' })
+  @IsEmail()
+  @MaxLength(180)
+  email!: string;
+}
+
 export class RefreshDto {
   @ApiProperty()
   @IsString()

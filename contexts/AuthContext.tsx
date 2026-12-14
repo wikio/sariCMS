@@ -38,13 +38,19 @@ type Registration = Pick<User, 'name' | 'email' | 'type' | 'phone' | 'company' |
   website?: string;
 };
 
+export interface RegistrationResult {
+  requiresEmailVerification: boolean;
+  email?: string;
+  emailSent?: boolean;
+}
+
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string, locale?: string) => Promise<User | null>;
   logout: () => void;
-  register: (data: Registration) => Promise<boolean>;
+  register: (data: Registration) => Promise<RegistrationResult | null>;
   refreshUser: () => Promise<void>;
 }
 
@@ -80,15 +86,20 @@ async function fetchProfile(token: string): Promise<User | null> {
 }
 
 /** Créer le compte n'ouvre pas une session : seul le serveur d'authentification le peut. */
-async function register(data: Registration): Promise<boolean> {
+async function register(data: Registration): Promise<RegistrationResult | null> {
   try {
     const response = await fetch('/api/register', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return null;
     const body = await response.json();
-    return body?.ok === true && !!body.result;
-  } catch { return false; }
+    if (body?.ok !== true || !body.result) return null;
+    return {
+      requiresEmailVerification: body.requiresEmailVerification === true,
+      email: typeof body.email === 'string' ? body.email : undefined,
+      emailSent: typeof body.emailSent === 'boolean' ? body.emailSent : undefined,
+    };
+  } catch { return null; }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

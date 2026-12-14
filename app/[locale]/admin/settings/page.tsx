@@ -355,6 +355,24 @@ export default function AdminSettingsPage() {
                 on={settings.security.registrationHoneypot}
                 onToggle={() => setSettings({ ...settings, security: { ...settings.security, registrationHoneypot: !settings.security.registrationHoneypot } })}
               />
+              <ToggleRow
+                label={t('registrationEmailVerification')}
+                hint={t('registrationEmailVerificationHint')}
+                on={settings.security.registrationEmailVerification}
+                onToggle={() => setSettings({ ...settings, security: { ...settings.security, registrationEmailVerification: !settings.security.registrationEmailVerification } })}
+              />
+              {settings.security.registrationEmailVerification && (
+                <label className="space-y-1.5 block max-w-sm">
+                  <span className="text-xs font-semibold">{t('registrationVerificationHours')}</span>
+                  <input className="ad-input" type="number" min={1} max={168} value={settings.security.registrationVerificationHours}
+                    onChange={(e) => setSettings({ ...settings, security: { ...settings.security, registrationVerificationHours: Number(e.target.value) || 1 } })} />
+                  <span className="text-xs block" style={{ color: 'var(--ad-muted)' }}>{t('registrationVerificationMailHint')}</span>
+                  <span className="text-xs font-semibold mt-2 block">{t('registrationVerificationPath')}</span>
+                  <input className="ad-input" type="text" maxLength={200} value={settings.security.registrationVerificationPath || '/{locale}/confirm-email'}
+                    onChange={(e) => setSettings({ ...settings, security: { ...settings.security, registrationVerificationPath: e.target.value } })} />
+                  <span className="text-xs block" style={{ color: 'var(--ad-muted)' }}>{t('registrationVerificationPathHint')}</span>
+                </label>
+              )}
               <div className="grid sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5 block">
                   <span className="text-xs font-semibold">{t('registrationMaxAttempts')}</span>
