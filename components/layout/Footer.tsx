@@ -139,7 +139,7 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
               <img
                 src={logo}
                 alt={config.meta?.companyName || 'Logo'}
-                className="h-12 mb-6 brightness-0 invert"
+                className="h-12 mb-6 object-contain"
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
               />
             ) : null}
