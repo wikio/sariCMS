@@ -4289,6 +4289,8 @@
       "hint_users": "إنشاء الحسابات وأمانها.",
       "label_user_welcome": "ترحيب",
       "hint_user_welcome": "رسالة واحدة عند إنشاء الحساب.",
+      "label_user_email_verification": "تأكيد عنوان البريد الإلكتروني",
+      "hint_user_email_verification": "رابط تأكيد يُرسل عند التسجيل عندما يكون التحقق من البريد مطلوبًا.",
       "label_user_password_reset": "إعادة تعيين كلمة المرور",
       "hint_user_password_reset": "رابط يُستخدم مرة واحدة ويُرسل بناءً على طلب المستخدم.",
       "label_stock": "المخزون وإعادة التزويد",

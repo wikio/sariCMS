@@ -4289,6 +4289,8 @@
       "hint_users": "Création de compte et sécurité.",
       "label_user_welcome": "Bienvenue",
       "hint_user_welcome": "Un seul email, à la création du compte.",
+      "label_user_email_verification": "Confirmation de l’adresse courriel",
+      "hint_user_email_verification": "Lien de confirmation envoyé lors d’une inscription si la confirmation est exigée.",
       "label_user_password_reset": "Réinitialisation du mot de passe",
       "hint_user_password_reset": "À la demande expresse de l’utilisateur. Lien à usage unique.",
       "label_stock": "Stock & réapprovisionnement",
