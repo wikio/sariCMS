@@ -118,7 +118,7 @@ export default function AdminConfigPage() {
           {value ? <button type="button" onClick={() => handleFieldChange('meta', field, '')} className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 text-sm inline-flex items-center gap-2 text-red-600"><Trash2 className="w-4 h-4" /> {tc('removeLogo')}</button> : null}
         </div>
         {value ? <img src={value} alt={tc(field)} className="max-h-24 max-w-full rounded border border-gray-200 bg-white p-2 object-contain" /> : <p className="text-xs text-gray-500">{tc('noLogo')}</p>}
-        <input type="url" value={value} onChange={(e) => handleFieldChange('meta', field, e.target.value)} placeholder="https://…" className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue font-mono text-sm" />
+        <input type="url" maxLength={500} value={value} onChange={(e) => handleFieldChange('meta', field, e.target.value)} placeholder="https://…" className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue font-mono text-sm" />
       </div>
     );
   };
@@ -131,9 +131,11 @@ export default function AdminConfigPage() {
       await saveSiteContact(locale, configData);
       localStorage.setItem(`sari_config_${locale}`, JSON.stringify(configData));
       showToast(t('configEditor.saveSuccess') || 'Configuration enregistrée sur le serveur', 'success');
-    } catch {
-      // Rien d'écrit en base : prévenir, et ne pas laisser croire que c'est passé.
-      showToast(t('configEditor.saveError') || 'Sauvegarde impossible : serveur injoignable', 'error');
+    } catch (error) {
+      // Afficher les détails de validation du CMS (notamment les champs refusés)
+      // au lieu de masquer systématiquement un 400 derrière un message générique.
+      const message = error instanceof Error && error.message ? error.message : tc('saveError');
+      showToast(message, 'error');
     }
   };
 
@@ -200,11 +202,11 @@ export default function AdminConfigPage() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('companyName')}</label>
-              <input type="text" value={configData.meta?.companyName || ''} onChange={(e) => handleFieldChange('meta', 'companyName', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
+              <input type="text" maxLength={160} value={configData.meta?.companyName || ''} onChange={(e) => handleFieldChange('meta', 'companyName', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
             </div>
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('tagline')}</label>
-              <input type="text" value={configData.meta?.tagline || ''} onChange={(e) => handleFieldChange('meta', 'tagline', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
+              <input type="text" maxLength={200} value={configData.meta?.tagline || ''} onChange={(e) => handleFieldChange('meta', 'tagline', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
             </div>
             <div className="grid gap-6 md:grid-cols-2">
               {renderLogoField('headerLogo')}
@@ -231,19 +233,19 @@ export default function AdminConfigPage() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('phone')}</label>
-              <input type="text" value={configData.meta?.phone || ''} onChange={(e) => handleFieldChange('meta', 'phone', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
+              <input type="text" maxLength={40} value={configData.meta?.phone || ''} onChange={(e) => handleFieldChange('meta', 'phone', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
             </div>
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('email')}</label>
-              <input type="email" value={configData.meta?.email || ''} onChange={(e) => handleFieldChange('meta', 'email', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
+              <input type="email" maxLength={254} value={configData.meta?.email || ''} onChange={(e) => handleFieldChange('meta', 'email', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
             </div>
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('address')}</label>
-              <textarea rows={3} value={configData.meta?.address || ''} onChange={(e) => handleFieldChange('meta', 'address', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue resize-none" />
+              <textarea rows={3} maxLength={400} value={configData.meta?.address || ''} onChange={(e) => handleFieldChange('meta', 'address', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue resize-none" />
             </div>
             <div>
               <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{tc('hours')}</label>
-              <input type="text" value={configData.meta?.hours || ''} onChange={(e) => handleFieldChange('meta', 'hours', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
+              <input type="text" maxLength={120} value={configData.meta?.hours || ''} onChange={(e) => handleFieldChange('meta', 'hours', e.target.value)} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white rounded-lg outline-none focus:border-sari-blue" />
             </div>
           </div>
         </div>

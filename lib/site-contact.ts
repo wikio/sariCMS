@@ -90,7 +90,9 @@ function toRow(locale: string, c: SiteContact): Record<string, unknown> {
     company: c.meta.companyName,
     tagline: c.meta.tagline,
     phone: c.meta.phone,
-    email: c.meta.email,
+    // Le DTO du CMS valide l'e-mail et refuse la chaîne vide. `null` est accepté
+    // par `IsOptional` et permet tout de même d'effacer la valeur existante.
+    email: c.meta.email.trim() ? c.meta.email.trim() : null,
     address: c.meta.address,
     hours: c.meta.hours,
     logo: c.meta.logo,

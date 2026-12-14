@@ -414,20 +414,26 @@ export async function getConfig(locale: string): Promise<Config> {
       // effacé dans l'administration) : ne pas la confondre avec l'absence de ligne.
       if (!info || Object.keys(info).length === 0) return fallback;
       const extras = (info.extras && typeof info.extras === 'object' ? info.extras : {}) as Record<string, unknown>;
+      const savedText = (source: Record<string, unknown>, key: string, defaultValue: string) => {
+        if (!Object.prototype.hasOwnProperty.call(source, key)) return defaultValue;
+        const value = source[key];
+        return value === null || value === undefined ? '' : String(value);
+      };
       const social = (info.social && typeof info.social === 'object' ? info.social : {}) as Config['meta']['social'];
       const stats = (extras.stats && typeof extras.stats === 'object' ? extras.stats : fallback.stats) as Config['stats'];
+      const sharedLogo = savedText(info, 'logo', fallback.meta.logo);
       return {
         meta: {
           companyName: String(info.company || fallback.meta.companyName),
-          tagline: typeof info.tagline === 'string' ? info.tagline : fallback.meta.tagline,
-          description: typeof extras.description === 'string' ? extras.description : fallback.meta.description,
-          logo: typeof info.logo === 'string' ? info.logo : fallback.meta.logo,
-          headerLogo: typeof extras.headerLogo === 'string' ? extras.headerLogo : typeof info.logo === 'string' ? info.logo : fallback.meta.logo,
-          footerLogo: typeof extras.footerLogo === 'string' ? extras.footerLogo : typeof info.logo === 'string' ? info.logo : fallback.meta.logo,
-          phone: typeof info.phone === 'string' ? info.phone : fallback.meta.phone,
-          email: typeof info.email === 'string' ? info.email : fallback.meta.email,
-          address: typeof info.address === 'string' ? info.address : fallback.meta.address,
-          hours: typeof info.hours === 'string' ? info.hours : fallback.meta.hours,
+          tagline: savedText(info, 'tagline', fallback.meta.tagline),
+          description: savedText(extras, 'description', fallback.meta.description),
+          logo: sharedLogo,
+          headerLogo: savedText(extras, 'headerLogo', sharedLogo),
+          footerLogo: savedText(extras, 'footerLogo', sharedLogo),
+          phone: savedText(info, 'phone', fallback.meta.phone),
+          email: savedText(info, 'email', fallback.meta.email),
+          address: savedText(info, 'address', fallback.meta.address),
+          hours: savedText(info, 'hours', fallback.meta.hours),
           social: { ...fallback.meta.social, ...social },
         },
         stats,
