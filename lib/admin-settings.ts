@@ -17,7 +17,13 @@ export interface DbSettings {
 export interface SecuritySettings {
   admin2fa: boolean;
   adminCaptcha: boolean;
+  /** CAPTCHA local vérifié au serveur sur les connexions et inscriptions visiteurs. */
   siteCaptcha: boolean;
+  /** Tentatives d'inscription permises par IP sur la fenêtre configurée. */
+  registrationMaxAttempts: number;
+  registrationWindowMinutes: number;
+  /** Champ piège anti-robot actif sur l'inscription publique. */
+  registrationHoneypot: boolean;
 }
 
 export interface QuoteSettings {
@@ -111,6 +117,9 @@ export const DEFAULT_SETTINGS: AdminSettings = {
     admin2fa: false,
     adminCaptcha: true,
     siteCaptcha: true,
+    registrationMaxAttempts: 5,
+    registrationWindowMinutes: 5,
+    registrationHoneypot: true,
   },
   smtp: {
     host: 'smtp.sarisysteme.com',

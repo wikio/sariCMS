@@ -350,6 +350,25 @@ export default function AdminSettingsPage() {
                 onToggle={() => setSettings({ ...settings, security: { ...settings.security, siteCaptcha: !settings.security.siteCaptcha } })}
               />
               <ToggleRow
+                label={t('registrationHoneypot')}
+                hint={t('registrationHoneypotHint')}
+                on={settings.security.registrationHoneypot}
+                onToggle={() => setSettings({ ...settings, security: { ...settings.security, registrationHoneypot: !settings.security.registrationHoneypot } })}
+              />
+              <div className="grid sm:grid-cols-2 gap-4">
+                <label className="space-y-1.5 block">
+                  <span className="text-xs font-semibold">{t('registrationMaxAttempts')}</span>
+                  <input className="ad-input" type="number" min={1} max={5} value={settings.security.registrationMaxAttempts}
+                    onChange={(e) => setSettings({ ...settings, security: { ...settings.security, registrationMaxAttempts: Number(e.target.value) || 1 } })} />
+                </label>
+                <label className="space-y-1.5 block">
+                  <span className="text-xs font-semibold">{t('registrationWindowMinutes')}</span>
+                  <input className="ad-input" type="number" min={1} max={1440} value={settings.security.registrationWindowMinutes}
+                    onChange={(e) => setSettings({ ...settings, security: { ...settings.security, registrationWindowMinutes: Number(e.target.value) || 1 } })} />
+                </label>
+              </div>
+              <p className="text-xs" style={{ color: 'var(--ad-muted)' }}>{t('registrationRateLimitHint')}</p>
+              <ToggleRow
                 label={t('loginToApply')}
                 hint={t('loginToApplyHint')}
                 on={settings.requireAuthToApply}

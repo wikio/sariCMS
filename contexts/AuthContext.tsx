@@ -34,6 +34,8 @@ type Registration = Pick<User, 'name' | 'email' | 'type' | 'phone' | 'company' |
   password: string;
   captchaId?: string;
   captchaAnswer?: string;
+  formStartedAt?: number;
+  website?: string;
 };
 
 interface AuthContextType {

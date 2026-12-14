@@ -14,7 +14,7 @@ import type { RegisterDto } from './dto/auth.dto';
 
 function makeController(users: Partial<UsersService>, env: Record<string, string> = {}, overrides: Record<string, boolean> = {}) {
   const auth = {} as AuthService;
-  const config = { get: (key: string) => env[key] } as unknown as ConfigService;
+  const config = { get: (key: string) => env[key] ?? (key === 'MAIL_INTERNAL_KEY' ? 'test-secret' : undefined) } as unknown as ConfigService;
   const visibility = { find: jest.fn().mockResolvedValue(overrides) } as never;
   return new AuthController(auth, users as UsersService, config, visibility);
 }
@@ -30,16 +30,22 @@ const dto: RegisterDto = {
 };
 
 describe('AuthController — POST /auth/register', () => {
-  it('refuse l’inscription publique lorsque l’accès visiteurs est désactivé', async () => {
+  it('refuse un appel direct sans la clé interne Next.js', async () => {
     const create = jest.fn();
-    await expect(makeController({ create }, {}, { 'auth.visitorAccess': false }).register(dto, req))
+    await expect(makeController({ create }).register('', dto, req)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('refuse l’inscription lorsque l’accès visiteurs est désactivé', async () => {
+    const create = jest.fn();
+    await expect(makeController({ create }, {}, { 'auth.visitorAccess': false }).register('test-secret', dto, req))
       .rejects.toBeInstanceOf(ForbiddenException);
     expect(create).not.toHaveBeenCalled();
   });
 
   it('crée le compte et transmet l’origine de la requête', async () => {
     const create = jest.fn().mockResolvedValue({ id: 1 });
-    await makeController({ create }).register(dto, req);
+    await makeController({ create }).register('test-secret', dto, req);
 
     expect(create).toHaveBeenCalledTimes(1);
     const [payload, actor] = create.mock.calls[0];
@@ -55,7 +61,7 @@ describe('AuthController — POST /auth/register', () => {
   it('force le type à client — même si la requête demande admin', async () => {
     const create = jest.fn().mockResolvedValue({ id: 2 });
     const hostile = { ...dto, type: 'admin' } as unknown as RegisterDto;
-    await makeController({ create }).register(hostile, req);
+    await makeController({ create }).register('test-secret', hostile, req);
 
     const [payload] = create.mock.calls[0];
     expect(payload.type).toBe('client');
@@ -63,7 +69,7 @@ describe('AuthController — POST /auth/register', () => {
 
   it('complète le nom manquant sans rejeter la demande', async () => {
     const create = jest.fn().mockResolvedValue({ id: 3 });
-    await makeController({ create }).register({ ...dto, lastName: undefined }, req);
+    await makeController({ create }).register('test-secret', { ...dto, lastName: undefined }, req);
 
     const [payload] = create.mock.calls[0];
     expect(payload.lastName).toBe('');
@@ -71,7 +77,7 @@ describe('AuthController — POST /auth/register', () => {
 
   it('laisse remonter l’échec du service — adresse déjà prise, mot de passe faible', async () => {
     const create = jest.fn().mockRejectedValue(new UnauthorizedException('email déjà utilisé'));
-    await expect(makeController({ create }).register(dto, req)).rejects.toThrow(
+    await expect(makeController({ create }).register('test-secret', dto, req)).rejects.toThrow(
       UnauthorizedException,
     );
   });

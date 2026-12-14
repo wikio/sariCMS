@@ -10,12 +10,10 @@
  *
  * Cette route reprend l'appel :
  *
- * 1. piège à pourriels (champ caché `website`) et limite de débit par IP ;
- * 2. captcha vérifié **ici**, à usage unique — mais seulement si le champ arrive,
- *    pour respecter le réglage « captcha du site » de Paramètres → Sécurité ;
- * 3. création du compte via `POST /auth/register` — le seul point d'entrée
- *    public d'inscription ; il force le type à `client`, ouvrir un compte
- *    administrateur ou partenaire reste réservé à `POST /users` ;
+ * 1. piège à pourriels (champ caché `website`), délai minimal et limite par IP ;
+ * 2. CAPTCHA local obligatoire côté serveur quand il est activé dans les réglages ;
+ * 3. création via `POST /auth/register` avec la clé interne : le backend refuse
+ *    tout appel direct sans passer par cette route; le type reste forcé à `client` ;
  * 4. `user_welcome`, piloté par le centre de courrier et donc désactivable dans
  *    Paramètres → Emails.
  *
@@ -25,7 +23,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cmsFetch } from '@/lib/cms';
 import { forwardedIp } from '@/lib/server/cms-or';
-import { rateLimited, verifyCaptcha } from '@/lib/contact-captcha';
+import { captchaMatured, rateLimited, verifyCaptcha } from '@/lib/contact-captcha';
+import { internalPost } from '@/lib/server/internal-api';
 import { linkClientByEmail } from '@/lib/event-registrations';
 import { companyVars, requestOrigin, sendMailCenterEvent } from '@/lib/mail-center-send';
 
@@ -41,13 +40,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Corps JSON attendu.' }, { status: 400 });
   }
 
-  // Piège à pourriels : un champ que l'interface ne montre pas.
-  if (String(body.website || '').trim()) {
+  let policy: { siteCaptcha: boolean; registrationMaxAttempts: number; registrationWindowMinutes: number; registrationHoneypot: boolean };
+  try {
+    policy = await cmsFetch<{ siteCaptcha: boolean; registrationMaxAttempts: number; registrationWindowMinutes: number; registrationHoneypot: boolean }>('/settings/public-security', { timeoutMs: 5000 });
+  } catch {
+    // Sans politique serveur fiable, ne pas accepter une inscription en mode permissif.
+    return NextResponse.json({ ok: false, error: 'Service d’inscription temporairement indisponible.' }, { status: 503 });
+  }
+
+  // Piège anti-robot configurable : l'interface le cache, le backend n'accepte
+  // pas les valeurs qu'il reçoit comme preuve de CAPTCHA.
+  if (policy.registrationHoneypot && String(body.website || '').trim()) {
     return NextResponse.json({ ok: true, silenced: true });
   }
 
   const ip = forwardedIp(req);
-  if (rateLimited(ip, 6)) {
+  const attempts = Math.max(1, Math.min(5, Number(policy.registrationMaxAttempts) || 5));
+  const windowMs = Math.max(60_000, Math.min(86_400_000, (Number(policy.registrationWindowMinutes) || 5) * 60_000));
+  if (rateLimited(`register:${ip}`, attempts, windowMs)) {
     return NextResponse.json(
       { ok: false, error: 'Trop de tentatives. Réessayez dans quelques minutes.' },
       { status: 429 },
@@ -68,15 +78,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Captcha vérifié côté serveur quand le site en demande un. Le formulaire passe
-  // `autoVerify={false}` pour que le code ne soit pas consommé avant l'envoi.
+  // CAPTCHA obligatoire côté serveur quand il est activé : identifiant omis,
+  // réponse absente, code trop récent ou code incorrect refusent tous l'inscription.
   const captchaId = String(body.captchaId || '').trim();
   const captchaAnswer = String(body.captchaAnswer ?? '').trim();
-  if (captchaId && !verifyCaptcha(captchaId, captchaAnswer)) {
+  const captchaValid = !policy.siteCaptcha || (
+    !!captchaId && !!captchaAnswer && captchaMatured(captchaId, 2200) && verifyCaptcha(captchaId, captchaAnswer)
+  );
+  if (!captchaValid) {
     return NextResponse.json(
       { ok: false, error: 'Vérification anti-spam manquante ou incorrecte.' },
       { status: 400 },
     );
+  }
+  if (!policy.siteCaptcha) {
+    // Sans CAPTCHA activé, conserver un signal de délai (moins fort, car la
+    // date vient du navigateur) et le piège invisible.
+    const startedAt = Number(body.formStartedAt);
+    const elapsed = Date.now() - startedAt;
+    if (!Number.isFinite(startedAt) || elapsed < 2200 || elapsed > 24 * 60 * 60 * 1000) {
+      return NextResponse.json({ ok: false, error: 'Veuillez patienter avant de soumettre le formulaire.' }, { status: 400 });
+    }
   }
 
   const [firstName = '', ...rest] = name.split(' ');
@@ -90,19 +112,14 @@ export async function POST(req: NextRequest) {
     locale,
   };
 
-  let created: unknown = null;
-  try {
-    created = await cmsFetch('/auth/register', { method: 'POST', json: payload, timeoutMs: 12_000 });
-  } catch (err) {
-    // Adresse déjà prise, mot de passe refusé par le backend, service absent :
-    // on ne devine pas, on transmet. Aucun email ne part dans ces cas.
-    const status = (err as { status?: number })?.status;
-    const message = (err as { message?: string })?.message;
+  const creation = await internalPost('/auth/register', payload);
+  if (!creation.ok) {
     return NextResponse.json(
-      { ok: false, error: message || 'Inscription impossible pour le moment.' },
-      { status: status && status >= 400 && status < 600 ? status : 502 },
+      { ok: false, error: creation.error || 'Inscription impossible pour le moment.' },
+      { status: creation.status >= 400 && creation.status < 600 ? creation.status : 502 },
     );
   }
+  const created: unknown = creation.data;
 
   // Associer automatiquement d'éventuelles candidatures aux événements portant cet e-mail
   const createdUser = (created as { user?: { id?: string | number }; id?: string | number } | null);

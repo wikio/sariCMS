@@ -30,7 +30,7 @@ export default function RegisterPage() {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     name: '', email: '', password: '', confirmPassword: '',
-    type: '', phone: '', company: '', acceptTerms: false
+    type: '', phone: '', company: '', acceptTerms: false, website: ''
   });
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -42,6 +42,7 @@ export default function RegisterPage() {
   // `autoVerify={false}` évite de le consommer avant l'envoi du formulaire.
   const [captcha, setCaptcha] = useState<{ id: string; value: string }>({ id: '', value: '' });
   const [siteCaptcha, setSiteCaptcha] = useState(true);
+  const [formStartedAt] = useState(() => Date.now());
   const [partnerCode, setPartnerCode] = useState('');
   const [secretKey, setSecretKey] = useState('');
 
@@ -55,15 +56,19 @@ export default function RegisterPage() {
     }
     generateCaptcha();
     try { setSiteCaptcha(loadAdminSettings().security.siteCaptcha); } catch { /* */ }
+    void fetch('/api/security/public', { cache: 'no-store' })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((settings) => { if (typeof settings?.siteCaptcha === 'boolean') setSiteCaptcha(settings.siteCaptcha); })
+      .catch(() => undefined);
   }, [source]);
 
-  const generateCaptcha = () => {
+  function generateCaptcha() {
     const num1 = Math.floor(Math.random() * 10) + 1;
     const num2 = Math.floor(Math.random() * 10) + 1;
     setCaptchaQuestion(`${num1} + ${num2} = ?`);
     setCaptchaExpected(num1 + num2);
     setCaptchaAnswer('');
-  };
+  }
 
   const handleTypeSelection = (type: string) => {
     setFormData((prev) => ({ ...prev, type }));
@@ -109,6 +114,8 @@ export default function RegisterPage() {
       locale,
       captchaId: siteCaptcha ? captcha.id : undefined,
       captchaAnswer: siteCaptcha ? captcha.value : undefined,
+      formStartedAt,
+      website: formData.website,
     });
     if (!created) {
       setIsLoading(false);
@@ -291,6 +298,11 @@ export default function RegisterPage() {
                       </div>
                     )}
                     <form onSubmit={handleSubmit} className="space-y-6">
+                      {/* Honeypot inaccessible aux personnes, mais visible aux remplisseurs automatiques. */}
+                      <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+                        <label htmlFor="registration-website">Website</label>
+                        <input id="registration-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={formData.website} onChange={(e) => setFormData({ ...formData, website: e.target.value })} />
+                      </div>
                       <div className="bg-sari-blue/5 border border-sari-blue/20 p-4 rounded-lg flex items-center gap-3">
                         {formData.type === 'candidate' ? <UserCheck className="w-6 h-6 text-sari-blue" /> :
                          formData.type === 'partner' ? <Handshake className="w-6 h-6 text-sari-blue" /> :

@@ -290,8 +290,10 @@ Puis, sur les modules ajoutés ensuite :
 - `POST /api/register` avec `"type":"admin"` dans le corps → 200, compte créé
   avec `type: "client"`, mot de passe haché, aucun mot de passe en clair, et
   `user_welcome` `sent` ;
-- `POST /auth/register` sans jeton → 201 (`backend/storage/json/users.json`),
-  alors que `POST /users` exige toujours la permission `users:create`.
+- `POST /auth/register` sans `x-mail-internal-key` → 401; la route Next
+  `/api/register` passe seule avec la clé partagée, après CAPTCHA serveur, piège
+  anti-robot, délai minimal et limitation réglable. `POST /users` exige toujours
+  la permission `users:create`.
 
 ## 8. Fichiers du module
 
@@ -309,5 +311,5 @@ Puis, sur les modules ajoutés ensuite :
 | `app/api/newsletter/route.ts` | inscription : `newsletter_welcome` avec lien de désinscription réel |
 | `backend/src/modules/mail/mail.controller.ts` | `POST /mail/internal/send`, point d'entrée à clé partagée |
 | `app/api/applications/notify/route.ts` | candidature : `application_received` + `application_alert`, sans toucher à l'enregistrement hors-ligne |
-| `app/api/register/route.ts` | inscription : crée le compte puis envoie `user_welcome` |
-| `backend/src/modules/auth/auth.controller.ts` | `POST /auth/register`, seul point d'entrée public d'inscription — type forcé à `client` |
+| `app/api/register/route.ts` | inscription : CAPTCHA local vérifié côté serveur, signaux anti-robot, limite par IP, puis création et `user_welcome` |
+| `backend/src/modules/auth/auth.controller.ts` | `POST /auth/register` protégé par la clé interne Next; type forcé à `client`; journal d'audit soumis à la rétention Maintenance |

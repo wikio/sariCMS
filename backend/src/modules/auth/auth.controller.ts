@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Post, Req, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Optional, Post, Req, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -21,6 +21,7 @@ import { UsersService } from '../users/users.service';
 import { isInternalKey } from '../../common/security/internal-key';
 import { UserEntity } from '../users/entities/user.entity';
 import { VisibilityService } from '../visibility/visibility.service';
+import { AuditService } from '../../common/audit/audit.service';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -30,6 +31,7 @@ export class AuthController {
     private readonly users: UsersService,
     private readonly config: ConfigService,
     private readonly visibility: VisibilityService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   /**
@@ -40,9 +42,9 @@ export class AuthController {
    * silence sur un registre local. Aucun compte n'était donc jamais créé —
    * et aucun message de bienvenue ne pouvait partir.
    *
-   * Le type est forcé à `client` : ouvrir un compte administrateur ou
-   * partenaire reste réservé à `POST /users`. Débit limité, et l'appelant
-   * (route Next `/api/register`) ajoute captcha et piège à pourriels.
+   * Le type est forcé à `client`. L'inscription est réservée au serveur Next :
+   * `MAIL_INTERNAL_KEY` empêche de contourner CAPTCHA, piège et délai minimal
+   * en appelant directement le backend. Le navigateur ne reçoit jamais cette clé.
    */
   /**
    * Demande de jeton de réinitialisation — **réservée au serveur Next.js**.
@@ -94,12 +96,20 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Créer un compte client depuis la vitrine' })
-  async register(@Body() dto: RegisterDto, @Req() req: Request) {
+  async register(
+    @Headers('x-mail-internal-key') key: string,
+    @Body() dto: RegisterDto,
+    @Req() req: Request,
+  ) {
+    const expected = String(this.config.get<string>('MAIL_INTERNAL_KEY') || '');
+    if (!isInternalKey(key, expected)) {
+      throw new UnauthorizedException('Clé interne absente ou invalide');
+    }
     const visibility = await this.visibility.find(dto.locale || 'fr');
     if (visibility['auth.visitorAccess'] === false) {
       throw new ForbiddenException('Visitor registration is disabled');
     }
-    return this.users.create(
+    const user = await this.users.create(
       {
         email: dto.email,
         password: dto.password,
@@ -109,15 +119,14 @@ export class AuthController {
         company: dto.company,
         locale: dto.locale || 'fr',
         type: 'client',
-        // Le schéma Prisma donne `pending` par défaut, et le pilote JSON
-        // n'applique aucun défaut : sans cette ligne le compte fraîchement créé
-        // était refusé à la connexion (« Account is not active ») alors même que
-        // l'email de bienvenue venait de partir. La vitrine n'a pas d'étape de
-        // confirmation par email, le compte est donc actif tout de suite.
         status: 'active',
       } as unknown as Partial<UserEntity>,
       { ip: req.ip, userAgent: req.headers['user-agent'] },
     );
+    // Audit minimal : date (automatique), IP, résultat; la tâche de rétention
+    // admin existante purge audit_logs selon la fenêtre configurée.
+    await this.audit?.record({ action: 'register_success', resource: 'public_registration', ip: req.ip });
+    return user;
   }
 
   @Public()

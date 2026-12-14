@@ -21,6 +21,7 @@ const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 interface Entry {
   hash: string;
   svg: string;
+  issuedAt: number;
   expiresAt: number;
 }
 
@@ -115,10 +116,12 @@ export function issueCaptcha(): CaptchaIssue {
   prune(entries);
   const code = makeCode();
   const id = randomUUID();
+  const issuedAt = Date.now();
   entries.set(id, {
     hash: fingerprint(code),
     svg: renderCaptchaSvg(code),
-    expiresAt: Date.now() + TTL_MS,
+    issuedAt,
+    expiresAt: issuedAt + TTL_MS,
   });
   return { id, imageUrl: `/api/contact/captcha?id=${encodeURIComponent(id)}`, expiresIn: Math.floor(TTL_MS / 1000) };
 }
@@ -127,6 +130,11 @@ export function captchaImage(id: string): string | null {
   const entry = book().get(String(id || '').trim());
   if (!entry || entry.expiresAt <= Date.now()) return null;
   return entry.svg;
+}
+
+export function captchaMatured(id: string, minimumAgeMs = 2200): boolean {
+  const entry = book().get(String(id || '').trim());
+  return !!entry && entry.expiresAt > Date.now() && Date.now() - entry.issuedAt >= minimumAgeMs;
 }
 
 export function verifyCaptcha(id: string, answer: string): boolean {

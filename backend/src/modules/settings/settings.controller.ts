@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Public } from '../../common/decorators/public.decorator';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { perm } from '../../common/constants/permissions';
@@ -27,6 +28,26 @@ export class SettingsController {
     private readonly config: ConfigService,
     private readonly socialPublishing: SocialPublishingTask,
   ) {}
+
+  /** Réglages anti-robot non sensibles utilisés par le serveur de la vitrine. */
+  @Public()
+  @Get('public-security')
+  @ApiOperation({ summary: 'Options publiques de sécurité des formulaires' })
+  async publicSecurity() {
+    const { document } = await this.docs.status('admin');
+    const security = (document?.security && typeof document.security === 'object'
+      ? document.security : {}) as Record<string, unknown>;
+    const numberInRange = (value: unknown, fallback: number, min: number, max: number) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.floor(parsed))) : fallback;
+    };
+    return {
+      siteCaptcha: security.siteCaptcha !== false,
+      registrationMaxAttempts: numberInRange(security.registrationMaxAttempts, 5, 1, 5),
+      registrationWindowMinutes: numberInRange(security.registrationWindowMinutes, 5, 1, 1440),
+      registrationHoneypot: security.registrationHoneypot !== false,
+    };
+  }
 
   @Get('status')
   @RequirePermissions(perm('settings', 'read'))
