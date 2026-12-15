@@ -1,16 +1,21 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { SLUG_REGEX, SLUG_MESSAGE } from '../../../common/validation/slug';
+import { TranslationMetadataDto } from '../../../common/crud/dto/translation-metadata.dto';
 
-export class CreateEventDto {
+export class CreateEventDto extends TranslationMetadataDto {
   @ApiProperty()
   @IsString()
   @MinLength(4)
@@ -20,7 +25,7 @@ export class CreateEventDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  @Matches(SLUG_REGEX, { message: SLUG_MESSAGE })
   @MaxLength(180)
   slug?: string;
 
@@ -38,10 +43,31 @@ export class CreateEventDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsDateString()
-  date?: string;
+  @IsString()
+  @MaxLength(80)
+  category?: string;
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  targetAudience?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'DEPRECATED: Utilisez startDate à la place. Gardé pour rétrocompatibilité.',
+    deprecated: true 
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  date?: string;
+
+  @ApiPropertyOptional({ description: 'Date et heure de début (ISO-8601)' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'Date et heure de fin (ISO-8601)' })
   @IsOptional()
   @IsDateString()
   endDate?: string;
@@ -77,6 +103,25 @@ export class CreateEventDto {
   @IsOptional()
   @IsArray()
   agenda?: unknown[];
+
+  @ApiPropertyOptional({ description: 'Événement organisé par SARI Système', default: true })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value === 'true' : value))
+  @IsBoolean()
+  isSariEvent?: boolean;
+
+  @ApiPropertyOptional({ description: 'URL d’inscription externe (si renseignée, le bouton redirige vers cette URL)' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && !value.trim() ? null : typeof value === 'string' ? value.trim() : value))
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @MaxLength(2048)
+  registrationUrl?: string | null;
+
+  @ApiPropertyOptional({ description: 'Identifiant commun aux versions linguistiques' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  legacyId?: string;
 
   @ApiPropertyOptional({ enum: ['draft', 'published', 'archived'] })
   @IsOptional()

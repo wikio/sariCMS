@@ -1,0 +1,137 @@
+<style>
+  #sari-about-content{direction:rtl;text-align:right;--sari-blue:#169ec9;--sari-blue-dark:#0d7a9e;--sari-teal:#0b6470;--sari-lime:#c6da34;--sari-ink:#0b1220;--sari-text:#425466;--sari-soft:#f2f8fa;--sari-line:#dce8ec;color:var(--sari-text);font-family:Tahoma,Arial,sans-serif;line-height:1.75}
+  #sari-about-content *{box-sizing:border-box}
+  #sari-about-content .sa-wrap{max-width:1120px;margin:0 auto}
+  #sari-about-content .sa-intro{position:relative;overflow:hidden;padding:clamp(24px,5vw,52px);border:1px solid var(--sari-line);border-radius:26px;background:linear-gradient(135deg,#f2f8fa 0%,#fff 66%,#f5f8e8 100%);box-shadow:0 18px 50px rgba(11,100,112,.08)}
+  #sari-about-content .sa-kicker{display:inline-flex;align-items:center;gap:9px;margin:0 0 14px;color:var(--sari-teal);font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+  #sari-about-content .sa-kicker:before{width:24px;height:3px;border-radius:3px;background:var(--sari-lime);content:""}
+  #sari-about-content h2,#sari-about-content h3,#sari-about-content p{margin-top:0}
+  #sari-about-content h2{margin-bottom:14px;color:var(--sari-ink);font-size:clamp(25px,3.4vw,38px);font-weight:800;line-height:1.2;letter-spacing:-.025em}
+  #sari-about-content h3{margin-bottom:8px;color:var(--sari-ink);font-size:19px;font-weight:750;line-height:1.35}
+  #sari-about-content p{margin-bottom:14px}
+  #sari-about-content .sa-lead{max-width:850px;margin-bottom:0;font-size:clamp(16px,1.8vw,19px);line-height:1.8}
+  #sari-about-content .sa-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}
+  #sari-about-content .sa-stat{padding:16px 18px;border:1px solid rgba(22,158,201,.18);border-radius:16px;background:rgba(255,255,255,.82)}
+  #sari-about-content .sa-stat strong{display:block;color:var(--sari-teal);font-size:22px;font-weight:850;line-height:1.2}
+  #sari-about-content .sa-stat span{display:block;margin-top:4px;color:#607583;font-size:13px}
+  #sari-about-content .sa-section{margin-top:clamp(44px,7vw,76px)}
+  #sari-about-content .sa-section-head{max-width:760px;margin-bottom:22px}
+  #sari-about-content .sa-section-head p{margin-bottom:0}
+  #sari-about-content .sa-grid{display:grid;gap:16px}
+  #sari-about-content .sa-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sari-about-content .sa-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sari-about-content .sa-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #sari-about-content .sa-card{height:100%;padding:24px;border:1px solid var(--sari-line);border-radius:20px;background:#fff;box-shadow:0 8px 26px rgba(11,18,32,.045)}
+  #sari-about-content .sa-card p:last-child{margin-bottom:0}
+  #sari-about-content .sa-card--soft{background:var(--sari-soft)}
+  #sari-about-content .sa-icon{display:grid;width:48px;height:48px;place-items:center;margin-bottom:16px;border-radius:15px;background:rgba(22,158,201,.11);color:var(--sari-blue-dark)}
+  #sari-about-content .sa-icon svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #sari-about-content .sa-check{display:grid;width:30px;height:30px;flex:none;place-items:center;border-radius:50%;background:rgba(198,218,52,.25);color:var(--sari-teal);font-weight:900}
+  #sari-about-content .sa-feature{display:flex;gap:12px;padding:18px;border:1px solid var(--sari-line);border-radius:16px;background:#fff}
+  #sari-about-content .sa-feature p{margin:4px 0 0;font-size:14px}
+  #sari-about-content .sa-process{counter-reset:sa-step}
+  #sari-about-content .sa-step{position:relative;padding:22px 18px 20px;border:1px solid var(--sari-line);border-radius:18px;background:#fff}
+  #sari-about-content .sa-step:before{counter-increment:sa-step;content:"0" counter(sa-step);display:grid;width:38px;height:38px;place-items:center;margin-bottom:14px;border-radius:12px;background:var(--sari-teal);color:#fff;font-size:13px;font-weight:850}
+  #sari-about-content .sa-step p{margin:0;font-size:14px}
+  #sari-about-content .sa-commit{position:relative;overflow:hidden;margin-top:clamp(44px,7vw,76px);padding:clamp(26px,5vw,48px);border-radius:24px;background:linear-gradient(120deg,var(--sari-ink),var(--sari-teal));color:#e8f4f7}
+  #sari-about-content .sa-commit h2{color:#fff}
+  #sari-about-content .sa-commit p{max-width:850px;margin-bottom:18px}
+  #sari-about-content .sa-button{display:inline-flex;align-items:center;gap:9px;padding:12px 19px;border:0;border-radius:999px;background:var(--sari-lime);color:#20280a;font-weight:800;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease}
+  #sari-about-content .sa-button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.2)}
+  #sari-about-content .sa-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  @media(max-width:850px){#sari-about-content .sa-four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:650px){#sari-about-content .sa-three,#sari-about-content .sa-two{grid-template-columns:1fr}#sari-about-content .sa-stats{gap:8px}#sari-about-content .sa-stat{padding:13px 10px}#sari-about-content .sa-stat strong{font-size:18px}#sari-about-content .sa-stat span{font-size:11px}#sari-about-content .sa-four{grid-template-columns:1fr 1fr}}
+  @media(max-width:420px){#sari-about-content .sa-four{grid-template-columns:1fr}}
+</style>
+
+<section id="sari-about-content" lang="ar" dir="rtl" aria-label="نبذة عن Solution Sari Système">
+  <div class="sa-wrap">
+    <section class="sa-intro" aria-labelledby="sa-intro-title">
+      <p class="sa-kicker">Solution Sari Système · الجزائر العاصمة، الجزائر</p>
+      <h2 id="sa-intro-title">خبرة قريبة لخدمة قطاع الصحة في الجزائر</h2>
+      <p class="sa-lead">تأسست <strong>Solution Sari Système</strong> عام 2011 ويقع مقرها في الجزائر العاصمة، وهي متخصصة في استيراد المعدات الطبية والمواد الاستهلاكية المتخصصة وحلول المعلوماتية الطبية وتوزيعها وصيانتها. ومنذ أكثر من عقد، نرافق العيادات الخاصة والمؤسسات الاستشفائية العمومية ومخابر التحاليل والعيادات المتخصصة عبر مختلف أنحاء الجزائر.</p>
+      <div class="sa-stats" aria-label="معلومات أساسية">
+        <div class="sa-stat"><strong>منذ 2011</strong><span>حضور مستمر في قطاع الصحة</span></div>
+        <div class="sa-stat"><strong>الجزائر العاصمة</strong><span>مؤسسة متجذرة في الجزائر</span></div>
+        <div class="sa-stat"><strong>3 مجالات خبرة</strong><span>خبرات متكاملة ومترابطة</span></div>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-vision-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">قصتنا ورؤيتنا</p>
+        <h2 id="sa-vision-title">تطوير الوصول إلى تكنولوجيات الصحة</h2>
+      </div>
+      <div class="sa-grid sa-two">
+        <article class="sa-card sa-card--soft">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h3>خبرة مزدوجة ومتكاملة</h3>
+          <p>انطلقت مؤسستنا من إرادة تحديث الوصول إلى تكنولوجيات الصحة في الجزائر، وتجمع بين الخبرة في الأجهزة الطبية والجراحية والهندسة المعلوماتية المطبقة في المجال الطبي.</p>
+        </article>
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>حلول ملائمة لاحتياجات الميدان</h3>
+          <p>في قطاع يشهد تطوراً مستمراً، نلتزم بتوفير أدوات موثوقة للممارسين، مطابقة للمعايير الدولية وملائمة للواقع العملي للمؤسسات الصحية الجزائرية.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-expertise-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">مجالات خبرتنا</p>
+        <h2 id="sa-expertise-title">ثلاثة مجالات متكاملة لمرافقة شاملة</h2>
+        <p>من المعدات إلى الحلول الرقمية، نساعد مهنيي الصحة على تلبية متطلبات عملهم اليومي.</p>
+      </div>
+      <div class="sa-grid sa-three">
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-5 8 5v12H4Z"/><path d="M9 20v-6h6v6M12 7v5M9.5 9.5h5"/></svg></div>
+          <h3>المعدات الطبية ومعدات المخابر</h3>
+          <p>اختيار وتوزيع أجهزة التشخيص، ولا سيما أجهزة أمراض القلب والاستكشافات الوظيفية، ومعدات غرف العمليات، وأجهزة المخابر وتجهيزاتها التقنية.</p>
+        </article>
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15h8M9 18h6"/></svg></div>
+          <h3>المستلزمات الطبية والكواشف</h3>
+          <p>توفير منتظم للمستلزمات المتخصصة والأجهزة الطبية ذات الاستعمال الواحد ومنتجات المخابر الضرورية لاستمرارية الرعاية الصحية وسلامتها.</p>
+        </article>
+        <article class="sa-card">
+          <div class="sa-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 10h3l2-3 2 6 2-3h1"/></svg></div>
+          <h3>المعلوماتية الطبية والحلول المتصلة</h3>
+          <p>تصميم ودمج ونشر البرمجيات المهنية والشبكات الآمنة وأنظمة معالجة البيانات الطبية والبنى التحتية الرقمية لتحسين تسيير المؤسسات الصحية.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-why-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">لماذا تختارون Solution Sari Système؟</p>
+        <h2 id="sa-why-title">شريك ملتزم في كل مرحلة</h2>
+      </div>
+      <div class="sa-grid sa-two">
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>الخبرة والكفاءة</h3><p>أكثر من 15 عاماً من الحضور في المنظومة الطبية الجزائرية، ومعرفة بالمتطلبات التنظيمية واللوجستية والتقنية للقطاع.</p></div></article>
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>الالتزام بالجودة</h3><p>تعاون وثيق مع شركات مصنّعة معترف بها دولياً، مع الحرص على موثوقية المعدات ودقتها ومتانتها.</p></div></article>
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>الابتكار المستمر</h3><p>متابعة مستمرة للتطورات التقنية من أجل إدخال أحدث الابتكارات في التشخيص الطبي والصحة الرقمية إلى السوق الوطنية.</p></div></article>
+        <article class="sa-feature"><span class="sa-check" aria-hidden="true">✓</span><div><h3>سرعة الاستجابة وخدمة ما بعد البيع</h3><p>يتولى فريق تقني متخصص التركيب وتدريب المستخدمين والصيانة الوقائية وتقديم الدعم السريع عبر جميع ولايات الوطن، بما يساعد على ضمان جاهزية المعدات.</p></div></article>
+      </div>
+    </section>
+
+    <section class="sa-section" aria-labelledby="sa-process-title">
+      <div class="sa-section-head">
+        <p class="sa-kicker">منهجيتنا</p>
+        <h2 id="sa-process-title">مرافقة واضحة من تحديد الاحتياج إلى المتابعة</h2>
+      </div>
+      <div class="sa-grid sa-four sa-process">
+        <article class="sa-step"><h3>الاستماع</h3><p>فهم سياق مؤسستكم واحتياجاتها وأولوياتها.</p></article>
+        <article class="sa-step"><h3>تقديم المشورة</h3><p>تحديد المعدات والمستلزمات أو الحلول الرقمية المناسبة.</p></article>
+        <article class="sa-step"><h3>التركيب والتدريب</h3><p>وضع الحلول حيز الخدمة ومرافقة الفرق في استخدامها.</p></article>
+        <article class="sa-step"><h3>المتابعة والصيانة</h3><p>البقاء إلى جانبكم للصيانة والدعم ومتابعة مشاريعكم.</p></article>
+      </div>
+    </section>
+
+    <section class="sa-commit" aria-labelledby="sa-commit-title">
+      <p class="sa-kicker" style="color:#d9e98a">التزامنا اليومي</p>
+      <h2 id="sa-commit-title">أكثر من مجرد مورّد: شريك في تحسين الأداء</h2>
+      <p>إلى جانب توفير المعدات، ترافق <strong>Solution Sari Système</strong> مهنيي الصحة في مشاريع التجهيز. وتسهّل منصتنا الرقمية وفريق مستشارينا التقنيين الوصول إلى معلومات المنتجات، وتسريع معالجة الطلبات، وضمان متابعة شخصية في كل مرحلة.</p>
+      <a class="sa-button" href="/ar/contact">لنتحدث عن مشروعكم <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    </section>
+  </div>
+</section>

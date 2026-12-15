@@ -46,5 +46,8 @@
   "captchaError": "إجابة CAPTCHA غير صحيحة",
   "acceptTermsRequired": "يجب عليك قبول الشروط",
   "home": "الرئيسية",
-  "register": "التسجيل"
+  "register": "التسجيل",
+  "registrationFailed": "تعذّر إنشاء حسابك. تحقّق من بياناتك ورمز التحقق ثم أعد المحاولة.",
+  "registrationDisabled": "تم تعطيل إنشاء حسابات الزوار مؤقتًا.",
+  "backToSite": "العودة إلى الموقع"
 }

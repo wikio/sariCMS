@@ -1,4 +1,4 @@
-// app/[locale]/contenu/[id]/page.tsx
+// app/[locale]/content/[id]/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +7,10 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronRight, FileText, Download, Play, Image as ImageIcon } from 'lucide-react';
 import { getGenericContent } from '@/lib/data';
-import type { GenericContent } from '@/types';
+import { matchesEntity } from '@/lib/ids';
+import type { ConstructorPage, GenericContent } from '@/types';
+import { decodeBuilderDoc } from '@/lib/builder-doc';
+import BuiltPage from '@/components/builder/BuiltPage';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import CTAButton from '@/components/ui/CTAButton';
 
@@ -29,7 +32,7 @@ export default function GenericContentDetailPage() {
     const loadContent = async () => {
       setLoading(true);
       const data = await getGenericContent(locale);
-      const found = data.find((c) => c.id === parseInt(id));
+      const found = data.find((c) => matchesEntity(c, id));
       setContent(found || null);
       setLoading(false);
     };
@@ -115,6 +118,32 @@ export default function GenericContentDetailPage() {
   const mainMedia = typeof content.media === 'string' ? content.media : (content.media && content.media[0]);
 
   // TYPE: FULL
+  // Une page dessinée dans le constructeur de l'administration, rattrapée ici par
+  // son slug ou son identifiant : même rendu, mais à l'intérieur du site — avec son
+  // menu et son pied de page, puisque c'est une page du site. La version autonome
+  // (`/{langue}/p/{slug}`) est la même page sans coque ; le contenu, lui, n'est
+  // écrit qu'une fois.
+  if (content.type === 'constructor') {
+    const doc = decodeBuilderDoc(content.content);
+    const page: ConstructorPage = {
+      id: content.id,
+      slug: String(content.slug ?? content.id),
+      locale,
+      title: content.title,
+      subtitle: content.subtitle,
+      category: content.category,
+      status: content.status,
+      html: doc.html,
+      css: doc.css,
+      media: Array.isArray(content.media) ? content.media[0] : content.media,
+    };
+    return (
+      <div className="pt-32 pb-24 page-enter">
+        <BuiltPage page={page} />
+      </div>
+    );
+  }
+
   if (content.type === 'full') {
     return (
       <div className="pt-32 pb-24 min-h-screen page-enter">
@@ -205,7 +234,7 @@ export default function GenericContentDetailPage() {
         <div className="container mx-auto px-6 py-16">
           <div className="max-w-6xl mx-auto">
             <div className="relative bg-gray-100 dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden rounded-xl">
-              <img src={currentSrc} alt={content.title} className="w-full h-[500px] object-contain" onError={(e) => { (e.target as HTMLImageElement).src = 'https://placehold.co/1200x500?text=Image'; }} />
+              <img src={currentSrc} alt={content.title} className="w-full h-[500px] object-contain" onError={(e) => { (e.target as HTMLImageElement).src = '/api/placeholder/1200x500/1B2A4A/FFFFFF?text=Image&icon=layers&pattern=grid'; }} />
               {mediaArray.length > 1 && (
                 <>
                   <button onClick={prevImage} className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/90 dark:bg-sari-dark/90 p-3 shadow-lg hover:scale-110 transition-all rounded-full">

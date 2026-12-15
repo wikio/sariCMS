@@ -6,8 +6,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Briefcase, MapPin, Euro, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { getCareers } from '@/lib/data';
-import { slugify } from '@/lib/slugify'; // ✅ Import ajouté
+import { entityUrl } from '@/lib/entity-url';
 import type { Career } from '@/types';
+import PageVisibilityGuard from '@/components/shared/PageVisibilityGuard';
 
 export default function CareersPage() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -51,6 +52,7 @@ export default function CareersPage() {
   }
 
   return (
+    <PageVisibilityGuard visibilityKey="module.careers">
     <div className="pt-32 pb-24 min-h-screen page-enter">
       <div
         className="parallax-bg py-24 flex items-center justify-center text-center text-white relative"
@@ -92,7 +94,7 @@ export default function CareersPage() {
               </div>
               {/* ✅ Lien mis à jour avec slug SEO */}
               <Link 
-                href={`/${locale}/jobs/${job.id}-${slugify(job.title)}`} 
+                href={entityUrl(locale, 'jobs', job)}
                 className="btn-primary text-white px-8 py-3 font-semibold whitespace-nowrap text-center flex-shrink-0"
               >
                 {t('seeOffer')}
@@ -134,5 +136,6 @@ export default function CareersPage() {
         )}
       </div>
     </div>
+    </PageVisibilityGuard>
   );
 }

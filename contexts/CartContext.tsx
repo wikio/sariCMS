@@ -1,72 +1,131 @@
 // contexts/CartContext.tsx
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useSyncExternalStore, ReactNode } from 'react';
 
-interface CartItem {
-  id: number;
+import { catalogPrice } from '@/lib/catalog-price';
+
+export interface CartItem {
+  id: number | string;
   name: string;
-  price: number;
+  price: number | string;
   quantity: number;
   image: string;
+  category?: string;
+  // Commerce enrichi (optionnel, rétro-compatible)
+  sku?: string;
+  discountValue?: number;
+  discountType?: 'fixed' | 'percent';
+  discount?: number; // legacy %
+  taxRate?: number;
+  vatRate?: number;
+  vatIncluded?: boolean;
+  shippingFee?: number;
+  shippingType?: 'fixed' | 'per_qty' | 'free';
+  zones?: string[];
+  weight?: number;
+  // Variantes / sous-catégories
+  selectedOptions?: Record<string, string>;
+  variantKey?: string; // ex: "Taille:M|Couleur:Rouge" pour séparer les lignes
+  variantPrice?: number; // prix unitaire déjà ajusté selon variante
+  optionSummary?: string; // ex: "Taille: M • Couleur: Rouge"
 }
 
 interface CartContextType {
   items: CartItem[];
   addToCart: (item: CartItem) => void;
-  removeFromCart: (id: number) => void;
-  updateQuantity: (id: number, quantity: number) => void;
+  removeFromCart: (id: number | string, variantKey?: string) => void;
+  updateQuantity: (id: number | string, quantity: number, variantKey?: string) => void;
   clearCart: () => void;
   total: number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+const EMPTY: CartItem[] = [];
+const serverCart = () => EMPTY;
 
-  useEffect(() => {
-    const stored = localStorage.getItem('sari_cart');
-    if (stored) {
+function readCart(): CartItem[] {
+  for (const key of ['sari_cart', 'sari_pending_cart']) {
+    try {
+      const rows = JSON.parse(localStorage.getItem(key) || 'null');
+      if (Array.isArray(rows)) return rows.filter(row => row && typeof row.name === 'string' && row.id != null && row.quantity > 0);
+    } catch { /* essayer la copie de secours, ou fonctionner en mémoire */ }
+  }
+  return EMPTY;
+}
+
+// Un magasin par Provider. Le SSR ne lit pas le navigateur et le montage (même
+// en Strict Mode) n'écrit rien : seules les actions de l'utilisateur persistent.
+function createCartStore() {
+  let items: CartItem[] | undefined;
+  const listeners = new Set<() => void>();
+  const get = () => items ??= readCart();
+  return {
+    get,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      const reload = (event: StorageEvent) => {
+        if (event.key === null || event.key === 'sari_cart' || event.key === 'sari_pending_cart') {
+          items = undefined;
+          listener();
+        }
+      };
+      window.addEventListener('storage', reload);
+      return () => { listeners.delete(listener); window.removeEventListener('storage', reload); };
+    },
+    update(change: (previous: CartItem[]) => CartItem[]) {
+      items = change(get());
       try {
-        setItems(JSON.parse(stored));
-      } catch (e) {
-        localStorage.removeItem('sari_cart');
-      }
-    }
-  }, []);
+        localStorage.setItem('sari_cart', JSON.stringify(items));
+        localStorage.removeItem('sari_pending_cart');
+      } catch { /* stockage privé ou quota atteint : conserver la session en mémoire */ }
+      listeners.forEach(listener => listener());
+    },
+  };
+}
 
-  useEffect(() => {
-    localStorage.setItem('sari_cart', JSON.stringify(items));
-  }, [items]);
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [store] = useState(createCartStore);
+  const items = useSyncExternalStore(store.subscribe, store.get, serverCart);
+  const setItems = store.update;
 
+  const cartKey = (it: CartItem) => `${String(it.id)}::${it.variantKey||''}::${it.optionSummary||''}`;
   const addToCart = (item: CartItem) => {
+    // Génère une clé variante pour séparer les mêmes articles par catégorie/type/taille
+    const key = cartKey(item);
     setItems((prev) => {
-      const existing = prev.find((i) => i.id === item.id);
+      const existing = prev.find((i) => cartKey(i) === key);
       if (existing) {
         return prev.map((i) =>
-          i.id === item.id ? { ...i, quantity: i.quantity + item.quantity } : i
+          cartKey(i) === key ? { ...i, quantity: i.quantity + item.quantity } : i
         );
       }
       return [...prev, item];
     });
   };
 
-  const removeFromCart = (id: number) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
+  const removeFromCart = (id: number | string, variantKey?: string) => {
+    setItems((prev) => prev.filter((i) => {
+      if (variantKey != null) return !(String(i.id)===String(id) && (i.variantKey||'')===variantKey);
+      // sans variantKey : si plusieurs variantes, on retire seulement si une seule, sinon on retire toutes pour compat
+      return String(i.id) !== String(id);
+    }));
   };
 
-  const updateQuantity = (id: number, quantity: number) => {
+  const updateQuantity = (id: number | string, quantity: number, variantKey?: string) => {
     if (quantity <= 0) {
-      removeFromCart(id);
+      removeFromCart(id, variantKey);
       return;
     }
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity } : i)));
+    setItems((prev) => prev.map((i) => {
+      const match = variantKey != null ? (String(i.id)===String(id) && (i.variantKey||'')===variantKey) : String(i.id)===String(id);
+      return match ? { ...i, quantity } : i;
+    }));
   };
 
-  const clearCart = () => setItems([]);
-
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const clearCart = () => setItems(() => []);
+  const total = items.reduce((sum, item) => sum + catalogPrice(item.price) * item.quantity, 0);
 
   return (
     <CartContext.Provider value={{ items, addToCart, removeFromCart, updateQuantity, clearCart, total }}>

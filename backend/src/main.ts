@@ -1,12 +1,19 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { createSwaggerDocsGuard } from './common/swagger-basic-auth';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { cors: false });
+  // Canvas/template documents may contain hundreds of Fabric objects. Replace Nest's
+  // small default JSON parser limit with an explicit bounded cap that matches the
+  // template API (6 MiB request envelope / 5 MiB document), without leaving bodies unbounded.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { cors: false, bodyParser: false });
+  app.useBodyParser('json', { limit: '6mb' });
+  app.useBodyParser('urlencoded', { limit: '6mb', extended: true });
   const config = app.get(ConfigService);
 
   const prefix = config.get<string>('API_PREFIX') || 'api/v1';
@@ -21,9 +28,8 @@ async function bootstrap() {
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
       if (origins.includes(origin)) return cb(null, true);
-      if (/\.e2b\.app$/.test(origin) || /\.vercel\.app$/.test(origin)) return cb(null, true);
       if ((config.get('NODE_ENV') || 'development') !== 'production') return cb(null, true);
-      return cb(new Error(`CORS blocked for origin ${origin}`), false);
+      return cb(null, false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
@@ -68,9 +74,25 @@ async function bootstrap() {
     .addTag('news', 'Actualités')
     .addTag('events', 'Événements')
     .addTag('products', 'Catalogue produits')
+    .addTag('services', 'Prestations')
+    .addTag('partners', 'Partenaires')
+    .addTag('careers', 'Offres d’emploi')
+    .addTag('solutions', 'Catégories de solutions')
+    .addTag('hero', 'Slides hero')
+    .addTag('home', 'Blocs de la page d’accueil')
+    .addTag('newsletter', 'Abonné·es à la newsletter')
     .addTag('public', 'Endpoints publics vitrine')
     .addTag('health', 'Santé')
     .build();
+
+  app.use(
+    createSwaggerDocsGuard({
+      username: config.get<string>('API_DOCS_USERNAME'),
+      password: config.get<string>('API_DOCS_PASSWORD'),
+      isProduction: (config.get<string>('NODE_ENV') || 'development') === 'production',
+      prefix,
+    }),
+  );
 
   const document = SwaggerModule.createDocument(app, swagger);
   SwaggerModule.setup(`${prefix}/docs`, app, document, {
@@ -78,11 +100,12 @@ async function bootstrap() {
   });
 
   const port = Number(config.get('PORT') || process.env.PORT || 3001);
-  await app.listen(port, '0.0.0.0');
+  const host = config.get<string>('HOST') || '0.0.0.0';
+  await app.listen(port, host);
   // eslint-disable-next-line no-console
-  console.log(`SARI CMS API listening on http://0.0.0.0:${port}/${prefix}`);
+  console.log(`SARI CMS API listening on http://${host}:${port}/${prefix}`);
   // eslint-disable-next-line no-console
-  console.log(`Swagger UI → http://0.0.0.0:${port}/${prefix}/docs`);
+  console.log(`Swagger UI → http://${host}:${port}/${prefix}/docs`);
 }
 
 bootstrap();

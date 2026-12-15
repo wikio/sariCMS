@@ -1,10 +1,13 @@
 // components/layout/Footer.tsx
 'use client';
 
+import { locales } from '@/lib/i18n';
+import { externalLinkAttrs, menuHref } from '@/lib/link-kind.mjs';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Mail, Phone, MapPin, Compass, Shield, Send, Heart } from 'lucide-react';
+import { Mail, Phone, MapPin, Compass, Shield, Send, Heart, Clock3, BookOpen } from 'lucide-react';
 import type { Config, Menu as MenuType } from '@/types';
+import { useVisibility } from '@/lib/site-visibility';
 
 // ✅ Icônes SVG inline pour éviter les bugs Turbopack
 const FacebookIcon = () => (
@@ -23,15 +26,112 @@ const YoutubeIcon = () => (
 export default function Footer({ config, menu }: { config: Config; menu: MenuType }) {
   const locale = useLocale();
   const t = useTranslations('components.layout.Footer');
+  const tNav = useTranslations('common.nav');
+  const tLegal = useTranslations('pages.legal');
+  const guideLabel = ({ fr: 'Guide d’utilisation', en: 'User guide', ar: 'دليل الاستخدام' } as const)[locale as 'fr' | 'en' | 'ar'] || 'User guide';
 
-  const navigation = menu.footerMenu?.navigation || [];
-  const legal = menu.footerMenu?.legal || [];
+  const visibility = useVisibility();
 
-  // ✅ Fonction utilitaire pour nettoyer et formater les liens avec la locale
-  const getLinkHref = (href: string) => {
-    // Supprime les '#' ou '/' au début pour éviter les doubles slashes ou les mots collés
-    const cleanPath = href.replace(/^[#\/]+/, '');
-    return `/${locale}/${cleanPath}`;
+  // ✅ Mapping : id de lien → clé de visibilité page/module correspondante.
+  // Si la page ou le module cible est masqué, le lien du footer l'est aussi.
+  const PAGE_MODULE_KEYS: Record<string, string> = {
+    home: '',
+    about: 'page.about',
+    solutions: 'module.solutions',
+    services: 'module.services',
+    products: 'module.products',
+    events: 'module.events',
+    news: 'module.news',
+    careers: 'module.careers',
+    contact: 'module.contact',
+  };
+  const LEGAL_PAGE_KEYS: Record<string, string> = {
+    mentions: 'page.mentions',
+    privacy: 'page.privacy',
+    conditions: 'page.conditions',
+  };
+
+  const navigation = (menu.footerMenu?.navigation || []).filter((item) => {
+    const id = (item as { id?: string }).id;
+    if (!id) return true;
+    // 1) Vérifier la visibilité du lien footer lui-même
+    if (visibility[`footer.${id}`] === false) return false;
+    // 2) Vérifier si la page/module cible est masquée → masquer le lien aussi
+    const targetKey = PAGE_MODULE_KEYS[id];
+    if (targetKey && visibility[targetKey] === false) return false;
+    return true;
+  });
+  const legal = (menu.footerMenu?.legal || []).filter((item) => {
+    const id = (item as { id?: string }).id;
+    if (!id) return true;
+    // 1) Vérifier la visibilité du lien footer lui-même
+    if (visibility[`footer.${id}`] === false) return false;
+    // 2) Vérifier si la page légale cible est masquée → masquer le lien aussi
+    const targetKey = LEGAL_PAGE_KEYS[id];
+    if (targetKey && visibility[targetKey] === false) return false;
+    return true;
+  });
+
+  // Le logo et son apparence sont configurés dans « Configuration du site ».
+  const logo = config.meta?.footerLogo ?? config.meta?.logo ?? '';
+  const footerLogoWidth = Math.max(0, Math.min(600, Number(config.meta?.footerLogoWidth ?? 0) || 0));
+  const footerLogoHeightValue = Number(config.meta?.footerLogoHeight ?? 48);
+  const footerLogoHeight = Number.isFinite(footerLogoHeightValue) ? Math.max(16, Math.min(240, footerLogoHeightValue)) : 48;
+  const footerLogoEffect = ['original', 'white', 'black', 'grayscale'].includes(config.meta?.footerLogoEffect || '')
+    ? config.meta.footerLogoEffect
+    : 'white';
+  const footerLogoFilter = footerLogoEffect === 'black' ? 'brightness(0)' : footerLogoEffect === 'grayscale' ? 'grayscale(1)' : undefined;
+
+  // Même règle que le bandeau : un lien externe du pied de page doit sortir du site,
+  // pas devenir un chemin préfixé par la langue.
+  const getLinkHref = (href: string) => menuHref(href, locale, locales);
+
+  /*
+    Libellé d'une entrée de menu.
+
+    Les menus sont enregistrés par langue en base (contrainte d'unicité
+    location + locale) : le libellé reçu est donc déjà celui de la langue
+    courante et fait autorité. Les clés de traduction ne servent que de
+    repli historique pour les entrées du menu statique d'origine
+    (`home`, `products`…), qui n'ont pas de libellé saisi.
+
+    Deux règles en découlent :
+
+      1. Un libellé non vide l'emporte. Sans cela, renommer une entrée dans
+         l'admin restait sans effet dès que son id correspondait encore à une
+         ancienne clé : la traduction écrasait le nouveau titre.
+
+      2. On ne demande une clé que si elle existe. Les entrées créées dans
+         l'admin portent un identifiant aléatoire (UUID) ; l'interroger
+         faisait journaliser une erreur MISSING_MESSAGE à chaque rendu, pour
+         chaque entrée et à chaque langue.
+  */
+  const translateId = (
+    id: string,
+    ...lookups: Array<{ has?: (key: string) => boolean; (key: never): string }>
+  ) => {
+    for (const lookup of lookups) {
+      if (!lookup.has?.(id)) continue;
+      try {
+        const value = lookup(id as never);
+        if (value && value !== id) return value;
+      } catch {
+        // Clé absente malgré la vérification : on passe au repli suivant.
+      }
+    }
+    return null;
+  };
+
+  const getNavLabel = (item: { id?: string; label: string }) => {
+    if (item.label?.trim()) return item.label;
+    if (!item.id) return item.label;
+    return translateId(item.id, tNav) ?? item.label;
+  };
+
+  const getLegalLabel = (item: { id?: string; label: string }) => {
+    if (item.label?.trim()) return item.label;
+    if (!item.id) return item.label;
+    return translateId(item.id, tLegal, t) ?? item.label;
   };
 
   return (
@@ -43,11 +143,15 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
           
           {/* Colonne 1 : À propos */}
           <div>
-            <img
-              src={config.meta?.logo || ''}
-              alt={config.meta?.companyName || 'Logo'}
-              className="h-12 mb-6 brightness-0 invert"
-            />
+            {logo ? (
+              <img
+                src={logo}
+                alt={config.meta?.companyName || 'Logo'}
+                className={`h-12 mb-6 ${footerLogoEffect === 'white' ? 'brightness-0 invert' : ''}`}
+                style={{ height: `${footerLogoHeight}px`, width: footerLogoWidth > 0 ? `${footerLogoWidth}px` : 'auto', maxWidth: '100%', objectFit: 'contain', filter: footerLogoFilter }}
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            ) : null}
             <p className="text-gray-400 text-sm mb-6">
               {config.meta?.description || ''}
             </p>
@@ -75,7 +179,8 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
             </div>
           </div>
 
-          {/* Colonne 2 : Navigation */}
+          {/* Colonne 2 : Navigation (masquée si tous les liens sont masqués) */}
+          {navigation.length > 0 && (
           <div>
             <h4 className="text-lg font-bold mb-6 flex items-center gap-2">
               <Compass className="w-5 h-5 text-sari-blue" />
@@ -85,18 +190,20 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
               {navigation.map((item, i) => (
                 <li key={i}>
                   <Link 
-                    href={getLinkHref(item.href)}
+                    href={getLinkHref(item.href)} {...externalLinkAttrs(item.href)}
                     className="hover:text-sari-lime transition-colors inline-flex items-center gap-2 group"
                   >
                     <span className="w-0 group-hover:w-2 h-0.5 bg-sari-lime transition-all"></span>
-                    {item.label}
+                    {getNavLabel(item)}
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
+          )}
 
-          {/* Colonne 3 : Légal + Sécurité */}
+          {/* Colonne 3 : Légal + Sécurité (masquée si tous les liens sont masqués) */}
+          {legal.length > 0 && (
           <div>
             <h4 className="text-lg font-bold mb-6 flex items-center gap-2">
               <Shield className="w-5 h-5 text-sari-blue" />
@@ -106,16 +213,17 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
               {legal.map((item, i) => (
                 <li key={i}>
                   <Link 
-                    href={getLinkHref(item.href)}
+                    href={getLinkHref(item.href)} {...externalLinkAttrs(item.href)}
                     className="hover:text-sari-lime transition-colors inline-flex items-center gap-2 group"
                   >
                     <span className="w-0 group-hover:w-2 h-0.5 bg-sari-lime transition-all"></span>
-                    {item.label}
+                    {getLegalLabel(item)}
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
+          )}
 
           {/* Colonne 4 : Contact */}
           <div>
@@ -124,28 +232,34 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
               {t('contact')}
             </h4>
             <ul className="space-y-3 text-sm text-gray-400">
-              <li className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
-                <span>{config.meta?.address || ''}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Phone className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
-                <a 
-                  href={`tel:${config.meta?.phone}`} 
-                  className="hover:text-sari-lime transition-colors"
-                >
-                  {config.meta?.phone || '+213 21 23 45 67'}
-                </a>
-              </li>
-              <li className="flex items-start gap-2">
-                <Mail className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
-                <a 
-                  href={`mailto:${config.meta?.email}`} 
-                  className="hover:text-sari-lime transition-colors"
-                >
-                  {config.meta?.email || 'contact@sari-systeme.dz'}
-                </a>
-              </li>
+              {config.meta?.address ? (
+                <li className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <span>{config.meta.address}</span>
+                </li>
+              ) : null}
+              {config.meta?.hours ? (
+                <li className="flex items-start gap-2">
+                  <Clock3 className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <span>{t('hours')}: {config.meta.hours}</span>
+                </li>
+              ) : null}
+              {config.meta?.phone ? (
+                <li className="flex items-start gap-2">
+                  <Phone className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <a href={`tel:${config.meta.phone.replace(/\s/g, '')}`} className="hover:text-sari-lime transition-colors">
+                    {config.meta.phone}
+                  </a>
+                </li>
+              ) : null}
+              {config.meta?.email ? (
+                <li className="flex items-start gap-2">
+                  <Mail className="w-4 h-4 text-sari-blue flex-shrink-0 mt-0.5" />
+                  <a href={`mailto:${config.meta.email}`} className="hover:text-sari-lime transition-colors">
+                    {config.meta.email}
+                  </a>
+                </li>
+              ) : null}
             </ul>
             
             <Link 
@@ -154,6 +268,10 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
             >
               <Send className="w-4 h-4" />
               {t('contactUs')}
+            </Link>
+            <Link href={`/${locale}/guide`} className="mt-3 flex w-fit items-center gap-2 text-sm text-gray-300 transition-colors hover:text-sari-lime focus:outline-none focus:ring-2 focus:ring-sari-lime/60">
+              <BookOpen className="h-4 w-4 text-sari-blue" />
+              {guideLabel}
             </Link>
           </div>
         </div>

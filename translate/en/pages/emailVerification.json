@@ -1,0 +1,14 @@
+{
+  "title": "Confirm your email address",
+  "checking": "Checking the link…",
+  "successTitle": "Email address confirmed",
+  "successMessage": "Your account is active. You can now sign in.",
+  "signIn": "Sign in",
+  "invalidTitle": "Invalid or expired link",
+  "invalidMessage": "This link was already used or has expired. Request a new one below.",
+  "sentMessage": "If email confirmation is enabled, a link was sent to the address provided. Check your junk folder too.",
+  "emailLabel": "Account email address",
+  "resend": "Resend confirmation link",
+  "resendSent": "If a pending account matches this address, a new link will be sent.",
+  "resendFailed": "The request could not be sent right now. Please try again later."
+}

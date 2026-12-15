@@ -11,26 +11,38 @@ import {
   ArrowRight, CheckCircle
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import ServerCaptcha from '@/components/ServerCaptcha';
+import { loadAdminSettings } from '@/lib/admin-settings';
+import { maskPhone } from '@/lib/masks';
+import { useVisibility } from '@/lib/site-visibility';
 
 export default function RegisterPage() {
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations('pages.register');
-  const { register } = useAuth();
+  const { register, login } = useAuth();
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
 
   const source = searchParams.get('source');
 
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     name: '', email: '', password: '', confirmPassword: '',
-    type: '', phone: '', company: '', acceptTerms: false
+    type: '', phone: '', company: '', acceptTerms: false, website: ''
   });
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [captchaQuestion, setCaptchaQuestion] = useState('');
   const [captchaExpected, setCaptchaExpected] = useState(0);
+  const [captchaOk, setCaptchaOk] = useState(false);
+  // Le code est vérifié par /api/register, pas par le navigateur :
+  // `autoVerify={false}` évite de le consommer avant l'envoi du formulaire.
+  const [captcha, setCaptcha] = useState<{ id: string; value: string }>({ id: '', value: '' });
+  const [siteCaptcha, setSiteCaptcha] = useState(true);
+  const [formStartedAt] = useState(() => Date.now());
   const [partnerCode, setPartnerCode] = useState('');
   const [secretKey, setSecretKey] = useState('');
 
@@ -43,15 +55,20 @@ export default function RegisterPage() {
       setStep(2);
     }
     generateCaptcha();
+    try { setSiteCaptcha(loadAdminSettings().security.siteCaptcha); } catch { /* */ }
+    void fetch('/api/security/public', { cache: 'no-store' })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((settings) => { if (typeof settings?.siteCaptcha === 'boolean') setSiteCaptcha(settings.siteCaptcha); })
+      .catch(() => undefined);
   }, [source]);
 
-  const generateCaptcha = () => {
+  function generateCaptcha() {
     const num1 = Math.floor(Math.random() * 10) + 1;
     const num2 = Math.floor(Math.random() * 10) + 1;
     setCaptchaQuestion(`${num1} + ${num2} = ?`);
     setCaptchaExpected(num1 + num2);
     setCaptchaAnswer('');
-  };
+  }
 
   const handleTypeSelection = (type: string) => {
     setFormData((prev) => ({ ...prev, type }));
@@ -66,7 +83,7 @@ export default function RegisterPage() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -74,7 +91,9 @@ export default function RegisterPage() {
       setError(t('passwordMismatch'));
       return;
     }
-    if (parseInt(captchaAnswer) !== captchaExpected) {
+    if (siteCaptcha) {
+      if (!captchaOk) { setError(t('captchaError')); return; }
+    } else if (parseInt(captchaAnswer) !== captchaExpected) {
       setError(t('captchaError'));
       generateCaptcha();
       return;
@@ -85,13 +104,46 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      register(formData.email, formData.password, formData.type).then(() => {
-        setIsLoading(false);
-        router.push(`/${locale}/dashboard`);
-      });
-    }, 1000);
+    const created = await register({
+      name: formData.name,
+      email: formData.email,
+      password: formData.password,
+      type: formData.type as 'client' | 'partner' | 'candidate',
+      phone: formData.phone,
+      company: formData.company,
+      locale,
+      captchaId: siteCaptcha ? captcha.id : undefined,
+      captchaAnswer: siteCaptcha ? captcha.value : undefined,
+      formStartedAt,
+      website: formData.website,
+    });
+    if (!created) {
+      setIsLoading(false);
+      setError(t('registrationFailed'));
+      return;
+    }
+    if (created.requiresEmailVerification) {
+      try {
+        sessionStorage.setItem('sari_pending_verification_email', formData.email);
+        sessionStorage.setItem('sari_pending_verification_email_sent', String(created.emailSent !== false));
+      } catch { /* */ }
+      setIsLoading(false);
+      router.push(`/${locale}/confirm-email?sent=1`);
+      return;
+    }
+    const account = await login(formData.email, formData.password, locale);
+    setIsLoading(false);
+    router.push(account ? `/${locale}/dashboard` : `/${locale}/connexion?registered=1`);
   };
+
+  if (!visitorAccessEnabled) return (
+    <div className="pt-40 pb-24 min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#111111]">
+      <div className="max-w-lg mx-auto p-8 bg-white dark:bg-[#1a1a1a] rounded-xl shadow-xl text-center">
+        <h1 className="text-2xl font-bold mb-3">{t('registrationDisabled', { defaultMessage: 'La création de comptes visiteurs est temporairement désactivée.' })}</h1>
+        <Link href={`/${locale}`} className="text-sari-blue font-semibold underline">{t('backToSite', { defaultMessage: 'Retour au site' })}</Link>
+      </div>
+    </div>
+  );
 
   return (
     <div className="pt-40 pb-24 min-h-screen bg-gray-50 dark:bg-[#111111] page-enter">
@@ -126,16 +178,18 @@ export default function RegisterPage() {
                   ))}
                 </div>
                 <div className="mt-8 pt-6 border-t border-gray-200 dark:border-gray-800">
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    {t('alreadyHaveAccount')}
-                  </p>
-                  <Link
-                    href={`/${locale}/connexion${source ? `?source=${source}` : ''}`}
-                    className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
-                  >
-                    {t('login')}
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  {visibility['button.login'] !== false && <>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                      {t('alreadyHaveAccount')}
+                    </p>
+                    <Link
+                      href={`/${locale}/connexion${source ? `?source=${source}` : ''}`}
+                      className="text-sari-blue font-semibold hover:underline inline-flex items-center gap-2"
+                    >
+                      {t('login')}
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </>}
                 </div>
               </div>
             </div>
@@ -253,6 +307,11 @@ export default function RegisterPage() {
                       </div>
                     )}
                     <form onSubmit={handleSubmit} className="space-y-6">
+                      {/* Honeypot inaccessible aux personnes, mais visible aux remplisseurs automatiques. */}
+                      <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+                        <label htmlFor="registration-website">Website</label>
+                        <input id="registration-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={formData.website} onChange={(e) => setFormData({ ...formData, website: e.target.value })} />
+                      </div>
                       <div className="bg-sari-blue/5 border border-sari-blue/20 p-4 rounded-lg flex items-center gap-3">
                         {formData.type === 'candidate' ? <UserCheck className="w-6 h-6 text-sari-blue" /> :
                          formData.type === 'partner' ? <Handshake className="w-6 h-6 text-sari-blue" /> :
@@ -294,7 +353,7 @@ export default function RegisterPage() {
                       <div>
                         <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">{t('phone')}</label>
                         <input type="tel" value={formData.phone}
-                          onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                          onChange={(e) => setFormData({ ...formData, phone: maskPhone(e.target.value) })}
                           className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none rounded-lg"
                           placeholder="+213 21 23 45 67" />
                       </div>
@@ -303,7 +362,7 @@ export default function RegisterPage() {
                           <label className="block text-sm font-bold text-sari-dark dark:text-white mb-2">
                             {t('password')} <span className="text-red-500">*</span>
                           </label>
-                          <input type="password" required value={formData.password}
+                          <input type="password" required minLength={10} value={formData.password}
                             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none rounded-lg"
                             placeholder="••••••••" />
@@ -323,20 +382,24 @@ export default function RegisterPage() {
                           <ShieldCheck className="w-4 h-4 text-sari-blue" />
                           {t('captchaLabel')} <span className="text-red-500">*</span>
                         </label>
-                        <div className="flex items-center gap-4">
-                          <div className="flex-1 bg-white dark:bg-[#1a1a1a] border border-gray-300 dark:border-gray-700 px-4 py-3 text-center rounded-lg">
-                            <span className="text-xl font-bold text-sari-dark dark:text-white font-mono">{captchaQuestion}</span>
+                        {siteCaptcha ? (
+                          <ServerCaptcha onChange={setCaptchaOk} onCaptchaData={setCaptcha} autoVerify={false} locale={locale} />
+                        ) : (
+                          <div className="flex items-center gap-4">
+                            <div className="flex-1 bg-white dark:bg-[#1a1a1a] border border-gray-300 dark:border-gray-700 px-4 py-3 text-center rounded-lg">
+                              <span className="text-xl font-bold text-sari-dark dark:text-white font-mono">{captchaQuestion}</span>
+                            </div>
+                            <input type="number" value={captchaAnswer}
+                              onChange={(e) => setCaptchaAnswer(e.target.value)}
+                              placeholder="?"
+                              className="w-24 px-4 py-3 border-2 border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none text-center font-bold text-lg rounded-lg"
+                              required />
+                            <button type="button" onClick={generateCaptcha}
+                              className="p-3 bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors rounded-lg">
+                              <RefreshCw className="w-5 h-5 text-sari-dark dark:text-white" />
+                            </button>
                           </div>
-                          <input type="number" value={captchaAnswer}
-                            onChange={(e) => setCaptchaAnswer(e.target.value)}
-                            placeholder="?"
-                            className="w-24 px-4 py-3 border-2 border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none text-center font-bold text-lg rounded-lg"
-                            required />
-                          <button type="button" onClick={generateCaptcha}
-                            className="p-3 bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors rounded-lg">
-                            <RefreshCw className="w-5 h-5 text-sari-dark dark:text-white" />
-                          </button>
-                        </div>
+                        )}
                       </div>
                       <div className="flex items-start gap-2">
                         <input type="checkbox" id="acceptTerms" required

@@ -1,0 +1,11 @@
+{
+  "news": "authorId must be the numeric ID of an existing author. Import authors first; publicationDate must use ISO format.",
+  "events": "startDate and endDate accept ISO dates. agenda is a JSON array of objects with at least a title.",
+  "pages": "kind is required (legal, about, or generic). subtype selects the layout; slides and sections are JSON arrays.",
+  "careers": "objectifs, prerequis, workflow and benefits accept lists; applyAuth must be required, optional, or inherit.",
+  "authors": "isFallback accepts true/false. Only one fallback author is allowed per locale; legacyId can group translations.",
+  "testimonials": "rating is an integer from 1 to 5; name and text are required.",
+  "services": "features is a text list; faq is a JSON array of objects with q and a fields.",
+  "solutions": "productIds must contain IDs of existing products; faq is a JSON array of objects with q and a fields.",
+  "partners": "logo and website accept media URLs or paths; sortOrder is a non-negative integer."
+}

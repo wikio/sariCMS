@@ -1,0 +1,7 @@
+{
+  "admin": "Administrator",
+  "client": "Client",
+  "partner": "Partner",
+  "candidate": "Candidate",
+  "employee": "Employee"
+}

@@ -1,6 +1,8 @@
 import { BaseEntity } from '../../../common/crud/interfaces/repository.interface';
 
 export interface TestimonialEntity extends BaseEntity {
+  parentId?: number | null;
+  isDefault?: boolean;
   locale: string;
   name: string;
   role?: string | null;

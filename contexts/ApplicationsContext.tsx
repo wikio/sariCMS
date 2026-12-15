@@ -5,7 +5,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 
 export interface Application {
   id: number;
-  jobId: number;
+  jobId: number | string;
   title: string;
   image: string;
   location: string;
@@ -26,7 +26,7 @@ interface ApplicationsContextType {
   applicationsCount: number;
   addApplication: (appData: Omit<Application, 'id' | 'appliedAt' | 'status'>) => Application;
   removeApplication: (id: number) => void;
-  hasApplied: (jobId: number) => boolean;
+  hasApplied: (jobId: number | string) => boolean;
 }
 
 const ApplicationsContext = createContext<ApplicationsContextType | undefined>(undefined);
@@ -34,6 +34,8 @@ const ApplicationsContext = createContext<ApplicationsContextType | undefined>(u
 export function ApplicationsProvider({ children }: { children: ReactNode }) {
   const [applications, setApplications] = useState<Application[]>([]);
 
+  // Ne pas écrire la liste vide du premier rendu avant d’avoir relu le cache partagé.
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     const stored = localStorage.getItem('sari_applications');
     if (stored) {
@@ -43,11 +45,12 @@ export function ApplicationsProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem('sari_applications');
       }
     }
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('sari_applications', JSON.stringify(applications));
-  }, [applications]);
+    if (hydrated) localStorage.setItem('sari_applications', JSON.stringify(applications));
+  }, [applications, hydrated]);
 
   const addApplication = (appData: Omit<Application, 'id' | 'appliedAt' | 'status'>): Application => {
     const newApp: Application = {
@@ -64,8 +67,8 @@ export function ApplicationsProvider({ children }: { children: ReactNode }) {
     setApplications((prev) => prev.filter((a) => a.id !== id));
   };
 
-  const hasApplied = (jobId: number): boolean => {
-    return applications.some((a) => a.jobId === jobId);
+  const hasApplied = (jobId: number | string): boolean => {
+    return applications.some((a) => String(a.jobId) === String(jobId));
   };
 
   return (

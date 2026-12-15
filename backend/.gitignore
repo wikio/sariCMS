@@ -11,3 +11,9 @@ storage/cache/*
 .DS_Store
 prisma/*.db
 *.sqlite
+storage/mail/*
+!storage/mail/.gitkeep
+# Profil IA privé du serveur (clé du fournisseur)
+storage/private/
+# Manifest de renumérotation généré pour une base précise (contient le mapping réel).
+storage/content-id-map-*.json

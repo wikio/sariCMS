@@ -5,35 +5,47 @@ import { useState, useEffect } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { 
-  Phone, Mail, MapPin, Clock, CheckCircle, Lock, 
-  RefreshCw, Send, Loader, Shield, Users
+  Phone, Mail, MapPin, Clock, CheckCircle, 
+  Send, Loader, Shield, Users
 } from 'lucide-react';
 import { getConfig, getMenu } from '@/lib/data';
+import { frontToken } from '@/contexts/AuthContext';
+import { subjectLabels } from '@/lib/contact-subjects';
+import { isSubject, SUBJECTS } from '@/backend/src/modules/contact/contact-contract';
 import type { Config, Menu } from '@/types';
 import SocialLinks from '@/components/shared/SocialLinks';
+import ServerCaptcha from '@/components/ServerCaptcha';
+import PageVisibilityGuard from '@/components/shared/PageVisibilityGuard';
+import { maskPhone } from '@/lib/masks';
+import { useVisibility } from '@/lib/site-visibility';
 
 export default function ContactPage() {
+  const visibility = useVisibility();
+  const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
   const [config, setConfig] = useState<Config | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
-  const [formData, setFormData] = useState({
-    subject: 'devis',
-    name: '',
-    email: '',
-    phone: '',
-    company: '',
-    message: '',
-    newsletter: false,
-    acceptTerms: false
+  const [formData, setFormData] = useState(() => {
+    // La page de connexion peut présélectionner « client ». Le formulaire ne s'affiche qu'après le chargement des coordonnées.
+    const wanted = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('subject');
+    return {
+      subject: isSubject(wanted) ? wanted : 'devis',
+      name: '',
+      email: '',
+      phone: '',
+      company: '',
+      message: '',
+      newsletter: false,
+      acceptTerms: false
+    };
   });
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  // États CAPTCHA
-  const [captchaAnswer, setCaptchaAnswer] = useState('');
-  const [captchaQuestion, setCaptchaQuestion] = useState('');
-  const [captchaExpected, setCaptchaExpected] = useState(0);
-  const [captchaAttempts, setCaptchaAttempts] = useState(0);
-  const [captchaBlocked, setCaptchaBlocked] = useState(false);
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const [captchaOk, setCaptchaOk] = useState(false);
+  // Le captcha est vérifié par /api/contact, pas par le navigateur : `autoVerify`
+  // est désactivé pour que le code ne soit pas consommé avant l'envoi du formulaire.
+  const [captcha, setCaptcha] = useState<{ id: string; value: string }>({ id: '', value: '' });
+  const [formError, setFormError] = useState<{ code: string; message: string } | null>(null);
 
   const locale = useLocale();
   const t = useTranslations('pages.contact');
@@ -50,80 +62,73 @@ export default function ContactPage() {
     loadData();
   }, [locale]);
 
-  // Génération du CAPTCHA mathématique
-  const generateCaptcha = () => {
-    const num1 = Math.floor(Math.random() * 10) + 1;
-    const num2 = Math.floor(Math.random() * 10) + 1;
-    const operators = ['+', '-'];
-    const operator = operators[Math.floor(Math.random() * operators.length)];
-    let question, expected;
-    
-    if (operator === '+') {
-      question = `${num1} + ${num2} = ?`;
-      expected = num1 + num2;
-    } else {
-      const max = Math.max(num1, num2);
-      const min = Math.min(num1, num2);
-      question = `${max} - ${min} = ?`;
-      expected = max - min;
-    }
-    
-    setCaptchaQuestion(question);
-    setCaptchaExpected(expected);
-    setCaptchaAnswer('');
-  };
-
-  useEffect(() => {
-    generateCaptcha();
-  }, []);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (captchaBlocked) return;
-    
-    if (parseInt(captchaAnswer) !== captchaExpected) {
-      setCaptchaAttempts(prev => prev + 1);
-      if (captchaAttempts >= 4) {
-        setCaptchaBlocked(true);
-        setTimeout(() => {
-          setCaptchaBlocked(false);
-          setCaptchaAttempts(0);
-          generateCaptcha();
-        }, 300000); // 5 minutes
-      } else {
-        generateCaptcha();
-      }
+
+    setFormError(null);
+    if (captcha.value.trim().length < 5) {
+      setFormError({ code: 'captcha', message: t('captchaError') });
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      console.log('Message envoyé:', formData);
+    const token = frontToken();
+    const website = new FormData(e.currentTarget as HTMLFormElement).get('website');
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+      body: JSON.stringify({
+        website,
+        newsletter: formData.newsletter,
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        company: formData.company,
+        subject: formData.subject,
+        message: formData.message,
+        locale,
+        captchaId: captcha.id,
+        captchaAnswer: captcha.value,
+      }),
+    }).catch(() => null);
+    const json = (await res?.json().catch(() => null)) as { ok?: boolean; code?: string } | null;
+
+    if (!res?.ok || json?.ok !== true) {
+      // Le formulaire est conservé : le visiteur ne retape pas son message.
       setIsSubmitting(false);
-      setSubmitted(true);
-      setFormData({
-        subject: 'devis',
-        name: '',
-        email: '',
-        phone: '',
-        company: '',
-        message: '',
-        newsletter: false,
-        acceptTerms: false
-      });
-      setCaptchaAnswer('');
-      setCaptchaAttempts(0);
-      generateCaptcha();
-      setTimeout(() => setSubmitted(false), 5000);
-    }, 1500);
+      setCaptcha({ id: '', value: '' });
+      setCaptchaOk(false);
+      setCaptchaRound((n) => n + 1);
+      const code = json?.code === 'captcha' ? 'captcha' : json?.code === 'fields' ? 'fields' : json?.code === 'rate' ? 'rate' : 'unavailable';
+      const messageKey = code === 'captcha' ? 'captchaError' : code === 'fields' ? 'fieldsError' : code === 'rate' ? 'captchaBlocked' : 'unavailable';
+      setFormError({ code, message: t(messageKey) });
+      return;
+    }
+
+    setIsSubmitting(false);
+    setSubmitted(true);
+    setCaptchaRound((n) => n + 1);
+    setFormData({
+      subject: 'devis',
+      name: '',
+      email: '',
+      phone: '',
+      company: '',
+      message: '',
+      newsletter: false,
+      acceptTerms: false
+    });
+    setCaptchaOk(false);
+    setCaptcha({ id: '', value: '' });
+    setTimeout(() => setSubmitted(false), 5000);
   };
 
   if (!config || !menu) {
-    return <div className="min-h-screen flex items-center justify-center">Chargement...</div>;
+    return <div className="min-h-screen flex items-center justify-center">{t("loading", { defaultMessage: "Chargement..." })}</div>;
   }
 
   return (
+    <PageVisibilityGuard visibilityKey="module.contact">
     <div className="pt-32 pb-24 min-h-screen page-enter">
       {/* Header parallaxe */}
       <div
@@ -315,16 +320,20 @@ export default function ContactPage() {
                 </div>
               )}
 
-              {/* Message de blocage CAPTCHA */}
-              {captchaBlocked && (
-                <div className="bg-red-50 dark:bg-red-900/20 border-2 border-red-500 p-6 mb-8 flex items-start gap-4 animate-fade-in-up">
+              {/* Échec d'envoi — captcha refusé par le serveur, champ manquant,
+                  ou backend indisponible. Le formulaire est conservé tel quel. */}
+              {formError && (
+                <div className="bg-red-50 dark:bg-red-900/20 border-2 border-red-500 p-6 mb-8 flex items-start gap-4 animate-fade-in-up" role="alert">
                   <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
-                    <Lock className="w-6 h-6 text-red-500" />
+                    <Send className="w-6 h-6 text-red-500" />
                   </div>
                   <div>
                     <h3 className="font-bold text-red-700 dark:text-red-400 text-lg">
-                      {t('captchaBlocked')}
+                      {t(formError.code === 'rate' ? 'captchaBlocked' : 'errorTitle')}
                     </h3>
+                    {formError.message !== t(formError.code === 'rate' ? 'captchaBlocked' : 'errorTitle') && (
+                      <p className="text-gray-600 dark:text-gray-400 mt-1">{formError.message}</p>
+                    )}
                   </div>
                 </div>
               )}
@@ -336,28 +345,38 @@ export default function ContactPage() {
                     {t('subjectLabel')} <span className="text-red-500">*</span>
                   </label>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {[
-                      { value: 'devis', label: t('subjectQuote'), icon: 'file-text' },
-                      { value: 'technique', label: t('subjectTechnical'), icon: 'wrench' },
-                      { value: 'commercial', label: t('subjectCommercial'), icon: 'shopping-cart' },
-                      { value: 'rh', label: t('subjectHR'), icon: 'users' },
-                      { value: 'partenaire', label: t('subjectPartner'), icon: 'handshake' },
-                      { value: 'client', label: t('subjectClient'), icon: 'user' }
-                    ].map((option) => (
+                    {SUBJECTS.map((subject) => (
                       <button
-                        key={option.value}
+                        key={subject}
                         type="button"
-                        onClick={() => setFormData({...formData, subject: option.value})}
+                        onClick={() => setFormData({...formData, subject})}
                         className={`p-4 border-2 text-left transition-all ${
-                          formData.subject === option.value
+                          formData.subject === subject
                             ? 'border-sari-blue bg-sari-blue/5 text-sari-blue'
                             : 'border-gray-200 dark:border-gray-700 hover:border-sari-blue/50'
                         }`}
                       >
-                        <div className="text-sm font-semibold">{option.label}</div>
+                        <div className="text-sm font-semibold">{t(subjectLabels[subject])}</div>
                       </button>
                     ))}
                   </div>
+
+                  {/* CTA dashboard pour une demande de devis détaillée */}
+                  {formData.subject === 'devis' && visitorAccessEnabled && (visibility['button.login'] !== false || visibility['button.register'] !== false) && (
+                    <div className="mt-3 bg-sari-blue/5 border border-sari-blue/30 rounded-lg p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {t('quoteCtaText', { defaultMessage: 'Pour une demande de devis plus détaillée (plusieurs produits, suivi de votre demande), créez un compte client et connectez-vous à votre dashboard.' })}
+                      </p>
+                      <div className="flex gap-2 shrink-0">
+                        {visibility['button.login'] !== false && <Link href={`/${locale}/connexion?source=produit`} className="btn-primary text-white px-4 py-2 text-sm font-semibold rounded-lg whitespace-nowrap">
+                          {t('quoteCtaLogin', { defaultMessage: 'Se connecter' })}
+                        </Link>}
+                        {visibility['button.register'] !== false && <Link href={`/${locale}/inscription?source=produit`} className="border border-sari-blue text-sari-blue px-4 py-2 text-sm font-semibold rounded-lg whitespace-nowrap">
+                          {t('quoteCtaRegister', { defaultMessage: 'Créer un compte' })}
+                        </Link>}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Nom et Email */}
@@ -369,6 +388,7 @@ export default function ContactPage() {
                     <input
                       type="text"
                       required
+                      minLength={2} maxLength={120}
                       value={formData.name}
                       onChange={(e) => setFormData({...formData, name: e.target.value})}
                       className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none"
@@ -399,7 +419,7 @@ export default function ContactPage() {
                     <input
                       type="tel"
                       value={formData.phone}
-                      onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                      onChange={(e) => setFormData({...formData, phone: maskPhone(e.target.value)})}
                       className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none"
                       placeholder="+33 1 23 45 67 89"
                     />
@@ -410,6 +430,7 @@ export default function ContactPage() {
                     </label>
                     <input
                       type="text"
+                      maxLength={160}
                       value={formData.company}
                       onChange={(e) => setFormData({...formData, company: e.target.value})}
                       className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none"
@@ -424,6 +445,7 @@ export default function ContactPage() {
                     {t('message')} <span className="text-red-500">*</span>
                   </label>
                   <textarea
+                    minLength={10} maxLength={4000}
                     required
                     rows={6}
                     value={formData.message}
@@ -432,6 +454,9 @@ export default function ContactPage() {
                     placeholder={t('messagePlaceholder')}
                   ></textarea>
                 </div>
+
+                <p className="text-sm text-gray-600 dark:text-gray-400">{t('triageNotice')}</p>
+                <input type="text" name="website" aria-hidden="true" tabIndex={-1} autoComplete="off" className="hidden" />
 
                 {/* Newsletter */}
                 <div className="flex items-start gap-3">
@@ -459,7 +484,7 @@ export default function ContactPage() {
                   />
                   <label htmlFor="acceptTerms" className="text-sm text-gray-600 dark:text-gray-400">
                     {t('acceptTerms')}{' '}
-                    <Link href={`/${locale}/confidentialite`} className="text-sari-blue hover:underline">
+                    <Link href={`/${locale}/legal/privacy`} className="text-sari-blue hover:underline">
                       {t('privacyPolicy')}
                     </Link>{' '}
                     <span className="text-red-500">*</span>
@@ -472,31 +497,7 @@ export default function ContactPage() {
                     <Shield className="w-4 h-4 text-sari-blue" />
                     {t('captchaLabel')} <span className="text-red-500">*</span>
                   </label>
-                  <div className="flex items-center gap-4">
-                    <div className="flex-1 bg-white dark:bg-[#1a1a1a] border border-gray-300 dark:border-gray-700 px-4 py-3 text-center">
-                      <span className="text-xl font-bold text-sari-dark dark:text-white font-mono">
-                        {captchaQuestion}
-                      </span>
-                    </div>
-                    <input
-                      type="number"
-                      value={captchaAnswer}
-                      onChange={(e) => setCaptchaAnswer(e.target.value)}
-                      placeholder="?"
-                      disabled={captchaBlocked}
-                      className="w-24 px-4 py-3 border-2 border-gray-300 dark:border-gray-700 dark:bg-[#111111] dark:text-white focus:border-sari-blue outline-none transition-colors text-center font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={generateCaptcha}
-                      disabled={captchaBlocked}
-                      className="p-3 bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      title={t('newCaptcha')}
-                    >
-                      <RefreshCw className="w-5 h-5 text-sari-dark dark:text-white" />
-                    </button>
-                  </div>
+                  <ServerCaptcha key={captchaRound} onChange={setCaptchaOk} onCaptchaData={setCaptcha} autoVerify={false} locale={locale} />
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
                     {t('captchaHelp')}
                   </p>
@@ -505,7 +506,7 @@ export default function ContactPage() {
                 {/* Bouton submit */}
                 <button
                   type="submit"
-                  disabled={isSubmitting || captchaBlocked}
+                  disabled={isSubmitting || !captchaOk}
                   className="w-full btn-primary text-white py-4 font-semibold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
@@ -563,5 +564,6 @@ export default function ContactPage() {
         </div>
       </div>
     </div>
+    </PageVisibilityGuard>
   );
 }

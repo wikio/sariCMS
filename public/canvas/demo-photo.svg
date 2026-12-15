@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="Exemple de photo à remplacer">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#169EC9"/><stop offset="1" stop-color="#0B6470"/></linearGradient></defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <circle cx="500" cy="82" r="43" fill="#C6DA34"/>
+  <path d="M0 270 150 125l115 125 95-102 280 212H0Z" fill="#155E75"/>
+  <path d="m0 300 170-100 130 88 122-92 218 124v40H0Z" fill="#0B1220" fill-opacity=".72"/>
+  <rect x="24" y="24" width="220" height="42" rx="21" fill="#0B1220" fill-opacity=".7"/>
+  <text x="44" y="52" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#fff">IMAGE EXEMPLE</text>
+  <text x="32" y="332" font-family="Arial,sans-serif" font-size="15" fill="#fff">Sélectionnez ce calque pour remplacer la photo</text>
+</svg>
