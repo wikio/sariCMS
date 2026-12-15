@@ -43,6 +43,7 @@
       "builder": "Builder",
       "profile": "Profile",
       "pilotageSection": "Dashboard",
+      "helpGuide": "Administration guide",
       "stats": "Statistics",
       "logs": "Logs",
       "shop": "Shop",

@@ -13,7 +13,7 @@ import {
   Users, UserCog, FileCheck, Sliders, ExternalLink, LogOut,
   Shield, Search, ChevronDown, ChevronLeft, Palette, BarChart3, ScrollText,
   Tags, UserPlus, UserRound, MessageSquareText, Eye,
-  LayoutTemplate, MailPlus, Mail, FileUp, Download, Database,
+  LayoutTemplate, MailPlus, Mail, FileUp, Download, Database, HelpCircle,
 } from 'lucide-react';
 
 import { useAdminBrand } from '@/components/admin/BrandContext';
@@ -149,6 +149,7 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
   const isSuperAdmin = user?.type === 'admin' && (user.role === 'super-admin' || user.permissions?.includes('*'));
   const menu: Item[] = useMemo(() => [
     { type: 'divider', label: t('menu.pilotageSection') },
+    { id: 'admin-guide', icon: HelpCircle, label: t('menu.helpGuide'), href: `/${locale}/admin/guide` },
     { id: 'dashboard', icon: LayoutDashboard, label: t('menu.dashboard'), href: `/${locale}/admin/dashboard` },
     { id: 'stats', icon: BarChart3, label: t('menu.stats'), href: `/${locale}/admin/stats` },
     { id: 'logs', icon: ScrollText, label: t('menu.logs'), href: `/${locale}/admin/logs` },
