@@ -5,7 +5,7 @@ import { locales } from '@/lib/i18n';
 import { externalLinkAttrs, menuHref } from '@/lib/link-kind.mjs';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Mail, Phone, MapPin, Compass, Shield, Send, Heart, Clock3 } from 'lucide-react';
+import { Mail, Phone, MapPin, Compass, Shield, Send, Heart, Clock3, BookOpen } from 'lucide-react';
 import type { Config, Menu as MenuType } from '@/types';
 import { useVisibility } from '@/lib/site-visibility';
 
@@ -28,6 +28,7 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
   const t = useTranslations('components.layout.Footer');
   const tNav = useTranslations('common.nav');
   const tLegal = useTranslations('pages.legal');
+  const guideLabel = ({ fr: 'Guide d’utilisation', en: 'User guide', ar: 'دليل الاستخدام' } as const)[locale as 'fr' | 'en' | 'ar'] || 'User guide';
 
   const visibility = useVisibility();
 
@@ -267,6 +268,10 @@ export default function Footer({ config, menu }: { config: Config; menu: MenuTyp
             >
               <Send className="w-4 h-4" />
               {t('contactUs')}
+            </Link>
+            <Link href={`/${locale}/guide`} className="mt-3 flex w-fit items-center gap-2 text-sm text-gray-300 transition-colors hover:text-sari-lime focus:outline-none focus:ring-2 focus:ring-sari-lime/60">
+              <BookOpen className="h-4 w-4 text-sari-blue" />
+              {guideLabel}
             </Link>
           </div>
         </div>

@@ -701,3 +701,26 @@
     background: rgb(96 165 250);
   }
 }
+
+/* Public help guide: calm entrance and smooth in-page navigation. */
+.guide-page {
+  scroll-behavior: smooth;
+}
+
+.guide-reveal {
+  animation: guideRise 560ms cubic-bezier(.2,.75,.25,1) both;
+}
+
+.guide-delay-1 {
+  animation-delay: 90ms;
+}
+
+@keyframes guideRise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-page { scroll-behavior: auto; }
+  .guide-reveal { animation: none; }
+}
