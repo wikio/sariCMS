@@ -27,6 +27,8 @@
   "date_livraison": "تاريخ التسليم",
   "date_reapprovisionnement": "تاريخ إعادة التزويد",
   "date_expiration": "تاريخ انتهاء الصلاحية",
+  "duree_validite_heures": "مدة صلاحية الرابط (بالساعات)",
+  "lien_confirmation": "رابط تأكيد الحساب",
   "lien_document": "رابط المستند",
   "lien_espace_client": "رابط حساب العميل",
   "lien_desinscription": "رابط إلغاء الاشتراك",

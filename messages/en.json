@@ -4328,6 +4328,8 @@
       "date_livraison": "Delivery date",
       "date_reapprovisionnement": "Restocking date",
       "date_expiration": "Expiration date",
+      "duree_validite_heures": "Link validity (hours)",
+      "lien_confirmation": "Account confirmation link",
       "lien_document": "Document link",
       "lien_espace_client": "Customer account link",
       "lien_desinscription": "Unsubscribe link",
