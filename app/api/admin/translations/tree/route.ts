@@ -1,9 +1,10 @@
 // app/api/admin/translations/tree/route.ts
+import { storageDir } from '@/lib/storage-paths';
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 
-const TRANSLATIONS_DIR = path.join(process.cwd(), 'translate');
+const TRANSLATIONS_DIR = storageDir('translate');
 
 interface TreeNode {
   id: string;

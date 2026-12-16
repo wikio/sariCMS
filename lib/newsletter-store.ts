@@ -10,6 +10,7 @@
  * désinscrire ne détruit pas l'historique (date de retrait, origine), et la
  * réinscription remet la fiche à jour au lieu de créer un doublon.
  */
+import { storageFile } from './storage-paths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
@@ -45,7 +46,7 @@ interface Store {
   rows: SubscriberRow[];
 }
 
-const FILE = path.join(process.cwd(), 'data', 'newsletter.json');
+const FILE = storageFile('data', 'newsletter.json');
 
 export function normalizeEmail(email: string): string {
   return String(email || '').trim().toLowerCase();

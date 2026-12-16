@@ -12,6 +12,7 @@
  *   pour mesurer les vraies statistiques d'utilisation de la GED (fichiers utilisés
  *   vs orphelins, nombre de références, top fichiers).
  */
+import { storageDir, storageFile } from './storage-paths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { cmsFetch, cmsPagedList, unwrapList } from './cms';
@@ -25,7 +26,6 @@ import {
   type AnalyticsLocaleFilter,
   type AnalyticsRange,
   type AnalyticsSnapshot,
-  type AnalyticsSource,
   type DashboardPrefs,
   type NamedCount,
   type StaffMemberStats,
@@ -160,7 +160,8 @@ function pct(part: number, total: number): number {
 
 async function readLocalJsonArray(relPath: string): Promise<Record<string, unknown>[]> {
   try {
-    const raw = await fs.readFile(path.join(process.cwd(), relPath), 'utf8');
+    const target = relPath.startsWith(`data${path.sep}`) ? path.join(storageDir('data'), relPath.slice(5)) : path.join(process.cwd(), relPath);
+    const raw = await fs.readFile(target, 'utf8');
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
   } catch {
@@ -196,7 +197,7 @@ async function tryCmsList<T = Record<string, unknown>>(
 }
 
 async function readLocalAuditLogs(maxEntries = 300): Promise<Array<Record<string, unknown>>> {
-  const dir = path.join(process.cwd(), 'logs', 'audit');
+  const dir = path.join(storageDir('logs'), 'audit');
   try {
     const files = (await fs.readdir(dir))
       .filter((f) => f.endsWith('.jsonl') || f.endsWith('.log'))
@@ -1230,7 +1231,7 @@ export async function buildAnalyticsSnapshot(
 // =========================================================================
 
 function prefsFile(): string {
-  return process.env.ANALYTICS_PREFS_FILE || path.join(process.cwd(), 'data', 'analytics-prefs.json');
+  return process.env.ANALYTICS_PREFS_FILE || storageFile('data', 'analytics-prefs.json');
 }
 
 let prefQueue: Promise<unknown> = Promise.resolve();

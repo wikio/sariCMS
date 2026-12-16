@@ -12,6 +12,7 @@
  *   `clientLinkedAt`), appliquée à toutes les candidatures partageant cet e-mail.
  * - Suppression douce (corbeille) et purge définitive.
  */
+import { storageFile } from './storage-paths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
@@ -72,7 +73,7 @@ interface Store {
 }
 
 function storeFile(): string {
-  return process.env.EVENT_REGISTRATIONS_FILE || path.join(process.cwd(), 'data', 'event-registrations.json');
+  return process.env.EVENT_REGISTRATIONS_FILE || storageFile('data', 'event-registrations.json');
 }
 
 export function normalizeEmail(email: string): string {

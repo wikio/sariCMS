@@ -8,7 +8,7 @@ import { bufferFromDataUrl, extensionFromDataUrl } from '@/lib/ged/http';
 import { gedStore } from '@/lib/ged/store.mjs';
 import { validateUpload, sanitizeFileName, sanitizeSvgBuffer, ALLOWED_MIME_TYPES } from '@/lib/upload-validation';
 
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
+const UPLOAD_DIR = gedStore.uploadRoot;
 const MAX_UPLOAD_SIZE = 50 * 1024 * 1024; // 50MB
 
 /** Une ligne de la liste : le fichier, plus ce que la fiche GED sait de lui. */

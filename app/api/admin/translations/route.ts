@@ -1,4 +1,5 @@
 // app/api/admin/translations/route.ts
+import { storageDir } from '@/lib/storage-paths';
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -9,7 +10,7 @@ import {
   saveAtelierFile,
 } from '@/lib/translate-store';
 
-const TRANSLATIONS_DIR = path.join(process.cwd(), 'translate');
+const TRANSLATIONS_DIR = storageDir('translate');
 const ALLOWED_LOCALES = ['fr', 'en', 'ar'];
 
 // ✅ Sécuriser le chemin pour empêcher le directory traversal

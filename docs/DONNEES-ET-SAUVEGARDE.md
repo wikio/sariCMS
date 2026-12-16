@@ -1,7 +1,9 @@
 # Données et sauvegarde — où vit chaque information
 
 Document d'exploitation : ce qui est en base MySQL, ce qui est sur fichier, ce
-qui n'est que dans le navigateur, et quoi emporter dans une sauvegarde.
+qui n'est que dans le navigateur, et quoi emporter dans une sauvegarde. Pour les
+montages persistants Coolify/Nginx et les variables runtime, voir
+[Stockage persistant](STOCKAGE-PERSISTANT.md).
 
 Tout ce qui suit a été relevé dans le code, pas déduit. Les chemins et les noms
 de tables sont ceux du dépôt au moment de la rédaction.

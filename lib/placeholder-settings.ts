@@ -4,6 +4,7 @@
  * Stocké dans `data/placeholder-settings.json` (écriture atomique + file d'exclusion).
  * Aucun schéma SQL à migrer ; surchargeable via `PLACEHOLDER_SETTINGS_FILE` pour les tests.
  */
+import { storageFile } from './storage-paths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import {
@@ -13,7 +14,7 @@ import {
 } from './placeholder-engine';
 
 function settingsFile(): string {
-  return process.env.PLACEHOLDER_SETTINGS_FILE || path.join(process.cwd(), 'data', 'placeholder-settings.json');
+  return process.env.PLACEHOLDER_SETTINGS_FILE || storageFile('data', 'placeholder-settings.json');
 }
 
 let writeQueue: Promise<unknown> = Promise.resolve();

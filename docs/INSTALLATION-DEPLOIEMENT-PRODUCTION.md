@@ -12,6 +12,8 @@ Ce n’est **pas une exportation statique** : les sessions, le proxy, les routes
 
 > **Périmètre d’ouverture :** le modèle Nginx ci-dessous publie le catalogue et le back-office, **pas le tunnel commercial public**. La confirmation du navigateur, le rapprochement en base et l’encaissement sont trois choses distinctes. Les anciennes routes commandes/devis ne garantissent pas toutes une autorisation par propriétaire. Les tester avec des données fictives en préproduction privée ; voir les critères d’ouverture au §8.
 
+> **Volumes persistants :** les variables et procédures de montage Coolify/Nginx, migration et sauvegarde des fichiers modifiables sont détaillées dans [Stockage persistant](STOCKAGE-PERSISTANT.md). Ce guide complète la procédure de déploiement ci-dessous.
+
 | Votre situation | Point de départ |
 |---|---|
 | Je découvre le projet sans base SQL | §1, dans un répertoire local jetable |

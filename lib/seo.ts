@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import { storageFile } from './storage-paths';
 import path from 'path';
 
 export interface SeoLocale {
@@ -33,7 +34,7 @@ export const DEFAULT_SEO: SeoLocale = {
   favicon: '/logo.png',
 };
 
-const FILE = path.join(process.cwd(), 'data', 'seo.json');
+const FILE = storageFile('data', 'seo.json');
 
 export async function readSeoStore(): Promise<SeoStore> {
   try {

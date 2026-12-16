@@ -7,6 +7,7 @@
  * configuration est lue dans `data/{langue}/home.json` et enregistrée dans ce
  * même fichier (mode démon / hébergement sans base).
  */
+import { storageDir } from '@/lib/storage-paths';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { CmsError, cmsFetch, cmsPagedList } from '@/lib/cms';
@@ -33,7 +34,7 @@ import {
  */
 export type { HomeOption, HomeOptionResource };
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = storageDir('data');
 
 /**
  * La reprise du contenu du site (slider, catalogue, chiffres, libellés des

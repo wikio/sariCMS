@@ -1,10 +1,23 @@
 // app/api/admin/taxonomies/translations/route.ts
+import { storageDir } from '@/lib/storage-paths';
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
 
-const MESSAGES_DIR = path.join(process.cwd(), 'messages');
+const MESSAGES_DIR = storageDir('messages');
 const ALLOWED_LOCALES = ['fr', 'en', 'ar'];
+
+type JsonObject = Record<string, unknown>;
+function asObject(value: unknown): JsonObject {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonObject : {};
+}
+function setOptionTranslation(data: JsonObject, key: string, translation: unknown) {
+  const admin = asObject(data.admin);
+  const editor = asObject(admin.editor);
+  editor[key] = translation;
+  admin.editor = editor;
+  data.admin = admin;
+}
 
 /**
  * PUT: Mettre à jour une traduction option_{value} dans messages/{locale}.json
@@ -39,11 +52,11 @@ export async function PUT(request: NextRequest) {
     const filePath = path.join(MESSAGES_DIR, `${locale}.json`);
     
     // Lire le fichier
-    let data: any;
+    let data: JsonObject;
     try {
       const content = await fs.readFile(filePath, 'utf-8');
-      data = JSON.parse(content);
-    } catch (error) {
+      data = asObject(JSON.parse(content));
+    } catch {
       return NextResponse.json(
         { error: 'Fichier de traduction non trouvé', locale },
         { status: 404 }
@@ -54,10 +67,7 @@ export async function PUT(request: NextRequest) {
     const optionKey = `option_${value}`;
     
     // S'assurer que la structure admin.editor existe
-    if (!data.admin) data.admin = {};
-    if (!data.admin.editor) data.admin.editor = {};
-    
-    data.admin.editor[optionKey] = translation;
+    setOptionTranslation(data, optionKey, translation);
 
     // Écrire le fichier
     await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8');
@@ -103,8 +113,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const results: any[] = [];
-    const errors: any[] = [];
+    const results: Array<{ locale: string; key: string; translation: string }> = [];
+    const errors: Array<{ locale: string; error: string }> = [];
 
     // Mettre à jour chaque locale
     for (const [locale, translation] of Object.entries(translations)) {
@@ -123,14 +133,11 @@ export async function POST(request: NextRequest) {
         
         // Lire le fichier
         const content = await fs.readFile(filePath, 'utf-8');
-        const data = JSON.parse(content);
+        const data = asObject(JSON.parse(content));
 
         // Mettre à jour la clé
         const optionKey = `option_${value}`;
-        if (!data.admin) data.admin = {};
-        if (!data.admin.editor) data.admin.editor = {};
-        
-        data.admin.editor[optionKey] = translation;
+        setOptionTranslation(data, optionKey, translation);
 
         // Écrire le fichier
         await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8');

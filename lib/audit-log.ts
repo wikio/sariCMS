@@ -9,7 +9,7 @@
  *
  * Utilise import dynamique pour fs/promises et path (compatible Edge si importé mais non utilisé).
  */
-import type { AuditEventType, AuditEvent } from './audit-types';
+import type { AuditEvent } from './audit-types';
 import { NextRequest } from 'next/server';
 
 // Détecter si on est en Edge Runtime
@@ -22,7 +22,7 @@ async function getFs() {
   if (isEdgeRuntime) return null;
   const fs = await import('fs/promises');
   const path = await import('path');
-  LOG_DIR = path.join(process.cwd(), 'logs', 'audit');
+  LOG_DIR = path.join((await import('./storage-paths')).storageDir('logs'), 'audit');
   LOG_FILE = path.join(LOG_DIR, `audit-${new Date().toISOString().slice(0, 10)}.log.jsonl`);
   return { fs, path };
 }
