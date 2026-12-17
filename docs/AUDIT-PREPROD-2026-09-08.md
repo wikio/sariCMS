@@ -1026,7 +1026,7 @@ Côté base : aucune migration initiale, sept `ALTER` orphelins, DDL réel dans 
 19. Migration Prisma initiale, une seule source de vérité pour le DDL.
 20. Index composés `(locale, status, deletedAt, date)` sur les modèles de contenu ; suppression des `@@index([deletedAt])` inutiles ; `EXPLAIN` sur les cinq requêtes publiques les plus fréquentes.
 21. Suite e2e contre MySQL de conteneur en CI — aujourd'hui **0 test** ne touche une vraie base, et la production sera MySQL.
-22. Externalisation des téléversements et des données modifiables hors du répertoire de déploiement (objet/S3 compatible ou volume monté) : sans cela, toute modification du back-office est perdue au redéploiement.
+22. Externalisation des téléversements et des données modifiables hors du répertoire de déploiement (objet/S3 compatible ou volume monté) : sans cela, toute modification du back-office est perdue au redéploiement. — *Traité pour les volumes montés : voir [Stockage persistant](STOCKAGE-PERSISTANT.md) (`lib/storage-paths.mjs`, `backend/src/common/storage-paths.ts`) ; l’adaptateur S3 natif reste ouvert.*
 23. Décision d'architecture sur le pilote : le double régime d'identifiants (entiers / UUID) avec `as unknown as number` est une dette qui se paiera à chaque nouvel appelant.
 24. Couverture de test : viser 70 % sur `auth`, `permissions.guard`, `base-crud` et les endpoints publics, qui concentrent le risque et totalisent aujourd'hui 0 test.
 

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createTransport, Transporter } from 'nodemailer';
+import { backendStoragePath } from '../../common/storage-paths';
 import { SaveSmtpDto } from './dto/smtp.dto';
 
 export interface MailPayload {
@@ -89,7 +90,7 @@ export class MailService {
   private tmpSeq = 0;
 
   constructor(private readonly config: ConfigService) {
-    const jsonPath = config.get<string>('JSON_STORE_PATH') || './storage/json';
+    const jsonPath = backendStoragePath('json', (key) => config.get<string>(key)) || './storage/json';
     // Les emails « envoyés » hors SMTP sont journalisés dans un fichier dédié,
     // et les réglages saisis depuis l'écran vivent à côté.
     const mailDir = path.resolve(path.dirname(jsonPath), 'mail');

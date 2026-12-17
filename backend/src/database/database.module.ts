@@ -1,5 +1,6 @@
 import { Global, Logger, Module, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { backendStoragePath } from '../common/storage-paths';
 import mongoose from 'mongoose';
 import {
   APPLICATION_REPOSITORY,
@@ -132,7 +133,7 @@ const repositoryProviders = Object.entries(TOKEN_BY_COLLECTION).map(([collection
     {
       provide: JsonStore,
       useFactory: (config: ConfigService) =>
-        new JsonStore(config.get<string>('JSON_STORE_PATH') || './storage/json'),
+        new JsonStore(backendStoragePath('json', (key) => config.get<string>(key)) || './storage/json'),
       inject: [ConfigService],
     },
     {

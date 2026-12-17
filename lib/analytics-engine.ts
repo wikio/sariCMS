@@ -18,6 +18,7 @@ import { cmsFetch, cmsPagedList, unwrapList } from './cms';
 import { listRegistrations, type EventRegistration } from './event-registrations';
 import { readStore as readLocalNewsletter } from './newsletter-store';
 import { gedStore } from './ged/store.mjs';
+import { storageDir, storageFile } from './storage-paths.mjs';
 import {
   DEFAULT_DASHBOARD_PREFS,
   type AnalyticsFilters,
@@ -160,7 +161,10 @@ function pct(part: number, total: number): number {
 
 async function readLocalJsonArray(relPath: string): Promise<Record<string, unknown>[]> {
   try {
-    const raw = await fs.readFile(path.join(process.cwd(), relPath), 'utf8');
+    // Un chemin absolu (zone de stockage résolue par `storageFile`) est pris tel quel ;
+    // un chemin relatif reste relatif au répertoire de travail (comportement historique).
+    const target = path.isAbsolute(relPath) ? relPath : path.join(process.cwd(), relPath);
+    const raw = await fs.readFile(target, 'utf8');
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
   } catch {
@@ -172,7 +176,7 @@ async function readLocalLocalized(fileName: string, localeFilter: AnalyticsLocal
   const locales = localeFilter === 'all' ? ['fr', 'en', 'ar'] : [localeFilter];
   const chunks = await Promise.all(
     locales.map(async (loc) => {
-      const rows = await readLocalJsonArray(path.join('data', loc, fileName));
+      const rows = await readLocalJsonArray(storageFile('data', loc, fileName));
       return rows.map((r) => ({ ...r, locale: r.locale || loc }));
     }),
   );
@@ -196,7 +200,7 @@ async function tryCmsList<T = Record<string, unknown>>(
 }
 
 async function readLocalAuditLogs(maxEntries = 300): Promise<Array<Record<string, unknown>>> {
-  const dir = path.join(process.cwd(), 'logs', 'audit');
+  const dir = path.join(storageDir('logs'), 'audit');
   try {
     const files = (await fs.readdir(dir))
       .filter((f) => f.endsWith('.jsonl') || f.endsWith('.log'))
@@ -1230,7 +1234,7 @@ export async function buildAnalyticsSnapshot(
 // =========================================================================
 
 function prefsFile(): string {
-  return process.env.ANALYTICS_PREFS_FILE || path.join(process.cwd(), 'data', 'analytics-prefs.json');
+  return process.env.ANALYTICS_PREFS_FILE || storageFile('data', 'analytics-prefs.json');
 }
 
 let prefQueue: Promise<unknown> = Promise.resolve();

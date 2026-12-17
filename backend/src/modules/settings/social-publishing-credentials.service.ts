@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
+import { backendStoragePath } from '../../common/storage-paths';
 
 export const SOCIAL_CREDENTIAL_FIELDS = {
   linkedin: ['accessToken', 'authorUrn'],
@@ -33,7 +34,7 @@ export class SocialPublishingCredentialsService {
   private sequence = 0;
 
   constructor(private readonly config: ConfigService) {
-    const store = this.config.get<string>('JSON_STORE_PATH') || './storage/json';
+    const store = backendStoragePath('json', (key) => this.config.get<string>(key)) || './storage/json';
     this.path = path.resolve(path.dirname(store), 'social-publishing', 'credentials.enc.json');
   }
 

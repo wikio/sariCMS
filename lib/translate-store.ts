@@ -21,6 +21,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { applyNamespace, isObject, LEGACY_DIR, namespaceForFile, ROOT_FILE } from './intl-tree.mjs';
+import { storageDir, storageFile } from './storage-paths.mjs';
 
 export const TRANSLATE_LOCALES = ['fr', 'en', 'ar'];
 
@@ -77,7 +78,7 @@ export function resolveAtelierFile(locale: string, relPath: string): AtelierFile
   }
   const namespace = namespaceForFile(rel);
   if (!namespace) throw new TranslationPathError(`Namespace méconnaissable derrière « ${rel} ».`);
-  const treeDir = path.join(process.cwd(), 'translate', locale);
+  const treeDir = path.join(storageDir('translate'), locale);
   const file = path.join(treeDir, ...parts);
   if (!file.startsWith(treeDir + path.sep) && file !== treeDir) {
     throw new TranslationPathError(`Chemin hors de l'atelier : « ${rel} ».`);
@@ -133,8 +134,8 @@ export async function saveAtelierFile(target: AtelierFile, content: unknown): Pr
   await fs.mkdir(path.dirname(target.file), { recursive: true });
   await fs.writeFile(target.file, dump(content), 'utf8');
 
-  const messagesFile = path.join(process.cwd(), 'messages', `${target.locale}.json`);
-  const runtimeFile = path.join(process.cwd(), 'translate', `${target.locale}.json`);
+  const messagesFile = storageFile('messages', `${target.locale}.json`);
+  const runtimeFile = storageFile('translate', `${target.locale}.json`);
   const outcome: SaveOutcome = {
     ok: true,
     file: target.rel,

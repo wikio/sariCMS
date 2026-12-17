@@ -2,8 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageDir } from '@/lib/storage-paths.mjs';
 
-const MESSAGES_DIR = path.join(process.cwd(), 'messages');
+const MESSAGES_DIR = storageDir('messages');
 const ALLOWED_LOCALES = ['fr', 'en', 'ar'];
 
 /**

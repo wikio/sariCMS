@@ -171,7 +171,8 @@ lit le backend**. Par défaut le backend résout `../public/uploads` depuis
 `backend/`, ce qui tombe juste en monorepo. Sur deux conteneurs (front d'un côté,
 API de l'autre), il faut monter le **même volume** des deux côtés, ou poser
 `GED_UPLOAD_DIR` sur ce volume partagé — sinon une planche enregistrée par l'API
-n'apparaît pas dans le `<img>` servi par Next.
+n'apparaît pas dans le `<img>` servi par Next. Alternative unique pour les deux
+services : `SARICMS_STORAGE_ROOT` (voir [Stockage persistant](STOCKAGE-PERSISTANT.md)).
 
 ### 3.4 Les permissions de l'admin
 

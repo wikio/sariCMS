@@ -28,6 +28,7 @@
  */
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageDir, storageFile } from '../storage-paths.mjs';
 import {
   HOME_DEFAULTS,
   applySelection,
@@ -44,7 +45,7 @@ const EMPTY: HomeLegacySections = {};
 
 /** Le répertoire `data` du dépôt, là où la vitrine puise déjà ses fichiers. */
 function dataDir(locale: string) {
-  return path.join(process.cwd(), 'data', locale);
+  return path.join(storageDir('data'), locale);
 }
 
 async function readJson<T>(file: string): Promise<T | null> {
@@ -148,7 +149,7 @@ export async function legacyHomeConfig(locale: string): Promise<HomeLegacySectio
   const dir = dataDir(locale);
   const [messages, heroFile, productsFile, testimonialsFile, eventsFile, newsFile, partnersFile, siteConfig] =
     await Promise.all([
-      readJson<Messages>(path.join(process.cwd(), 'messages', `${locale}.json`)),
+      readJson<Messages>(storageFile('messages', `${locale}.json`)),
       readJson(path.join(dir, 'hero.json')),
       readJson(path.join(dir, 'products.json')),
       readJson(path.join(dir, 'testimonials.json')),

@@ -23,6 +23,7 @@
  */
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageFile } from './storage-paths.mjs';
 
 export const VERIFICATION_SEMANTICS = ['valid', 'forged', 'expired', 'revoked', 'neutral'] as const;
 export type VerificationSemantic = (typeof VERIFICATION_SEMANTICS)[number];
@@ -73,7 +74,7 @@ export interface VerificationStore {
   codes: VerificationCodeDef[];
 }
 
-const FILE = path.join(process.cwd(), 'data', 'verification.json');
+const FILE = storageFile('data', 'verification.json');
 
 /**
  * Les quatre codes de l'API de référence. `sortOrder` pilote l'affichage du
@@ -479,7 +480,7 @@ export async function readLocalRegistry(locale: string): Promise<LocalDocument[]
   const safe = locale === 'en' || locale === 'ar' ? locale : 'fr';
   for (const candidate of [safe, 'fr']) {
     try {
-      const raw = await fs.readFile(path.join(process.cwd(), 'data', candidate, 'verification-codes.json'), 'utf8');
+      const raw = await fs.readFile(storageFile('data', candidate, 'verification-codes.json'), 'utf8');
       const rows = JSON.parse(raw);
       if (Array.isArray(rows)) return rows as LocalDocument[];
     } catch {

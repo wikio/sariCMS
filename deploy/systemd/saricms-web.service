@@ -8,6 +8,7 @@ User=saricms
 Group=saricms
 WorkingDirectory=/srv/saricms/current
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=SARICMS_STORAGE_ROOT=/srv/saricms/shared
 EnvironmentFile=/etc/saricms/web.env
 ExecStart=/usr/bin/env node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
 Restart=on-failure

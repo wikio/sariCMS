@@ -12,6 +12,7 @@ import { ProductsService } from '../products/products.service';
 import { ServicesService } from '../services/services.service';
 import { SolutionsService } from '../solutions/solutions.service';
 import { BrandSettingsService } from '../settings/brand-settings.service';
+import { backendStoragePath } from '../../common/storage-paths';
 
 export const SOCIAL_FORMATS = {
   youtube: { width: 1280, height: 720, label: 'YouTube thumbnail' },
@@ -232,7 +233,7 @@ export class GraphicsService {
     let rel: string;
     try { rel = decodeURIComponent(pathname.slice('/uploads/'.length)); } catch { return ''; }
     if (!rel || rel.split(/[\\/]/).some((part) => part === '..' || part === '.')) return '';
-    const root = path.resolve(this.config.get<string>('GED_UPLOAD_DIR') || path.resolve(process.cwd(), '..', 'public', 'uploads'));
+    const root = backendStoragePath('uploads', (key) => this.config.get<string>(key)) as string;
     const file = path.resolve(root, rel);
     if (file !== root && !file.startsWith(`${root}${path.sep}`)) return '';
     try {

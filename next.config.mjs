@@ -120,6 +120,26 @@ const nextConfig = {
         ],
       },
       {
+        // Même politique pour les gabarits du canvas : un fichier déposé dans
+        // `public/canvas` (ou la zone de stockage résolue) est servi sur l'origine
+        // du site ; s'il s'y trouve un SVG, il ne doit rien exécuter.
+        source: '/canvas/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'none'",
+              "style-src 'unsafe-inline'",
+              "img-src 'self' data:",
+              "base-uri 'none'",
+              "form-action 'none'",
+              "frame-ancestors 'none'",
+            ].join('; '),
+          },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
         // Les images SVG générées à la volée par `/api/placeholder` sont des documents
         // vectoriels purs : cette CSP stricte empêche toute exécution de script ou
         // chargement externe si l'URL est ouverte directement dans un onglet.
@@ -166,12 +186,25 @@ const nextConfig = {
     return legalRedirects;
   },
   async rewrites() {
-    return [
-      {
-        source: '/api/v1/:path*',
-        destination: `${cmsInternal}/:path*`,
-      },
-    ];
+    return {
+      // Avant le contrôle du système de fichiers : les médias GED et les gabarits
+      // du canvas sont écrits à l'exécution et peuvent vivre hors de `public/`
+      // (`SARICMS_STORAGE_ROOT`, `SARICMS_UPLOADS_DIR`, `SARI_GED_ROOT`…, voir
+      // `lib/storage-paths.mjs`). Next ne sert statiquement que le contenu de
+      // `public/` connu au démarrage : ces deux préfixes publics passent donc par
+      // une route qui lit la zone de stockage résolue à chaud. En Nginx, le vhost
+      // peut servir le même dossier directement ; les deux lisent la même arborescence.
+      beforeFiles: [
+        { source: '/uploads/:path*', destination: '/api/storage/uploads/:path*' },
+        { source: '/canvas/:path*', destination: '/api/storage/canvas/:path*' },
+      ],
+      afterFiles: [
+        {
+          source: '/api/v1/:path*',
+          destination: `${cmsInternal}/:path*`,
+        },
+      ],
+    };
   },
 };
 

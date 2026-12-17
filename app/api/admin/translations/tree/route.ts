@@ -2,8 +2,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageDir } from '@/lib/storage-paths.mjs';
 
-const TRANSLATIONS_DIR = path.join(process.cwd(), 'translate');
+const TRANSLATIONS_DIR = storageDir('translate');
+const ALLOWED_LOCALES = ['fr', 'en', 'ar'];
 
 interface TreeNode {
   id: string;
@@ -73,7 +75,10 @@ async function scanDirectory(dir: string, basePath: string = ''): Promise<TreeNo
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const locale = searchParams.get('locale') || 'fr';
-  
+  if (!ALLOWED_LOCALES.includes(locale)) {
+    return NextResponse.json({ error: 'Locale non valide' }, { status: 400 });
+  }
+
   try {
     const localeDir = path.join(TRANSLATIONS_DIR, locale);
     

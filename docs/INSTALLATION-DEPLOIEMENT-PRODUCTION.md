@@ -153,6 +153,9 @@ PUBLIC_SITE_ORIGIN=https://cms.example.org
 NEXT_PUBLIC_CMS_API_URL=/api/v1
 CMS_API_INTERNAL_URL=http://127.0.0.1:3001/api/v1
 MAIL_INTERNAL_KEY=REMPLACER_PAR_LA_CLE_COMMUNE
+# Racine des dossiers mutables (data, messages, translate, logs, public/uploads,
+# public/canvas) : l'arbre partagé du §6. Voir docs/STOCKAGE-PERSISTANT.md.
+SARICMS_STORAGE_ROOT=/srv/saricms/shared
 ```
 
 **`/etc/saricms/api.env`** (exemple à adapter, pas des identifiants utilisables) :
@@ -165,6 +168,9 @@ API_PREFIX=api/v1
 CORS_ORIGINS=https://cms.example.org
 DB_DRIVER=mysql
 DATABASE_URL="mysql://sari_app:MOT_DE_PASSE_ENCODE@127.0.0.1:3306/sari_cms"
+# Même racine partagée que côté Next : à défaut des variables ci-dessous, chaque
+# zone y est résolue (public/uploads, public/canvas, backend/storage/json…).
+SARICMS_STORAGE_ROOT=/srv/saricms/shared
 JSON_STORE_PATH=/srv/saricms/shared/backend/storage/json
 CACHE_L2_PATH=/srv/saricms/shared/backend/storage/cache/keyv.json
 CATALOG_JSON_PATH=/srv/saricms/shared/data
@@ -191,6 +197,7 @@ SMTP_FROM="Votre site <noreply@example.org>"
 - Adapter le domaine, l’adresse d’expédition et le mot de passe SQL. Encoder les caractères réservés du nom/mot de passe dans l’URL (`@`, `:`, `/`, `%`, `#`…), ou choisir un secret hexadécimal aléatoire. N’utiliser ni `root` ni un compte SQL global pour l’application. `CORS_ORIGINS` contient des **origines exactes**, sans `/` final, séparées par des virgules ; pas de `*`.
 - En MySQL, `JSON_STORE_PATH` reste important : le service mail lit `mail/smtp.json` et `mail/outbox.json` à côté de `json/`. Les réglages SMTP enregistrés en administration peuvent primer sur l’environnement. Port 587 = STARTTLS ; 465 = TLS implicite (`SMTP_SECURE=true`) selon le fournisseur. Renseigner SPF/DKIM/DMARC pour le domaine expéditeur. Ne pas utiliser le mode fichier comme preuve de livraison.
 - Pour le [LLM de tri du contact](CONTACT-TRI-ET-ROUTAGE.md), les champs de l’administration priment sur `CONTACT_AI_URL`, `CONTACT_AI_MODEL` et `CONTACT_AI_API_KEY` de Nest. Conserver aussi le dossier privé à côté de `JSON_STORE_PATH` : il peut contenir la clé.
+- **Stockage persistant** : `SARICMS_STORAGE_ROOT=/srv/saricms/shared` (ou les variables par zone `SARICMS_DATA_DIR`, `SARICMS_UPLOADS_DIR`… et les historiques `SARI_GED_ROOT`, `GED_UPLOAD_DIR`) font pointer toutes les écritures de l’administration sur l’arbre partagé du §6 au lieu du répertoire de la release. Les fichiers `/uploads/*` et `/canvas/*` déposés après le démarrage sont servis à chaud (réécriture Next vers `/api/storage/...`, et/ou `location` Nginx déjà fournie). Détail, Coolify et S3-compatible : [Stockage persistant](STOCKAGE-PERSISTANT.md).
 
 ## 4. Installer et construire les deux applications
 

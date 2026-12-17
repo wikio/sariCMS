@@ -2,6 +2,7 @@ import { convertThemeConfig } from '../../../config/socialTheme.js';
 import { renderSocialCard } from '../../../lib/canvasRenderer.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { storageDir } from '../../../lib/storage-paths.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -165,7 +166,7 @@ async function createResponse(request, input, method) {
       resolveImage(input.imageUrl, request),
       resolveImage(input.logoUrl, request),
       input.canvasTemplateId && /^[a-z0-9][a-z0-9-]{1,63}$/.test(input.canvasTemplateId)
-        ? readFile(path.join(process.cwd(), 'public', 'canvas', 'templates', `${input.canvasTemplateId}.json`), 'utf8').then((raw) => JSON.parse(raw)).catch(() => null)
+        ? readFile(path.join(storageDir('canvas'), 'templates', `${input.canvasTemplateId}.json`), 'utf8').then((raw) => JSON.parse(raw)).catch(() => null)
         : Promise.resolve(null),
     ]);
     const png = await renderSocialCard({ ...input, image, logo, canvasDocument });

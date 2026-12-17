@@ -22,7 +22,8 @@ async function getFs() {
   if (isEdgeRuntime) return null;
   const fs = await import('fs/promises');
   const path = await import('path');
-  LOG_DIR = path.join(process.cwd(), 'logs', 'audit');
+  const { storageDir } = await import('./storage-paths.mjs');
+  LOG_DIR = path.join(storageDir('logs'), 'audit');
   LOG_FILE = path.join(LOG_DIR, `audit-${new Date().toISOString().slice(0, 10)}.log.jsonl`);
   return { fs, path };
 }

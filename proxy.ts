@@ -156,6 +156,10 @@ export default async function proxy(request: NextRequest) {
     pathname.startsWith('/api') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
+    // Médias GED et gabarits canvas (servis par `/api/storage/...`, voir next.config.mjs) :
+    // ils ne passent jamais par la redirection de langue.
+    pathname === '/uploads' || pathname.startsWith('/uploads/') ||
+    pathname === '/canvas' || pathname.startsWith('/canvas/') ||
     pathname.includes('.')
   ) {
     const response = NextResponse.next();

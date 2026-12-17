@@ -1,7 +1,7 @@
 // i18n/request.ts
 import { getRequestConfig } from 'next-intl/server';
 import { existsSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
+import { storageFile } from '../lib/storage-paths.mjs';
 import { locales, defaultLocale, type Locale } from '../lib/i18n';
 
 /**
@@ -49,8 +49,8 @@ export default getRequestConfig(async ({ requestLocale }) => {
   }
 
   const messages =
-    readFresh(join(process.cwd(), 'messages', `${locale}.json`)) ??
-    readFresh(join(process.cwd(), 'translate', `${locale}.json`)) ??
+    readFresh(storageFile('messages', `${locale}.json`)) ??
+    readFresh(storageFile('translate', `${locale}.json`)) ??
     // Dernier recours : la copie compilée dans le bundle (déploiement sans les
     // fichiers à côté du serveur). En dev et en `next start` classiques, on n'y
     // arrive pas.
