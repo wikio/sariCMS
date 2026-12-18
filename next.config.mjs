@@ -46,8 +46,27 @@ const legalRedirects = Object.entries(LEGAL_ALIASES).map(([from, to]) => ({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Next 16.5 écrit `AGENTS.md` à la racine au démarrage de `next dev` et de
+  // `next build`. Le dépôt n'en veut pas (le fichier apparaîtrait comme un
+  // changement non suivi à chaque lancement) et les deux options qui le
+  // gouvernent sont explicites ici.
+  agentRules: false,
   transpilePackages: ['grapesjs'],
   serverExternalPackages: ['@napi-rs/canvas', 'qrcode'],
+  experimental: {
+    agentUpgrade: false,
+    // Next 16.3 active par défaut le cache disque persistant de Turbopack en
+    // développement (`.next/dev/cache`). Un cache laissé par une session
+    // précédente, relu après un redémarrage ou un changement de branche, est la
+    // cause publiée des boucles de rechargement et des panics
+    // `TurbopackInternalError` observés en `next dev` (vercel/next.js #100267,
+    // #103018, #100291) : le serveur renvoie un message `restart` au premier
+    // abonnement HMR, chaque onglet se recharge, se réabonne, et la boucle
+    // repart. On le désactive donc par défaut en développement ; le démarrage à
+    // froid est un peu plus lent, la session ne se coince plus. Réactiver :
+    // SARICMS_TURBOPACK_FS_CACHE=1. Sans effet sur `next build`.
+    turbopackFileSystemCacheForDev: process.env.SARICMS_TURBOPACK_FS_CACHE === '1',
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },

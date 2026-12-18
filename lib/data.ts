@@ -40,18 +40,46 @@ import {
  * n'apparaissait sur la vitrine qu'après un redémarrage complet : le contenu
  * était bien enregistré et bien renvoyé par l'API, mais jamais relu.
  *
- * Le cache mémoire n'est plus activé par défaut : les changements du CMS doivent
- * apparaître dès la requête suivante, y compris entre langues et instances.
- * On peut le réactiver explicitement avec `CMS_CACHE_TTL` (millisecondes).
+ * Trente secondes par défaut : assez pour qu'une navigation n'ouvre pas une
+ * nouvelle vague d'appels au CMS à chaque page vue (chaque rendu appelait
+ * `contact`, `menus`, `news`, `events`…), assez court pour qu'un enregistrement
+ * de l'administration paraisse à la requête suivante après ce délai. `0`
+ * désactive la mise en cache ; `CMS_CACHE_TTL` (millisecondes) règle la durée.
  */
 const CACHE_TTL_MS = (() => {
   const raw = Number(process.env.CMS_CACHE_TTL ?? process.env.NEXT_PUBLIC_CMS_CACHE_TTL);
-  return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+  return Number.isFinite(raw) && raw >= 0 ? raw : 30_000;
 })();
 
 type CacheEntry = { value: unknown; expiresAt: number };
 
 const dataCache = new Map<string, CacheEntry>();
+
+/**
+ * Requêtes en cours, par clé.
+ *
+ * Un même écran demande souvent la même donnée deux fois au même instant : les
+ * métadonnées et le layout appellent tous deux `getConfig`, deux composants
+ * montés ensemble demandent le même menu, et en développement le double
+ * montage des effets rejoue chaque `useEffect`. Sans cette carte, chacun ouvrait
+ * sa propre requête — le `contact` était lu deux fois, parfois plus, par
+ * affichage. Le premier appel part, les suivants attendent sa promesse ; elle
+ * est retirée dès qu'elle est réglée, de sorte qu'un échec n'est jamais rejoué
+ * aux appelants suivants.
+ */
+const inFlight = new Map<string, Promise<unknown>>();
+
+function once<T>(cacheKey: string, run: () => Promise<T>): Promise<T> {
+  const pending = inFlight.get(cacheKey) as Promise<T> | undefined;
+  if (pending) return pending;
+  const task = run();
+  inFlight.set(cacheKey, task);
+  const release = () => {
+    if (inFlight.get(cacheKey) === task) inFlight.delete(cacheKey);
+  };
+  task.then(release, release);
+  return task;
+}
 
 /** Valeur encore valide pour cette clé, ou `undefined` si absente/expirée. */
 function cacheGet(cacheKey: string): unknown | undefined {
@@ -74,16 +102,18 @@ async function loadData<T>(locale: string, key: string, fallback: T): Promise<T>
     return cached as T;
   }
 
-  try {
-    const data = await import(`@/data/${locale}/${key}.json`);
-    const result = (data.default || fallback) as T;
-    console.warn(`[data-source] source=local locale=${locale} key=${key} reason=explicit-local-loader`);
-    cacheSet(locale, `local_${key}`, result);
-    return result;
-  } catch (error) {
-    console.warn(`[data-source] source=local-fallback locale=${locale} key=${key} reason=file-not-found`, error);
-    return fallback;
-  }
+  return once(cacheKey, async () => {
+    try {
+      const data = await import(`@/data/${locale}/${key}.json`);
+      const result = (data.default || fallback) as T;
+      console.warn(`[data-source] source=local locale=${locale} key=${key} reason=explicit-local-loader`);
+      cacheSet(locale, `local_${key}`, result);
+      return result;
+    } catch (error) {
+      console.warn(`[data-source] source=local-fallback locale=${locale} key=${key} reason=file-not-found`, error);
+      return fallback;
+    }
+  });
 }
 
 function cacheSet<T>(locale: string, key: string, value: T): T {
@@ -102,20 +132,22 @@ async function fromCmsOrJson<T>(
   const cacheKey = `${locale}_${key}`;
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return cached as T;
-  try {
-    const remote = await loader();
-    if (remote !== null && remote !== undefined) {
-      const count = Array.isArray(remote) ? remote.length : 'object';
-      console.info(`[data-source] source=cms locale=${locale} key=${key} rows=${count}`);
-      // Une réponse vide est une réponse valide de la base : ne jamais la
-      // remplacer par l'ancien fichier local, qui masque les mises à jour.
-      return cacheSet(locale, key, remote);
+  return once(cacheKey, async () => {
+    try {
+      const remote = await loader();
+      if (remote !== null && remote !== undefined) {
+        const count = Array.isArray(remote) ? remote.length : 'object';
+        console.info(`[data-source] source=cms locale=${locale} key=${key} rows=${count}`);
+        // Une réponse vide est une réponse valide de la base : ne jamais la
+        // remplacer par l'ancien fichier local, qui masque les mises à jour.
+        return cacheSet(locale, key, remote);
+      }
+      console.warn(`[data-source] source=local-fallback locale=${locale} key=${key} reason=cms-returned-null`);
+    } catch (error) {
+      console.error(`[data-source] source=local-fallback locale=${locale} key=${key} reason=cms-error`, error);
     }
-    console.warn(`[data-source] source=local-fallback locale=${locale} key=${key} reason=cms-returned-null`);
-  } catch (error) {
-    console.error(`[data-source] source=local-fallback locale=${locale} key=${key} reason=cms-error`, error);
-  }
-  return loadData<T>(locale, key, fallback);
+    return loadData<T>(locale, key, fallback);
+  });
 }
 
 function mapProduct(row: Record<string, unknown>): Product {
@@ -530,63 +562,79 @@ export async function getMenu(locale: string): Promise<Menu> {
   });
   // Résolution après la mise en cache du menu brut : les règles sont ainsi
   // réévaluées à chaque appel, sans quoi une fiche archivée resterait affichée
-  // tant que le cache du menu n'a pas expiré.
+  // tant que le cache du menu n'a pas expiré. Les listes éventuellement lues
+  // (services, produits, actualités, événements) passent, elles, par le cache
+  // et la déduplication ci-dessus.
   return expandAutoMenus(menu, locale);
 }
 
 export async function getHero(locale: string): Promise<HeroSlide[]> {
-  // Lire la base à chaque rendu : une réponse valide mais vide signifie qu'aucun
-  // slide n'est publié dans cette langue. Ne pas ressortir silencieusement un ancien
-  // JSON local, qui donnait l'impression que les images ne suivaient pas la langue.
-  try {
-    const rows = await cmsPagedList<Record<string, unknown>>(
-      `/public/hero?view=block&locale=${encodeURIComponent(locale)}`,
-      CMS_BROWSE_LIMIT,
-      {},
-    );
-    console.info(`[data-source] source=cms locale=${locale} key=hero rows=${rows.length}`);
-    return rows.map(mapHero);
-  } catch (error) {
-    // Hors ligne seulement : repli sur le fichier de la même langue, jamais un autre.
-    console.error(`[data-source] source=local-fallback locale=${locale} key=hero reason=cms-error`, error);
-    return loadData(locale, 'hero', []);
-  }
+  // Une réponse valide mais vide signifie qu'aucun slide n'est publié dans cette
+  // langue : le repli JSON n'intervient qu'en cas d'échec du CMS. Le résultat
+  // passe par le cache du module (`CMS_CACHE_TTL`, 30 s par défaut) et les
+  // appels concurrents partagent la même requête.
+  const cached = cacheGet(`${locale}_hero`);
+  if (cached !== undefined) return cached as HeroSlide[];
+  return once(`${locale}_hero`, async () => {
+    try {
+      const rows = await cmsPagedList<Record<string, unknown>>(
+        `/public/hero?view=block&locale=${encodeURIComponent(locale)}`,
+        CMS_BROWSE_LIMIT,
+        {},
+      );
+      console.info(`[data-source] source=cms locale=${locale} key=hero rows=${rows.length}`);
+      return cacheSet(locale, 'hero', rows.map(mapHero));
+    } catch (error) {
+      // Hors ligne seulement : repli sur le fichier de la même langue, jamais un autre.
+      console.error(`[data-source] source=local-fallback locale=${locale} key=hero reason=cms-error`, error);
+      return loadData<HeroSlide[]>(locale, 'hero', []);
+    }
+  });
 }
 
 export async function getProducts(locale: string): Promise<Product[]> {
-  try {
-    const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
-    console.info(`[data-source] source=cms locale=${locale} key=products rows=${rows.length}`);
-    // Une liste vide retournée avec succès reste vide : aucune donnée JSON ne
-    // doit masquer l'état réel de la langue dans la base.
-    return rows.map(mapProduct).filter((product) => isPublished(product));
-  } catch (error) {
-    console.error(`[data-source] source=local-fallback locale=${locale} key=products reason=cms-error`, error);
-    const local = await loadData<Product[]>(locale, 'products', []);
-    return local.map((row) => ({ ...row })).filter(isPublished);
-  }
+  const cached = cacheGet(`${locale}_products`);
+  if (cached !== undefined) return cached as Product[];
+  return once(`${locale}_products`, async () => {
+    try {
+      const rows = await cmsPublicList<Record<string, unknown>>('products', locale);
+      console.info(`[data-source] source=cms locale=${locale} key=products rows=${rows.length}`);
+      // Une liste vide retournée avec succès reste vide : aucune donnée JSON ne
+      // doit masquer l'état réel de la langue dans la base.
+      return cacheSet(locale, 'products', rows.map(mapProduct).filter((product) => isPublished(product)));
+    } catch (error) {
+      console.error(`[data-source] source=local-fallback locale=${locale} key=products reason=cms-error`, error);
+      const local = await loadData<Product[]>(locale, 'products', []);
+      return local.map((row) => ({ ...row })).filter(isPublished);
+    }
+  });
 }
 
 export async function getNews(locale: string): Promise<News[]> {
   // Les actualités et leurs images sont des fiches localisées indépendamment.
   // Une liste EN/AR vide ne doit pas être remplacée par les fiches FR (ni leurs
   // images), ce qui faisait paraître les traductions obsolètes après le changement
-  // de langue. Le cache est volontairement contourné pour montrer les changements
-  // du CMS au prochain rendu.
-  try {
-    const rows = await cmsPagedList<Record<string, unknown>>(
-      `/public/news?view=block&locale=${encodeURIComponent(locale)}`,
-      CMS_BROWSE_LIMIT,
-      {},
-    );
-    console.info(`[data-source] source=cms locale=${locale} key=news rows=${rows.length}`);
-    return rows.map((row) => mapNews(row, locale)).filter(isPublished);
-  } catch (error) {
-    // Repli hors ligne dans la même langue, jamais sur la copie française.
-    console.error(`[data-source] source=local-fallback locale=${locale} key=news reason=cms-error`, error);
-    const local = await loadData<News[]>(locale, 'news', []);
-    return local.filter(isPublished);
-  }
+  // de langue. Le résultat est mis en cache par langue (`CMS_CACHE_TTL`, 30 s
+  // par défaut) ; les changements du CMS paraissent donc à l'expiration — ou
+  // immédiatement après `clearCache()`.
+  const cached = cacheGet(`${locale}_news`);
+  if (cached !== undefined) return cached as News[];
+  return once(`${locale}_news`, async () => {
+    try {
+      const rows = await cmsPagedList<Record<string, unknown>>(
+        `/public/news?view=block&locale=${encodeURIComponent(locale)}`,
+        CMS_BROWSE_LIMIT,
+        {},
+      );
+      console.info(`[data-source] source=cms locale=${locale} key=news rows=${rows.length}`);
+      return cacheSet(locale, 'news', rows.map((row) => mapNews(row, locale)).filter(isPublished));
+    } catch (error) {
+      // Repli hors ligne dans la même langue, jamais sur la copie française.
+      console.error(`[data-source] source=local-fallback locale=${locale} key=news reason=cms-error`, error);
+      const local = await loadData<News[]>(locale, 'news', []);
+      return local.filter(isPublished);
+    }
+  });
 }
 
 /**
@@ -657,19 +705,21 @@ export async function getCareers(locale: string): Promise<Career[]> {
   const cached = cacheGet(`${locale}_careers`);
   if (cached !== undefined) return cached as Career[];
 
-  try {
-    // L'API publique est autoritaire : une liste vide signifie qu'il n'y a
-    // aucune offre publiée à afficher, pas qu'il faut ressortir le JSON local.
-    const rows = await cmsPublicList<Record<string, unknown>>('careers', locale);
-    const publicRows = rows.filter(isPublicCareer);
-    console.info(`[data-source] source=cms locale=${locale} key=careers rows=${publicRows.length}`);
-    return cacheSet(locale, 'careers', publicRows.map(mapCareer));
-  } catch (error) {
-    // Repli hors ligne, soumis aux mêmes règles strictes de publication.
-    console.error(`[data-source] source=local-fallback locale=${locale} key=careers reason=cms-error`, error);
-    const local = await loadData<Career[]>(locale, 'careers', []);
-    return cacheSet(locale, 'careers', local.filter(isPublicCareer));
-  }
+  return once(`${locale}_careers`, async () => {
+    try {
+      // L'API publique est autoritaire : une liste vide signifie qu'il n'y a
+      // aucune offre publiée à afficher, pas qu'il faut ressortir le JSON local.
+      const rows = await cmsPublicList<Record<string, unknown>>('careers', locale);
+      const publicRows = rows.filter(isPublicCareer);
+      console.info(`[data-source] source=cms locale=${locale} key=careers rows=${publicRows.length}`);
+      return cacheSet(locale, 'careers', publicRows.map(mapCareer));
+    } catch (error) {
+      // Repli hors ligne, soumis aux mêmes règles strictes de publication.
+      console.error(`[data-source] source=local-fallback locale=${locale} key=careers reason=cms-error`, error);
+      const local = await loadData<Career[]>(locale, 'careers', []);
+      return cacheSet(locale, 'careers', local.filter(isPublicCareer));
+    }
+  });
 }
 
 export async function getServices(locale: string): Promise<Service[]> {
@@ -713,38 +763,40 @@ export async function getLegal(locale: string): Promise<Legal> {
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return cached as Legal;
 
-  const empty = {} as Legal;
-  for (const type of LEGAL_DOC_TYPES) empty[type] = { title: '', content: '' };
-  const merged: Legal = { ...empty, ...(await loadData<Legal>(locale, 'legal', empty)) };
+  return once(cacheKey, async () => {
+    const empty = {} as Legal;
+    for (const type of LEGAL_DOC_TYPES) empty[type] = { title: '', content: '' };
+    const merged: Legal = { ...empty, ...(await loadData<Legal>(locale, 'legal', empty)) };
 
-  let rows: Array<Record<string, unknown>> = [];
-  try {
-    // Le filtre se passe en base : la liste publique est plafonnée à cent lignes,
-    // et une page de plus dans le CMS aurait pu pousser un document hors du champ.
-    rows = await cmsPublicList<Record<string, unknown>>('pages', locale, {
-      filter: JSON.stringify({ kind: { in: ['legal', 'about'] } }),
-    });
-  } catch {
-    rows = [];
-  }
+    let rows: Array<Record<string, unknown>> = [];
+    try {
+      // Le filtre se passe en base : la liste publique est plafonnée à cent lignes,
+      // et une page de plus dans le CMS aurait pu pousser un document hors du champ.
+      rows = await cmsPublicList<Record<string, unknown>>('pages', locale, {
+        filter: JSON.stringify({ kind: { in: ['legal', 'about'] } }),
+      });
+    } catch {
+      rows = [];
+    }
 
-  for (const row of rows) {
-    // Une page « À propos » rédigée dans l'administration n'est pas le document
-    // légal du même nom : voir `isLegalDocRow`.
-    if (!isLegalDocRow(row)) continue;
-    const type = legalDocTypeOf(row) as LegalDocType;
-    const title = String(row.title ?? '').trim();
-    const content = String(row.content ?? '').trim();
-    if (!title && !content) continue;
-    const before = merged[type] ?? { title: '', content: '' };
-    merged[type] = {
-      title: title || before.title,
-      content: content || before.content,
-      lastUpdate: pickLastUpdate(row) ?? before.lastUpdate,
-    };
-  }
+    for (const row of rows) {
+      // Une page « À propos » rédigée dans l'administration n'est pas le document
+      // légal du même nom : voir `isLegalDocRow`.
+      if (!isLegalDocRow(row)) continue;
+      const type = legalDocTypeOf(row) as LegalDocType;
+      const title = String(row.title ?? '').trim();
+      const content = String(row.content ?? '').trim();
+      if (!title && !content) continue;
+      const before = merged[type] ?? { title: '', content: '' };
+      merged[type] = {
+        title: title || before.title,
+        content: content || before.content,
+        lastUpdate: pickLastUpdate(row) ?? before.lastUpdate,
+      };
+    }
 
-  return cacheSet(locale, 'legal', merged);
+    return cacheSet(locale, 'legal', merged);
+  });
 }
 
 /**
@@ -768,30 +820,32 @@ export async function getAboutPage(locale: string): Promise<AboutPageContent | n
   const cached = cacheGet(`${locale}_about_page`);
   if (cached !== undefined) return cached as AboutPageContent | null;
 
-  let row: Record<string, unknown> | null = null;
-  try {
-    const rows = await cmsPublicList<Record<string, unknown>>('pages', locale, {
-      filter: JSON.stringify({ kind: 'about' }),
-    });
-    row = rows.find((r) => String(r.kind ?? '').toLowerCase() === 'about'
-      && (String(r.content ?? '').trim() || String(r.title ?? '').trim())) ?? null;
-    console.info(`[data-source] source=${row ? 'cms' : 'messages'} locale=${locale} key=about_page rows=${rows.length} selected=${row ? 'yes' : 'no'}`);
-    if (!row) {
-      console.warn(`[data-source] about page absent in CMS for locale=${locale}; page title/body will use messages/${locale}.json. Verify a published kind=about row exists for this locale.`);
+  return once(`${locale}_about_page`, async () => {
+    let row: Record<string, unknown> | null = null;
+    try {
+      const rows = await cmsPublicList<Record<string, unknown>>('pages', locale, {
+        filter: JSON.stringify({ kind: 'about' }),
+      });
+      row = rows.find((r) => String(r.kind ?? '').toLowerCase() === 'about'
+        && (String(r.content ?? '').trim() || String(r.title ?? '').trim())) ?? null;
+      console.info(`[data-source] source=${row ? 'cms' : 'messages'} locale=${locale} key=about_page rows=${rows.length} selected=${row ? 'yes' : 'no'}`);
+      if (!row) {
+        console.warn(`[data-source] about page absent in CMS for locale=${locale}; page title/body will use messages/${locale}.json. Verify a published kind=about row exists for this locale.`);
+      }
+    } catch (error) {
+      row = null;
+      console.error(`[data-source] source=messages locale=${locale} key=about_page reason=cms-error`, error);
     }
-  } catch (error) {
-    row = null;
-    console.error(`[data-source] source=messages locale=${locale} key=about_page reason=cms-error`, error);
-  }
 
-  if (!row) return cacheSet(locale, 'about_page', null);
-  const found: AboutPageContent = {
-    title: String(row.title ?? '').trim(),
-    subtitle: String(row.subtitle ?? '').trim(),
-    content: String(row.content ?? '').trim(),
-    lastUpdate: pickLastUpdate(row),
-  };
-  return cacheSet(locale, 'about_page', found);
+    if (!row) return cacheSet(locale, 'about_page', null);
+    const found: AboutPageContent = {
+      title: String(row.title ?? '').trim(),
+      subtitle: String(row.subtitle ?? '').trim(),
+      content: String(row.content ?? '').trim(),
+      lastUpdate: pickLastUpdate(row),
+    };
+    return cacheSet(locale, 'about_page', found);
+  });
 }
 export async function getGenericContent(locale: string): Promise<GenericContent[]> {
   return fromCmsOrJson(locale, 'genericContent', [], async () => {
@@ -931,16 +985,20 @@ export async function getRoutableList(
 
 export function clearCache(): void {
   dataCache.clear();
+  inFlight.clear();
 }
 
 export function invalidateCache(locale: string, key?: string): void {
   if (key) {
     dataCache.delete(`${locale}_${key}`);
+    inFlight.delete(`${locale}_${key}`);
   } else {
-    Array.from(dataCache.keys()).forEach((cacheKey) => {
-      if (cacheKey.startsWith(`${locale}_`)) {
-        dataCache.delete(cacheKey);
-      }
+    [dataCache, inFlight].forEach((store) => {
+      Array.from(store.keys()).forEach((cacheKey) => {
+        if (cacheKey.startsWith(`${locale}_`)) {
+          store.delete(cacheKey);
+        }
+      });
     });
   }
 }

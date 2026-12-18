@@ -219,6 +219,7 @@ if (usable) {
 
 line();
 line('\x1b[1mNote sur le cache\x1b[0m');
-line('lib/data.ts garde un cache mémoire (dataCache) SANS expiration, rempli');
-line('au premier rendu et vidé seulement au redémarrage du serveur Next.');
-line('Après un changement dans l’admin, redémarrez `npm run dev` pour le voir.');
+line('lib/data.ts garde un cache mémoire (dataCache) de 30 secondes par défaut');
+line('(`CMS_CACHE_TTL` en millisecondes, 0 pour le désactiver), rempli au premier');
+line('rendu. Après un changement dans l’admin, attendez l’expiration, ou');
+line('redémarrez `npm run dev` (ou videz le cache via l’API) pour le voir tout de suite.');

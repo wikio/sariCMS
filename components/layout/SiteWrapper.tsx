@@ -11,7 +11,7 @@
  * une valeur écrite à la main faisait toucher le menu au premier bloc de
  * l'accueil et manger les ancres ; la CSS fournit un repli, la mesure corrige.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from './Header';
 import Footer from './Footer';
@@ -19,6 +19,7 @@ import FloatingCartButton from './FloatingCartButton';
 import FloatingApplicationsButton from './FloatingApplicationsButton';
 import type { Config, Menu } from '@/types';
 import { isStandalonePath } from '@/lib/standalone-page';
+import { SiteDataProvider } from './SiteDataContext';
 
 /** Pose `--site-header-h` à la hauteur réelle du bandeau fixe. */
 function HeaderOffset() {
@@ -66,6 +67,9 @@ interface SiteWrapperProps {
 
 export default function SiteWrapper({ children, config, menu }: SiteWrapperProps) {
   const pathname = usePathname();
+  // Un seul objet par paire (config, menu) : la page de contact en dépend dans
+  // son effet, et recréer la valeur à chaque rendu rejouerait l'effet.
+  const siteData = useMemo(() => ({ config, menu }), [config, menu]);
   
   // ✅ Détection des routes admin : on n'affiche PAS le Header/Footer du site public
   const isAdminRoute = pathname?.includes('/admin');
@@ -83,15 +87,17 @@ export default function SiteWrapper({ children, config, menu }: SiteWrapperProps
 
   // ✅ Site public : on affiche le Header, le contenu, et le Footer
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header config={config} menu={menu} />
-      <HeaderOffset />
-      <main className="flex-grow pt-0">
-        {children}
-      </main>
-      <Footer config={config} menu={menu} />
-      <FloatingCartButton />
-      <FloatingApplicationsButton />
-    </div>
+    <SiteDataProvider value={siteData}>
+      <div className="min-h-screen flex flex-col">
+        <Header config={config} menu={menu} />
+        <HeaderOffset />
+        <main className="flex-grow pt-0">
+          {children}
+        </main>
+        <Footer config={config} menu={menu} />
+        <FloatingCartButton />
+        <FloatingApplicationsButton />
+      </div>
+    </SiteDataProvider>
   );
 }

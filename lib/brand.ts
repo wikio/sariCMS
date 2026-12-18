@@ -87,6 +87,8 @@ export function safeLogo(value: string): string {
  */
 const TTL_MS = 30_000;
 let cached: { at: number; value: AdminBrand } | null = null;
+/** Appel en cours : `generateMetadata` et le layout le demandent au même instant. */
+let pending: Promise<AdminBrand> | null = null;
 
 /**
  * Lecture brute, qui lève si le serveur ne répond pas.
@@ -104,15 +106,24 @@ export async function fetchBrand(): Promise<AdminBrand> {
 /** Marque effective, lue du côté serveur. Ne lève jamais. */
 export async function loadBrand(force = false): Promise<AdminBrand> {
   if (!force && cached && Date.now() - cached.at < TTL_MS) return cached.value;
-  try {
-    const value = await fetchBrand();
-    cached = { at: Date.now(), value };
-    return value;
-  } catch {
-    // Backend joignable ou non, base non migrée : l'administration doit
-    // s'afficher. Les défauts sont la marque du dépôt.
-    return BRAND_DEFAULTS;
+  if (!force && pending) return pending;
+  const task = (async (): Promise<AdminBrand> => {
+    try {
+      const value = await fetchBrand();
+      cached = { at: Date.now(), value };
+      return value;
+    } catch {
+      // Backend joignable ou non, base non migrée : l'administration doit
+      // s'afficher. Les défauts sont la marque du dépôt.
+      return BRAND_DEFAULTS;
+    }
+  })();
+  if (!force) {
+    pending = task;
+    const release = () => { if (pending === task) pending = null; };
+    task.then(release, release);
   }
+  return task;
 }
 
 /** Marque vue par l'écran de réglage, avec la provenance à afficher. */

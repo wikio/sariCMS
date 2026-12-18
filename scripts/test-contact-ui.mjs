@@ -252,6 +252,9 @@ test('vitrine connectée : un seul POST pour le formulaire et son opt-in, jeton 
     '@/components/shared/SocialLinks': { default: () => null },
     '@/components/shared/PageVisibilityGuard': propsOnly,
     '@/lib/masks': { maskPhone: (v) => v },
+    // Page rendue sans coque : ni visibilité ni données de site préchargées.
+    '@/lib/site-visibility': { useVisibility: () => ({}) },
+    '@/components/layout/SiteDataContext': { useSiteData: () => null },
     '@/components/ServerCaptcha': {
       default: ({ onChange, onCaptchaData }) => {
         useEffect(() => {

@@ -197,7 +197,7 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:3001/api/v1
 ```
 
 ```bash
-npm install          # ajoute `fabric@^6.9.1`
+npm install          # ajoute `fabric@^7.4.0` (+ `westures`, requis par `fabric/extensions`)
 npm run dev          # http://localhost:5000
 ```
 

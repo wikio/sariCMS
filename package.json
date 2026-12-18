@@ -39,27 +39,29 @@
     "storage:audit": "node scripts/test-storage-map.mjs",
     "storage:test": "node scripts/test-storage-paths.mjs",
     "upload:test": "node scripts/test-upload-hardening.mjs",
-    "contact:test": "node --test scripts/test-contact-routing.mjs scripts/test-contact-ui.mjs && npm --prefix backend test -- --runInBand contact-triage"
+    "contact:test": "node --test scripts/test-contact-routing.mjs scripts/test-contact-ui.mjs && npm --prefix backend test -- --runInBand contact-triage",
+    "cms:test": "node scripts/test-data-cache.mjs && node --test scripts/test-cms-dedupe.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@napi-rs/canvas": "^1.2.1",
-    "@tiptap/extension-link": "^3.30.2",
-    "@tiptap/extension-placeholder": "^3.30.2",
-    "@tiptap/pm": "^3.30.2",
-    "@tiptap/react": "^3.30.2",
-    "@tiptap/starter-kit": "^3.30.2",
+    "@tiptap/extension-link": "^3.35.2",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "date-fns": "^4.4.0",
-    "fabric": "^6.9.1",
-    "grapesjs": "^0.22.14",
+    "fabric": "^7.4.0",
+    "grapesjs": "^0.23.9",
     "lucide-react": "^1.28.0",
-    "next": "16.3.5",
+    "next": "16.5.3",
     "next-intl": "^4.13.4",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "westures": "^1.1.1"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
@@ -68,7 +70,7 @@
     "autoprefixer": "^10.5.4",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
-    "jsdom": "^20.0.3",
+    "jsdom": "^26.1.0",
     "postcss": "^8.5.25",
     "tailwindcss": "^3.4.19",
     "typescript": "^5"
