@@ -47,7 +47,7 @@ const emptyAi = {
   configured: false,
   source: 'none',
   model: '',
-  overrides: { url: '', model: '', hasKey: false },
+  overrides: { url: '', model: '', hasKey: false, systemPrompt: '', userPromptTemplate: '' },
 };
 const Settings = load('components/admin/ContactTriageSettings.tsx', {
   ...libs,
@@ -110,6 +110,9 @@ test('connexion LLM : teste le brouillon puis l’enregistre séparément ; cham
     model: 'modele-de-test',
     apiKey: 'cle-fictive-de-test',
   };
+  // Le brouillon porte aussi les deux invites (vides ici) : le composant envoie tout le formulaire.
+  const prompts = { systemPrompt: '', userPromptTemplate: '' };
+  const draft = { url: fields.url, model: fields.model, ...prompts };
   let baseline = env,
     result = 'auth';
   const calls = [];
@@ -124,7 +127,7 @@ test('connexion LLM : teste le brouillon puis l’enregistre séparément ; cham
         source: 'admin',
         configured: true,
         model: fields.model,
-        overrides: { url: fields.url, model: fields.model, hasKey: true },
+        overrides: { url: fields.url, model: fields.model, hasKey: true, ...prompts },
       };
     }
     return structuredClone(baseline);
@@ -138,14 +141,18 @@ test('connexion LLM : teste le brouillon puis l’enregistre séparément ; cham
   await change(input('model'), fields.model);
   await change(input('key'), fields.apiKey);
   await click(button('Tester la connexion'));
-  assert.deepEqual(calls, [{ path: '/contact/triage/connection/test', method: 'POST', json: fields }]);
+  assert.deepEqual(calls, [
+    { path: '/contact/triage/connection/test', method: 'POST', json: { ...draft, apiKey: fields.apiKey } },
+  ]);
   assert.match(host.textContent, /Authentification refusée/);
   assert.deepEqual(baseline, env);
   result = 'ok';
   await click(button('Tester la connexion'));
   assert.match(host.textContent, /Connexion réussie/);
   await click(button('Enregistrer la connexion'));
-  assert.deepEqual(calls[2], { path: '/contact/triage/connection', method: 'PUT', json: fields });
+  assert.deepEqual(calls[2], {
+    path: '/contact/triage/connection', method: 'PUT', json: { ...draft, apiKey: fields.apiKey },
+  });
   assert.equal(input('key').value, '');
   assert.equal(input('key').placeholder, 'Clé enregistrée, non affichée');
   assert.ok(!host.innerHTML.includes(fields.apiKey));
@@ -154,7 +161,7 @@ test('connexion LLM : teste le brouillon puis l’enregistre séparément ; cham
   assert.equal(input('model').value, fields.model);
   assert.equal(input('key').value, '');
   await click(button('Tester la connexion'));
-  assert.deepEqual(calls[3].json, { url: fields.url, model: fields.model }); // aucune clé stockée renvoyée par le navigateur
+  assert.deepEqual(calls[3].json, draft); // aucune clé stockée renvoyée par le navigateur
   window.confirm = () => false;
   await click(button('Revenir au .env'));
   assert.equal(calls.length, 4);
@@ -197,20 +204,27 @@ test('boîte Contact : lire une quarantaine, la reclasser, prendre en charge, co
     };
   };
   await mount(Inbox);
-  const details = host.querySelector('details');
-  details.open = true;
-  assert.match(details.textContent, /Sujet non correspondant/);
-  const [subject, status] = details.querySelectorAll('select');
+  // Le détail s'ouvre par le bouton « Voir le détail » : une ligne de plus
+  // sous l'en-tête, sans élément <details>.
+  assert.equal(host.querySelectorAll('tbody tr').length, 1);
+  const view = host.querySelector('button[title="Voir le détail"]');
+  assert.ok(view);
+  await click(view);
+  const rows = host.querySelectorAll('tbody tr');
+  assert.equal(rows.length, 2);
+  const panel = rows[1];
+  assert.match(panel.textContent, /Sujet non correspondant/);
+  const [subject, status] = panel.querySelectorAll('select');
   await change(subject, 'technique');
   await change(status, 'read');
-  await change(details.querySelector('textarea'), 'Appeler mercredi');
-  await click(button('Enregistrer', details));
+  await change(panel.querySelector('textarea'), 'Appeler mercredi');
+  await click(button('Enregistrer', panel));
   assert.equal(row.subject, 'technique');
   assert.equal(row.status, 'read');
   assert.equal(row.meta.followUp, 'Appeler mercredi');
   await change(host.querySelector('header select'), 'review');
   assert.deepEqual(filter, { status: 'review' });
-  assert.equal(host.querySelector('details'), null);
+  assert.equal(host.querySelectorAll('tbody tr').length, 0);
 });
 test('dossier : consultation par id de compte et annulation explicite d’un retrait', async () => {
   let reversed = false;

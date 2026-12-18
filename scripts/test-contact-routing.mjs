@@ -226,12 +226,14 @@ test('alerte désactivée, erreur SMTP et transport fichier : aucun transfert an
   assert.ok(!log.some((r) => r.status === 'sent'));
 });
 test('backend indisponible, réponse inconnue, clé absente : ni faux succès ni envoi de secours', async () => {
+  // 503 du backend et clé interne absente restent des indisponibilités (503) ;
+  // seule une décision inexploitable devient une passerelle défaillante (502).
   outcomes.push(new Response(null, { status: 503 }));
-  assert.equal((await post()).status, 502);
+  assert.equal((await post()).status, 503);
   choice = { decision: 'unknown' };
   assert.equal((await post()).status, 502);
   delete process.env.MAIL_INTERNAL_KEY;
-  assert.equal((await post()).status, 502);
+  assert.equal((await post()).status, 503);
   assert.equal(requests.length, 2);
   assert.equal(tasks.length + smtp.length + signups.length, 0);
 });

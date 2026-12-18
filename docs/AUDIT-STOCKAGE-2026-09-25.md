@@ -41,7 +41,7 @@ une donnée propre au visiteur n'a rien à faire en base.
 
 ---
 
-## 1. Table maître — les 59 clés du navigateur
+## 1. Table maître — les 61 clés du navigateur
 
 La colonne « Écrit par » nomme le module, pas l'écran : un écran qui passe par
 `lib/crm-store.ts` est répliqué par `lib/crm-sync.ts`, et c'est ce second module qui
@@ -85,6 +85,8 @@ décide du sort de la donnée.
 | `sari_cart` | `contexts/CartContext.tsx` | panier du visiteur | local — **temporaire** : un panier n'est partagé qu'au moment de la commande, qui part en base | conforme à votre règle |
 | `sari_pending_cart` | `app/[locale]/cart/page.tsx` | relais entre pages du visiteur | **temporaire** | conforme |
 | `sari_pending_action` | `app/[locale]/connexion`, `app/[locale]/jobs/[id]` | redirection après connexion | **temporaire** | conforme |
+| `sari_pending_verification_email` | `app/[locale]/inscription`, `app/[locale]/confirm-email` | relais inscription → écran de confirmation (adresse à vérifier) | **temporaire** (`sessionStorage`) | conforme |
+| `sari_pending_verification_email_sent` | `app/[locale]/inscription`, `app/[locale]/confirm-email` | drapeau « courriel de vérification envoyé » pour ce même écran | **temporaire** (`sessionStorage`) | conforme |
 | `sari_pending_open_thread` | `app/[locale]/dashboard`, `MessagesModule` | fil de discussion ouvert | **temporaire** | conforme |
 | `sari_orders_ctx` | `lib/crm-store.ts`, `CommerceDesk` | contexte de l'écran de paiement | **temporaire** (reprise du tunnel) | conforme |
 | `sari_theme` | `contexts/ThemeContext.tsx` | thème du visiteur | **préférence** locale | conforme |
@@ -110,7 +112,7 @@ décide du sort de la donnée.
 
 ### Lecture de cette table
 
-- **59 clés repérées par le script, 58 lignes de motifs dans la carte**. Les entrées
+- **61 clés repérées par le script, 60 lignes de motifs dans la carte**. Les entrées
   à astérisque représentent plusieurs clés de synchronisation; le script vérifie leur
   présence et signale toute nouvelle clé non documentée.
 - **8 dettes nommées** (§6), conservées comme écarts connus plutôt que masquées :
