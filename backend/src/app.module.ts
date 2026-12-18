@@ -40,6 +40,7 @@ import { TaxesModule } from './modules/taxes/taxes.module';
 import { PaymentRecordsModule } from './modules/payments/payment-records.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { ApplicationsModule } from './modules/applications/applications.module';
+import { ApiKeysModule } from './modules/api-keys/api-keys.module';
 import { HeroModule } from './modules/hero/hero.module';
 import { HomeModule } from './modules/home/home.module';
 import { NewsletterModule } from './modules/newsletter/newsletter.module';
@@ -108,6 +109,7 @@ import { MailModule } from './modules/mail/mail.module';
     OrdersModule,
     QuotesModule,
     ApplicationsModule,
+    ApiKeysModule,
     HeroModule,
     HomeModule,
     NewsletterModule,

@@ -196,7 +196,7 @@ describe('LogRetentionTask — planification', () => {
     const { task, jobs } = makeTask();
     await task.applySchedule();
 
-    expect((jobs.get(LOG_RETENTION_JOB) as { running: boolean }).running).toBe(true);
+    expect((jobs.get(LOG_RETENTION_JOB) as { isActive: boolean }).isActive).toBe(true);
   });
 
   it('un démarrage sans base ne casse pas l’application', async () => {

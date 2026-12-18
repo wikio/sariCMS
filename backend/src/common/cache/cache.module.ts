@@ -7,7 +7,6 @@ import { AppCacheService } from './cache.service';
   imports: [
     NestCacheModule.register({
       ttl: Number(process.env.CACHE_TTL_SECONDS ?? 60) * 1000,
-      max: 1_000,
       isGlobal: true,
     }),
   ],

@@ -101,6 +101,28 @@ CREATE TABLE `refresh_tokens` (
   CONSTRAINT `refresh_tokens_userId_fkey` FOREIGN KEY (`userId`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ApiKey
+DROP TABLE IF EXISTS `api_keys`;
+CREATE TABLE `api_keys` (
+  `id`         INT          NOT NULL AUTO_INCREMENT,
+  `name`       VARCHAR(255) NOT NULL,
+  `keyPrefix`  VARCHAR(255) NOT NULL,
+  `keyHash`    VARCHAR(255) NOT NULL,
+  `scopes`     JSON         NOT NULL,
+  `active`     TINYINT(1)   NOT NULL DEFAULT 1,
+  `expiresAt`  DATETIME(3)  NULL,
+  `lastUsedAt` DATETIME(3)  NULL,
+  `createdAt`  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updatedAt`  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `deletedAt`  DATETIME(3)  NULL,
+  `createdBy`  INT          NULL,
+  `updatedBy`  INT          NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `api_keys_keyHash_key` (`keyHash`),
+  KEY `api_keys_keyHash_idx` (`keyHash`),
+  KEY `api_keys_deletedAt_idx` (`deletedAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- PasswordResetToken
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (

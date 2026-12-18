@@ -43,25 +43,25 @@ export class UpsertHomeSectionDto {
   @Min(0)
   sortOrder?: number;
 
-  @ApiPropertyOptional({ type: 'object' })
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
   @IsOptional()
   @Transform(({ value }) => toJson(value))
   @IsObject()
   texts?: Record<string, unknown>;
 
-  @ApiPropertyOptional({ type: 'object' })
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
   @IsOptional()
   @Transform(({ value }) => toJson(value))
   @IsObject()
   selection?: Record<string, unknown>;
 
-  @ApiPropertyOptional({ type: 'object' })
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
   @IsOptional()
   @Transform(({ value }) => toJson(value))
   @IsObject()
   settings?: Record<string, unknown>;
 
-  @ApiPropertyOptional({ type: 'object', description: 'Apparence du bloc (fond, hauteur, grille, CSS libre)' })
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true, description: 'Apparence du bloc (fond, hauteur, grille, CSS libre)' })
   @IsOptional()
   @Transform(({ value }) => toJson(value))
   @IsObject()
@@ -83,7 +83,7 @@ export class UpsertHomeSectionDto {
   @IsObject({ each: true })
   items?: unknown;
 
-  @ApiPropertyOptional({ type: 'object' })
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
   @IsOptional()
   @Transform(({ value }) => toJson(value))
   @IsObject()

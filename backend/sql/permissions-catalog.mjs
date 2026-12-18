@@ -60,6 +60,8 @@ export const SEED_ORDER = [
   // et non insérées par ordre alphabétique pour la raison écrite au-dessus :
   // les ids du seed sont séquentiels et les rôles y font référence.
   'payments', 'coupons', 'taxes',
+  // Gestion des clés d'API pour applications tierces : EN FIN, même règle.
+  'apiKeys',
 ];
 
 const unknown = SEED_ORDER.filter((r) => !API_RESOURCES.includes(r));

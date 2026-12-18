@@ -38,6 +38,7 @@
       "currencies": "Devises",
       "messages": "Messages",
       "permissions": "Permissions",
+      "apiKeys": "Clés API",
       "emails": "Emails",
       "vitrineSection": "Vitrine",
       "builder": "Constructeur",

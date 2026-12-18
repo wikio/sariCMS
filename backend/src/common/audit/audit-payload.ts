@@ -31,6 +31,7 @@ export const AUDIT_SECRET_FIELDS: ReadonlySet<string> = new Set([
   'totpCode',
   'partnerKey',
   'refreshToken',
+  'keyHash',
 ]);
 
 /** Tronque en signalant ce qui manque — la taille reste une information. */

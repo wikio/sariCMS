@@ -71,7 +71,7 @@ export class CreateContactInfoDto {
   @IsObject()
   social?: Record<string, string>;
 
-  @ApiPropertyOptional({ type: 'object' })
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
   @IsOptional()
   @IsObject()
   extras?: Record<string, unknown>;
