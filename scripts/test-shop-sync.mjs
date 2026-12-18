@@ -17,6 +17,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   couponFromApi,
@@ -33,7 +34,7 @@ import {
   toStringArray,
 } from '../lib/shop-mapping.ts';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const lire = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 const C = process.stdout.isTTY

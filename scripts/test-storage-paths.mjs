@@ -101,6 +101,15 @@ function loadTs(relativePath, imports = {}) {
 
 const storage = await import(pathToFileURL(path.join(ROOT, 'lib/storage-paths.mjs')).href);
 const cwd = process.cwd();
+/**
+ * Chemin attendu, construit avec `path.resolve` comme le module testé.
+ *
+ * Les valeurs littérales `/srv/saricms/shared/...` ne valent que sur POSIX :
+ * sous Windows, `path.resolve('/srv/...')` préfixe le lecteur courant et mêle
+ * les séparateurs. Comparer à une chaîne portable garde le même contrôle des
+ * deux côtés.
+ */
+const at = (...parts) => path.resolve(...parts);
 
 try {
   console.log('— lib/storage-paths.mjs —');
@@ -118,33 +127,33 @@ try {
 
   await check('SARICMS_STORAGE_ROOT reproduit l’arborescence du dépôt', () => {
     process.env.SARICMS_STORAGE_ROOT = '/srv/saricms/shared';
-    assert.equal(storage.storageDir('uploads'), '/srv/saricms/shared/public/uploads');
-    assert.equal(storage.storageDir('canvas'), '/srv/saricms/shared/public/canvas');
-    assert.equal(storage.storageDir('data'), '/srv/saricms/shared/data');
-    assert.equal(storage.storageDir('messages'), '/srv/saricms/shared/messages');
-    assert.equal(storage.storageDir('translate'), '/srv/saricms/shared/translate');
-    assert.equal(storage.storageDir('logs'), '/srv/saricms/shared/logs');
-    assert.equal(storage.storageFile('translate', 'fr', 'home.json'), '/srv/saricms/shared/translate/fr/home.json');
+    assert.equal(storage.storageDir('uploads'), at('/srv/saricms/shared/public/uploads'));
+    assert.equal(storage.storageDir('canvas'), at('/srv/saricms/shared/public/canvas'));
+    assert.equal(storage.storageDir('data'), at('/srv/saricms/shared/data'));
+    assert.equal(storage.storageDir('messages'), at('/srv/saricms/shared/messages'));
+    assert.equal(storage.storageDir('translate'), at('/srv/saricms/shared/translate'));
+    assert.equal(storage.storageDir('logs'), at('/srv/saricms/shared/logs'));
+    assert.equal(storage.storageFile('translate', 'fr', 'home.json'), path.join(at('/srv/saricms/shared/translate'), 'fr', 'home.json'));
   });
 
   await check('une variable par zone l’emporte sur la racine', () => {
     process.env.SARICMS_STORAGE_ROOT = '/srv/saricms/shared';
     process.env.SARICMS_DATA_DIR = '/mnt/cms/data-custom';
     process.env.SARICMS_UPLOADS_DIR = '/mnt/cms/uploads';
-    assert.equal(storage.storageDir('data'), '/mnt/cms/data-custom');
-    assert.equal(storage.storageFile('data', 'mail', 'policy.json'), '/mnt/cms/data-custom/mail/policy.json');
-    assert.equal(storage.storageDir('uploads'), '/mnt/cms/uploads');
-    assert.equal(storage.storageDir('canvas'), '/srv/saricms/shared/public/canvas');
+    assert.equal(storage.storageDir('data'), at('/mnt/cms/data-custom'));
+    assert.equal(storage.storageFile('data', 'mail', 'policy.json'), path.join(at('/mnt/cms/data-custom'), 'mail', 'policy.json'));
+    assert.equal(storage.storageDir('uploads'), at('/mnt/cms/uploads'));
+    assert.equal(storage.storageDir('canvas'), at('/srv/saricms/shared/public/canvas'));
   });
 
   await check('SARI_GED_ROOT / SARI_CANVAS_ROOT restent lus en repli', () => {
     process.env.SARICMS_STORAGE_ROOT = '/srv/saricms/shared';
     process.env.SARI_GED_ROOT = '/legacy/uploads';
     process.env.SARI_CANVAS_ROOT = '/legacy/canvas';
-    assert.equal(storage.storageDir('uploads'), '/legacy/uploads');
-    assert.equal(storage.storageDir('canvas'), '/legacy/canvas');
+    assert.equal(storage.storageDir('uploads'), at('/legacy/uploads'));
+    assert.equal(storage.storageDir('canvas'), at('/legacy/canvas'));
     process.env.SARICMS_UPLOADS_DIR = '/override/uploads';
-    assert.equal(storage.storageDir('uploads'), '/override/uploads');
+    assert.equal(storage.storageDir('uploads'), at('/override/uploads'));
   });
 
   await check('un chemin relatif est résolu depuis le répertoire de travail (et les espaces ignorés)', () => {
@@ -164,7 +173,7 @@ try {
     assert.equal(typeof cjs.storageFile, 'function');
     assert.equal(cjs.storageDir('data'), path.join(cwd, 'data'));
     process.env.SARICMS_STORAGE_ROOT = '/srv/saricms/shared';
-    assert.equal(cjs.storageDir('data'), '/srv/saricms/shared/data');
+    assert.equal(cjs.storageDir('data'), at('/srv/saricms/shared/data'));
   });
 
   console.log('\n— backend/src/common/storage-paths.ts —');
@@ -182,11 +191,11 @@ try {
 
   await check('SARICMS_STORAGE_ROOT place chaque zone au même emplacement que le frontend', () => {
     const env = { SARICMS_STORAGE_ROOT: '/srv/saricms/shared' };
-    assert.equal(resolve(env, 'uploads'), '/srv/saricms/shared/public/uploads');
-    assert.equal(resolve(env, 'canvas'), '/srv/saricms/shared/public/canvas');
-    assert.equal(resolve(env, 'json'), '/srv/saricms/shared/backend/storage/json');
-    assert.equal(resolve(env, 'cache'), '/srv/saricms/shared/backend/storage/cache/keyv.json');
-    assert.equal(resolve(env, 'catalogData'), '/srv/saricms/shared/data');
+    assert.equal(resolve(env, 'uploads'), at('/srv/saricms/shared/public/uploads'));
+    assert.equal(resolve(env, 'canvas'), at('/srv/saricms/shared/public/canvas'));
+    assert.equal(resolve(env, 'json'), at('/srv/saricms/shared/backend/storage/json'));
+    assert.equal(resolve(env, 'cache'), at('/srv/saricms/shared/backend/storage/cache/keyv.json'));
+    assert.equal(resolve(env, 'catalogData'), at('/srv/saricms/shared/data'));
   });
 
   await check('les variables historiques gardent la priorité sur la racine', () => {
@@ -198,11 +207,11 @@ try {
       CACHE_L2_PATH: '/custom/cache/keyv.json',
       CATALOG_JSON_PATH: '/custom/data',
     };
-    assert.equal(resolve(env, 'uploads'), '/custom/uploads');
-    assert.equal(resolve(env, 'canvas'), '/custom/canvas');
-    assert.equal(resolve(env, 'json'), '/custom/json');
-    assert.equal(resolve(env, 'cache'), '/custom/cache/keyv.json');
-    assert.equal(resolve(env, 'catalogData'), '/custom/data');
+    assert.equal(resolve(env, 'uploads'), at('/custom/uploads'));
+    assert.equal(resolve(env, 'canvas'), at('/custom/canvas'));
+    assert.equal(resolve(env, 'json'), at('/custom/json'));
+    assert.equal(resolve(env, 'cache'), at('/custom/cache/keyv.json'));
+    assert.equal(resolve(env, 'catalogData'), at('/custom/data'));
     // Le repli GED du frontend coïncide avec celui du backend par la racine.
     process.env.SARICMS_STORAGE_ROOT = '/srv/saricms/shared';
     assert.equal(storage.storageDir('uploads'), resolve({ SARICMS_STORAGE_ROOT: '/srv/saricms/shared' }, 'uploads'));
@@ -215,17 +224,17 @@ try {
       SARICMS_CANVAS_DIR: '/mnt/canvas',
       SARICMS_DATA_DIR: '/mnt/data',
     };
-    assert.equal(resolve(env, 'uploads'), '/mnt/uploads');
-    assert.equal(resolve(env, 'canvas'), '/mnt/canvas');
-    assert.equal(resolve(env, 'catalogData'), '/mnt/data');
+    assert.equal(resolve(env, 'uploads'), at('/mnt/uploads'));
+    assert.equal(resolve(env, 'canvas'), at('/mnt/canvas'));
+    assert.equal(resolve(env, 'catalogData'), at('/mnt/data'));
     // La variable historique garde le dernier mot si les deux sont posées.
-    assert.equal(resolve({ ...env, GED_UPLOAD_DIR: '/ged' }, 'uploads'), '/ged');
+    assert.equal(resolve({ ...env, GED_UPLOAD_DIR: '/ged' }, 'uploads'), at('/ged'));
   });
 
   await check('une chaîne vide ou espacée ne masque pas le repli', () => {
     assert.equal(
       resolve({ GED_UPLOAD_DIR: '   ', SARICMS_STORAGE_ROOT: '/srv/saricms/shared' }, 'uploads'),
-      '/srv/saricms/shared/public/uploads',
+      at('/srv/saricms/shared/public/uploads'),
     );
   });
 

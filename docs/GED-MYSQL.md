@@ -46,7 +46,7 @@ ged » produit exactement les trois symptômes rapportés :
 La règle est écrite une seule fois, dans `assetUrl(module, file)` de
 `lib/ged/prefix.mjs` (miroir backend : `ged-prefix.policy.ts`), et `module` vide veut
 dire « racine ». Les deux jeux d'assertions la verrouillent :
-`node scripts/test-ged.mjs` et `backend/src/modules/ged/ged.service.spec.ts`.
+`node --experimental-strip-types scripts/test-ged.mjs` et `backend/src/modules/ged/ged.service.spec.ts`.
 
 ---
 
@@ -250,7 +250,7 @@ charger — et `loadFromJSON` rejette le document entier, donc **tous** les gaba
 ## 6. Vérifier sans navigateur
 
 ```bash
-node scripts/test-ged.mjs            # 34 assertions : préfixes, versions, racine, catalogue
+node --experimental-strip-types scripts/test-ged.mjs   # 34 assertions : préfixes, versions, racine, catalogue
 node scripts/check-builder-kit.mjs   # la bibliothèque du constructeur
 cd backend && npx jest src/modules/ged   # 22 assertions sur le miroir backend
 ```

@@ -1,11 +1,15 @@
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
 export function load(file, imports = {}) {
-  const absolute = new URL(`../../${file}`, import.meta.url).pathname;
+  // `fileURLToPath` et non `.pathname` : sous Windows, `.pathname` rend `/D:/...`,
+  // et `D:\` + `/D:/...` donnait `D:\D:\...` (ENOENT sur tous les tests qui
+  // passent par ce chargeur).
+  const absolute = fileURLToPath(new URL(`../../${file}`, import.meta.url));
   const source = readFileSync(absolute, 'utf8');
   const { outputText } = ts.transpileModule(source, { fileName: file, compilerOptions: {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022,

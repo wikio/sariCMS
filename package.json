@@ -38,7 +38,7 @@
     "payments:test": "node --experimental-strip-types scripts/test-payment-records.mjs",
     "storage:audit": "node scripts/test-storage-map.mjs",
     "storage:test": "node scripts/test-storage-paths.mjs",
-    "upload:test": "node scripts/test-upload-hardening.mjs",
+    "upload:test": "node --experimental-strip-types scripts/test-upload-hardening.mjs",
     "contact:test": "node --test scripts/test-contact-routing.mjs scripts/test-contact-ui.mjs && npm --prefix backend test -- --runInBand contact-triage",
     "cms:test": "node scripts/test-data-cache.mjs && node --test scripts/test-cms-dedupe.mjs"
   },
