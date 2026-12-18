@@ -13,9 +13,10 @@ import { PRISMA_MODEL_FIELDS } from './model-fields';
  * à la casse, délégations ignorées (`$connect`, `_internal`) — et non dans le
  * branchement de `onModuleInit`.
  *
- * Un ancien `postinstall` masquait les échecs de génération. Une release peut
- * encore embarquer un client périmé (verrou de fichier, moteur absent). Signaler
- * les modèles manquants au démarrage, plutôt qu'au premier accès à un écran.
+ * Rien ne génère le client à l'installation (`npm ci` l'efface même) : une
+ * release peut donc embarquer un client périmé — verrou de fichier, moteur
+ * absent, étape oubliée. Signaler les modèles manquants au démarrage, plutôt
+ * qu'au premier accès à un écran.
  *
  * Hypothèse assumée : tout modèle du schéma devient une délégation du client —
  * c'est faux si `@@ignore` apparaît un jour, et il n'y en a aucun (contrôlé par
@@ -33,6 +34,29 @@ export function stalePrismaModels(client: unknown, declared: readonly string[]):
   // bruts donnerait une alerte pour chaque modèle du schéma.
   return declared.filter((model) => !known.has(model.toLowerCase()));
 }
+
+/**
+ * Traduit l'échec de `new PrismaClient()` quand le client n'a pas été généré.
+ *
+ * `@prisma/client` pose un placeholder dans `node_modules/.prisma/client` après
+ * `npm install` / `npm ci` : sans `prisma generate`, chaque instanciation lève
+ * « did not initialize yet ». Le message brut ne dit pas quoi lancer, et un
+ * `npm ci` (ou une réinstallation) efface le client généré — le remède est une
+ * commande, pas un débogage.
+ */
+export function prismaInitFailure(err: unknown): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/did not initialize yet/i.test(message)) {
+    return new Error(
+      'Client Prisma non généré. Lancez « npm run prisma:generate » dans backend/ ' +
+        '(ou « npx prisma generate »), puis redémarrez l’API. ' +
+        'Le client n’est pas produit par npm install et un npm ci l’efface : ' +
+        'DB_DRIVER=mysql|postgres l’exige, DB_DRIVER=json non.',
+    );
+  }
+  return err instanceof Error ? err : new Error(message);
+}
+
 @Injectable()
 export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
@@ -71,8 +95,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       await this.client.$connect();
       this.logger.log(`Prisma connected (${driver})`);
     } catch (err) {
-      this.logger.error(`Prisma init failed: ${(err as Error).message}`);
-      throw err;
+      const failure = prismaInitFailure(err);
+      this.logger.error(`Prisma init failed: ${failure.message}`);
+      throw failure;
     }
   }
 

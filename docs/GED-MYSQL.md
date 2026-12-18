@@ -161,7 +161,8 @@ faut le baseliner (`npx prisma migrate resolve --applied <nom>`), comme l'expliq
 
 ```bash
 cd backend
-npm install          # `postinstall` régénère le client Prisma
+npm install
+npm run prisma:generate   # obligatoire : npm install/ci ne génère pas le client Prisma
 npm run start:dev
 curl -s http://127.0.0.1:3001/api/v1/health   # {"success":true,…}
 ```

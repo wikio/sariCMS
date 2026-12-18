@@ -159,8 +159,10 @@ cd backend
 npx prisma generate
 ```
 
-> Sans cette étape, le backend démarre avec le driver JSON par défaut
-> (`DB_DRIVER=json`) et MySQL ne sera pas utilisé.
+> Sans cette étape, le backend **refuse de démarrer** avec
+> `@prisma/client did not initialize yet` (la commande à lancer est rappelée
+> dans le message). Il n'y a pas de repli silencieux sur le driver JSON :
+> `DB_DRIVER=mysql` est explicite dans `.env`.
 
 ### 3.3. Secrets JWT (à changer impérativement)
 

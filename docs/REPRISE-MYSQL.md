@@ -181,13 +181,18 @@ des deux a déjà été joué à moitié.
 
 **Le client Prisma périmé, ce 500 qui n'a rien à voir avec la migration.** Un modèle
 ajouté au schéma n'existe pas dans le client généré tant que `prisma generate` n'a
-pas tourné — et `postinstall` du backend lance `prisma generate || true`, donc un
-échec de génération (fichier verrouillé sous Windows, binaire indisponible hors
-ligne) ne se signale pas à l'installation. Symptôme : l'API démarre, la vitrine
-fonctionne, et un seul écran d'administration répond 500 — par exemple
-`Modèle Prisma « paymentRecord » introuvable dans le client généré`. Depuis cette
-vague, l'API écrit la liste complète des modèles manquants **au démarrage**
-(`PrismaService.onModuleInit`), ce qui se voit avant que quelqu'un ouvre l'écran.
+pas tourné. Rien ne le fait à votre place : `npm install` et `npm ci` ne
+génèrent pas le client (un `npm ci` **efface** même celui qui existait), et
+l'API refuse alors de démarrer avec
+`@prisma/client did not initialize yet` — message désormais accompagné de la
+commande à lancer. Deux symptômes, un même remède :
+- client **absent** : le démarrage s'arrête sur `Client Prisma non généré` ;
+- client **périmé** : l'API démarre, la vitrine fonctionne, et un seul écran
+  d'administration répond 500 — par exemple
+  `Modèle Prisma « paymentRecord » introuvable dans le client généré` ; depuis
+  cette vague, l'API écrit la liste complète des modèles manquants **au
+  démarrage** (`PrismaService.onModuleInit`), avant que quiconque ouvre l'écran.
+
 Le remède est le même dans les deux cas :
 
 ```bash
@@ -374,11 +379,12 @@ npx prisma generate
 npm run start:dev
 ```
 
-> ⚠️ **Sans `prisma generate`, le backend retombe silencieusement sur le
-> driver JSON** et votre base MySQL ne sera jamais lue. Au démarrage, le log
-> doit afficher `Database driver: mysql`. S'il affiche `json`, c'est que la
-> génération a échoué. Un `seed` qui annonce « JSON seed written » pendant que
-> vous croyez être sur MySQL a la même cause : `DB_DRIVER` absent ou à `json`.
+> ⚠️ **Sans `prisma generate`, le backend ne démarre pas** : il s'arrête sur
+> `@prisma/client did not initialize yet` (relancé avec la commande à jouer).
+> Aucun repli silencieux sur le driver JSON : `DB_DRIVER=mysql` est une
+> sélection explicite, et le log doit afficher `Database driver: mysql`. Un
+> `seed` qui annonce « JSON seed written » pendant que vous croyez être sur
+> MySQL signifie que `DB_DRIVER` est absent ou vaut `json` dans `.env`.
 
 > ⚠️ Deux pièges de `.env` : sans `JWT_ACCESS_SECRET`, la connexion au back-office
 > échoue avec `secretOrPrivateKey must have a value` ; et `npm run start:dev`

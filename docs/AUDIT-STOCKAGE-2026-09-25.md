@@ -492,9 +492,10 @@ la main).
 1. **Sauvegarder avant** : `mysqldump --single-transaction --routines u830983108_sari_cms`,
    plus une copie de `backend/public/uploads` et de `backend/storage/mail`. Un
    `git pull` ne détruit rien, une migration mal jouée si.
-2. **Arrêter l'API**, puis `cd backend && npx prisma generate` (le `postinstall` avale
-   un échec avec `|| true`, et un client Prisma périmé répond « Modèle introuvable »,
-   qui ressemble à un bug de code alors que c'est un fichier absent).
+2. **Arrêter l'API**, puis `cd backend && npx prisma generate` (rien ne le fait à
+   votre place — un `npm ci` efface même le client existant ; un client Prisma
+   absent bloque le démarrage, un client périmé répond « Modèle introuvable », qui
+   ressemble à un bug de code alors que c'est un fichier absent).
 3. **Créer ce qui manque** : `npm run db:schema-check` puis `npm run db:schema-fix`.
    Sans Node près de la base : jouer `backend/sql/migrate-payment-records.mysql.sql`,
    puis `backend/sql/migrate-coupons-taxes.mysql.sql` dans phpMyAdmin — et **jamais**
