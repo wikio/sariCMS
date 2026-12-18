@@ -345,6 +345,9 @@ export abstract class BaseCrudService<T extends BaseEntity> {
     delete clone.passwordHash;
     delete clone.totpSecret;
     delete clone.partnerKey;
+    // Empreinte des clés d'API : la valeur en clair n'existe qu'à la création
+    // ou à la régénération, jamais dans une réponse.
+    delete clone.keyHash;
     return clone;
   }
 

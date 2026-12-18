@@ -70,6 +70,9 @@ export const WRITABLE_FIELDS: Record<string, string[]> = {
     'ip', 'country',
   ],
   roles: ['name', 'slug', 'description', 'permissionIds', 'isSystem'],
+  // Clés d'API : jamais `keyHash` ni `keyPrefix` — le serveur les fabrique, et
+  // `expiresInDays` n'est qu'un calcul d'expiration côté création.
+  'api-keys': ['name', 'scopes', 'active', 'expiresInDays'],
 };
 
 const DEFAULTS: Record<string, Record<string, unknown>> = {

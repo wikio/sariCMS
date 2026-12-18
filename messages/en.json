@@ -38,6 +38,7 @@
       "currencies": "Currencies",
       "messages": "Messages",
       "permissions": "Permissions",
+      "apiKeys": "API keys",
       "emails": "Emails",
       "vitrineSection": "Storefront",
       "builder": "Builder",

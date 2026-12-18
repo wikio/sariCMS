@@ -98,7 +98,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' data: https://fonts.gstatic.com",
               "img-src 'self' data: https: blob:",
-              "connect-src 'self' https://images.unsplash.com https://sarisysteme.com https://www.google.com",
+              "connect-src 'self' https://images.unsplash.com https://sarisysteme.com https://api.sarisysteme.com https://www.google.com",
               "frame-src 'self' https://www.google.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",

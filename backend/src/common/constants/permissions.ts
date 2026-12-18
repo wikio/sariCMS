@@ -31,6 +31,7 @@ export const RESOURCES = [
   'payments',
   'coupons',
   'taxes',
+  'apiKeys',
 ] as const;
 // ^ `payments` porte le relevé des encaissements. `coupons` et `taxes` étaient
 // pilotés par un `@CrudResource` sans être déclarés ici : la permission

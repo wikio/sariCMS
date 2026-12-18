@@ -86,7 +86,7 @@ export class AppCacheService implements OnModuleInit, OnModuleDestroy {
   }
 
   async reset(): Promise<void> {
-    await this.memory.reset();
+    await this.memory.clear();
     this.memoryIndex.clear();
     this.dirty = true;
     this.flush();

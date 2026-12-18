@@ -33,6 +33,7 @@ export const NEWSLETTER_REPOSITORY = Symbol('NEWSLETTER_REPOSITORY');
 export const COUPON_REPOSITORY = Symbol('COUPON_REPOSITORY');
 export const TAX_RULE_REPOSITORY = Symbol('TAX_RULE_REPOSITORY');
 export const PAYMENT_RECORD_REPOSITORY = Symbol('PAYMENT_RECORD_REPOSITORY');
+export const API_KEY_REPOSITORY = Symbol('API_KEY_REPOSITORY');
 
 export const COLLECTIONS = {
   users: 'users',
@@ -68,6 +69,7 @@ export const COLLECTIONS = {
   coupons: 'coupons',
   taxRules: 'tax_rules',
   paymentRecords: 'payment_records',
+  apiKeys: 'api_keys',
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
@@ -106,4 +108,5 @@ export const PRISMA_MODEL_BY_COLLECTION: Record<string, string> = {
   coupons: 'coupon',
   tax_rules: 'taxRule',
   payment_records: 'paymentRecord',
+  api_keys: 'apiKey',
 };

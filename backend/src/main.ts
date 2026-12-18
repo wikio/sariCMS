@@ -33,7 +33,7 @@ async function bootstrap() {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'x-lang', 'x-locale'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept-Language', 'x-lang', 'x-locale', 'x-api-key'],
   });
 
   app.use(

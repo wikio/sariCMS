@@ -12,7 +12,7 @@ import {
   Menu as MenuIcon, Compass, Scale, Settings, ShoppingCart,
   Users, UserCog, FileCheck, Sliders, ExternalLink, LogOut,
   Shield, Search, ChevronDown, ChevronLeft, Palette, BarChart3, ScrollText,
-  Tags, UserPlus, UserRound, MessageSquareText, Eye,
+  Tags, UserPlus, UserRound, MessageSquareText, Eye, KeyRound,
   LayoutTemplate, MailPlus, Mail, FileUp, Download, Database, HelpCircle,
 } from 'lucide-react';
 
@@ -208,6 +208,7 @@ function Shell({ children, page }: { children: ReactNode; page?: string }) {
     { id: 'visibility', icon: Eye, label: t('menu.visibility'), href: `/${locale}/admin/visibility` },
     { id: 'messages', icon: MessageSquareText, label: t('menu.messages'), href: `/${locale}/admin/messages` },
     { id: 'users', icon: UserCog, label: t('menu.users'), href: `/${locale}/admin/users` },
+    { id: 'api-keys', icon: KeyRound, label: t('menu.apiKeys'), href: `/${locale}/admin/api-keys` },
 
     { type: 'divider', label: t('menu.vitrineSection') },
     {
