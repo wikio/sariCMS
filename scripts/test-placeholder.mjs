@@ -30,6 +30,8 @@ function loadTsModule(relPath, cache = new Map()) {
   cache.set(abs, mod);
   const localRequire = (spec) => {
     if (spec.startsWith('./') || spec.startsWith('../')) {
+      const raw = path.resolve(path.dirname(abs), spec);
+      if (raw.endsWith('.mjs') && fs.existsSync(raw)) return require(raw);
       const candidate = path.resolve(path.dirname(abs), spec.endsWith('.ts') ? spec : `${spec}.ts`);
       if (fs.existsSync(candidate)) return loadTsModule(candidate, cache);
     }

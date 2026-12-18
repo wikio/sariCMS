@@ -13,7 +13,7 @@
  *   GrapesJS tourne dans une iframe : le composant qui l'héberge reste un composant React
  *   normal, sans `use client` contorsionnéni de provider.
  * - Ce qui coûte le plus cher à écrire est livré avec lui : poignées de transformation,
- *   sélection multiple, brosses, filtres d'image, import SVG, et `initAligningGuidelines`
+ *   sélection multiple, brosses, filtres d'image, import SVG, et `AligningGuidelines`
  *   dans `fabric/extensions` pour les guides d'alignement.
  *
  * Ce module ne dessine aucune interface et ne connaît pas les panneaux React : il expose
@@ -307,6 +307,14 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
     centeredScaling: false,
     uniScaleKey: 'shiftKey',
     altActionKey: 'ctrlKey',
+    // Fabric 7 a retourné ces trois défauts à `true` (ils étaient `false` en 6).
+    // Sans ces lignes, un clic droit avec l'outil Texte poserait un Textbox, et un
+    // clic droit avec la main déplacerait la vue : les gestionnaires `mouse:down`
+    // ci-dessous ne distinguent pas le bouton. On garde le geste gauche seul, et
+    // on continue de masquer le menu contextuel du navigateur sur le plan.
+    fireRightClick: false,
+    fireMiddleClick: false,
+    stopContextMenu: true,
   });
 
   let tool: ToolId = 'select';
@@ -1826,8 +1834,20 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   try {
     // Les guides d'alignement viennent de l'extension officielle de Fabric. Si elle
     // manque (build allégé), l'atelier reste pleinement utilisable sans elle.
-    const extensions = (await import('fabric/extensions')) as unknown as { initAligningGuidelines?: (c: Canvas, o?: Record<string, unknown>) => void };
-    extensions.initAligningGuidelines?.(canvas, { color: '#a3e635', lineWidth: 1, density: 12 });
+    // Fabric 7 a remplacé la fonction `initAligningGuidelines(canvas, options)` par
+    // une classe qui s'abonne au canevas dans son constructeur ; les réglages
+    // s'appellent désormais `margin`, `width` et `color` (plus `lineWidth`/`density`).
+    // Garder l'ancien appel ne levait aucune erreur : les guides disparaissaient,
+    // en silence. On accepte les deux formes pour qu'un retour en arrière reste possible.
+    const extensions = (await import('fabric/extensions')) as unknown as {
+      initAligningGuidelines?: (c: Canvas, o?: Record<string, unknown>) => void;
+      AligningGuidelines?: new (c: Canvas, o?: Record<string, unknown>) => unknown;
+    };
+    const guides = { color: '#a3e635', width: 1, margin: 12 };
+    if (extensions.AligningGuidelines) new extensions.AligningGuidelines(canvas, guides);
+    else if (extensions.initAligningGuidelines) {
+      extensions.initAligningGuidelines(canvas, { color: guides.color, lineWidth: guides.width, density: guides.margin });
+    }
   } catch {
     /* un confort, pas une fonction */
   }

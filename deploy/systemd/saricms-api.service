@@ -8,6 +8,7 @@ User=saricms
 Group=saricms
 WorkingDirectory=/srv/saricms/current/backend
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=SARICMS_STORAGE_ROOT=/srv/saricms/shared
 EnvironmentFile=/etc/saricms/api.env
 ExecStart=/usr/bin/env node dist/main.js
 Restart=on-failure

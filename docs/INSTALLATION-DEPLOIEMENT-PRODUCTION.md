@@ -66,6 +66,18 @@ npm ci
 npm run dev
 ```
 
+### `next dev` qui recompile en boucle ou s’arrête sur une erreur Turbopack
+
+Symptômes, surtout sous Windows : Turbopack relance sans cesse `Compiling /…` et les journaux affluent, alors qu’aucun fichier n’a été modifié ; ou bien le serveur s’arrête sur `FATAL: An unexpected Turbopack error occurred`, avec dans la console du navigateur `[Server HMR] Subscription error, resubscribing: … EcmascriptMergedChunkVersion … no longer exists`. C’est un défaut connu de Next 16.x (`vercel/next.js` #100267, #103018, #100291), pas du site : après un redémarrage du serveur ou avec le cache disque de développement, le premier message HMR envoyé est un `restart` que chaque onglet suit en se rechargeant, et la boucle repart.
+
+Le dépôt désactive le cache disque persistant de Turbopack en développement (`experimental.turbopackFileSystemCacheForDev` dans `next.config.mjs` ; `SARICMS_TURBOPACK_FS_CACHE=1` le réactive pour un démarrage à froid plus rapide). Si la boucle revient malgré tout :
+
+1. Arrêter `npm run dev`, fermer les onglets du site, supprimer le cache : `rm -rf .next` (PowerShell : `Remove-Item -Recurse -Force .next`).
+2. Relancer `npm run dev`. Au besoin, passer par le compilateur sans Turbopack : `npx next dev -p 5000 --webpack`.
+3. Vérifier aussi qu’aucune écriture continue n’a lieu dans le dépôt : `next dev` surveille tous les fichiers **non ignorés** par `.gitignore`, et les données écrites par l’administration (`logs/`, `data/mail/*`, journaux d’audit, médias) y sont désormais ignorées. Les fichiers de contenu livrés dans `data/` restent suivis ; pour les sortir du veilleur, les déplacer via `SARICMS_DATA_DIR` (voir `docs/STOCKAGE-PERSISTANT.md`).
+
+Ce dépannage ne concerne que le serveur de développement. En production, le site tourne avec `next start` sur un build fait par `npm run build`, et cette boucle HMR n’existe pas.
+
 Pour contrôler les changements avant livraison :
 
 ```bash
@@ -153,6 +165,9 @@ PUBLIC_SITE_ORIGIN=https://cms.example.org
 NEXT_PUBLIC_CMS_API_URL=/api/v1
 CMS_API_INTERNAL_URL=http://127.0.0.1:3001/api/v1
 MAIL_INTERNAL_KEY=REMPLACER_PAR_LA_CLE_COMMUNE
+# Racine des dossiers mutables (data, messages, translate, logs, public/uploads,
+# public/canvas) : l'arbre partagé du §6. Voir docs/STOCKAGE-PERSISTANT.md.
+SARICMS_STORAGE_ROOT=/srv/saricms/shared
 ```
 
 **`/etc/saricms/api.env`** (exemple à adapter, pas des identifiants utilisables) :
@@ -165,6 +180,9 @@ API_PREFIX=api/v1
 CORS_ORIGINS=https://cms.example.org
 DB_DRIVER=mysql
 DATABASE_URL="mysql://sari_app:MOT_DE_PASSE_ENCODE@127.0.0.1:3306/sari_cms"
+# Même racine partagée que côté Next : à défaut des variables ci-dessous, chaque
+# zone y est résolue (public/uploads, public/canvas, backend/storage/json…).
+SARICMS_STORAGE_ROOT=/srv/saricms/shared
 JSON_STORE_PATH=/srv/saricms/shared/backend/storage/json
 CACHE_L2_PATH=/srv/saricms/shared/backend/storage/cache/keyv.json
 CATALOG_JSON_PATH=/srv/saricms/shared/data
@@ -191,6 +209,7 @@ SMTP_FROM="Votre site <noreply@example.org>"
 - Adapter le domaine, l’adresse d’expédition et le mot de passe SQL. Encoder les caractères réservés du nom/mot de passe dans l’URL (`@`, `:`, `/`, `%`, `#`…), ou choisir un secret hexadécimal aléatoire. N’utiliser ni `root` ni un compte SQL global pour l’application. `CORS_ORIGINS` contient des **origines exactes**, sans `/` final, séparées par des virgules ; pas de `*`.
 - En MySQL, `JSON_STORE_PATH` reste important : le service mail lit `mail/smtp.json` et `mail/outbox.json` à côté de `json/`. Les réglages SMTP enregistrés en administration peuvent primer sur l’environnement. Port 587 = STARTTLS ; 465 = TLS implicite (`SMTP_SECURE=true`) selon le fournisseur. Renseigner SPF/DKIM/DMARC pour le domaine expéditeur. Ne pas utiliser le mode fichier comme preuve de livraison.
 - Pour le [LLM de tri du contact](CONTACT-TRI-ET-ROUTAGE.md), les champs de l’administration priment sur `CONTACT_AI_URL`, `CONTACT_AI_MODEL` et `CONTACT_AI_API_KEY` de Nest. Conserver aussi le dossier privé à côté de `JSON_STORE_PATH` : il peut contenir la clé.
+- **Stockage persistant** : `SARICMS_STORAGE_ROOT=/srv/saricms/shared` (ou les variables par zone `SARICMS_DATA_DIR`, `SARICMS_UPLOADS_DIR`… et les historiques `SARI_GED_ROOT`, `GED_UPLOAD_DIR`) font pointer toutes les écritures de l’administration sur l’arbre partagé du §6 au lieu du répertoire de la release. Les fichiers `/uploads/*` et `/canvas/*` déposés après le démarrage sont servis à chaud (réécriture Next vers `/api/storage/...`, et/ou `location` Nginx déjà fournie). Détail, Coolify et S3-compatible : [Stockage persistant](STOCKAGE-PERSISTANT.md).
 
 ## 4. Installer et construire les deux applications
 
@@ -426,6 +445,9 @@ Restaurer d’abord **ailleurs** : contrôler les empreintes, créer une base **
 | Pas de mail, `internal_key_missing`, envoi affiché seulement dans l’outbox | Comparer la présence de la même clé dans les deux services sans l’afficher ; vérifier le mode SMTP effectif, le fichier de réglages, TLS/port, journaux et réception réelle. |
 | 429 en charge | Distinguer limite Nest / proxy Next. Observer les IP réellement vues derrière le proxy et les appels SSR partagés avant de dimensionner `THROTTLE_LIMIT` ou les limites Next ; ne pas supprimer les protections. Faire un test de charge avant une ouverture importante. |
 | Textes anciens ou build interrompu | Espace disque/RAM, `messages/` et `translate/` cohérents. Examiner `intl:check` ; réparer sur copie, pas sur les textes actifs. Relancer dans une nouvelle release. |
+| `next dev` recompile en boucle, `Turbopack error` ou `Subscription error, resubscribing` | Défaut connu de Next 16.x, sans effet sur la production : arrêter le serveur, `rm -rf .next`, relancer (ou `npx next dev -p 5000 --webpack`). Développement : voir §1 « `next dev` qui recompile en boucle ». |
+| Le contenu modifié dans l’administration paraît avec retard (30 s) | Cache mémoire de la vitrine : `CMS_CACHE_TTL` (contenu) et `HOME_CACHE_TTL_MS` (accueil), 30 000 ms par défaut ; les vider ou redémarrer le serveur Next après une modification attendue immédiatement. En production, chaque instance garde son propre cache : redémarrer les processus concernés. |
+| `npm audit` signale des paquets | Lancer `npm audit --omit=dev` dans les deux dossiers (racine et `backend/`) : c’est ce qui tourne en production. À jour au 18/12/2026 : **0 vulnérabilité côté vitrine**, **5 modérées côté API** (`@nestjs/core` ≤ 11.1.17, avis SSE sans objet ici : aucun `@Sse` dans `backend/src`). Les `overrides` de `backend/package.json` (multer, body-parser, lodash, js-yaml, qs, uuid, file-type, effect, deepmerge-ts, glob, picomatch, tmp, minimatch) tiennent ces paquets au-dessus des versions fautives sans attendre Nest 12 ; ne pas les retirer sans relire l’audit. `fabric@7` exige `westures` en dépendance directe (`fabric/extensions`) : ne pas le retirer non plus. |
 
 ### Ce qui a été vérifié sur cette version
 

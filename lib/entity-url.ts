@@ -154,24 +154,29 @@ export function findByRouteKey<T extends RoutableEntity>(
   // 1) ID canonique partagé : parentId de la traduction, ou id de la fiche par défaut.
   const byRouteId = items.find((item) => entityRouteId(item) && entityRouteId(item) === id);
   if (byRouteId && (id === raw || entityRouteKey(byRouteId) === raw)) return byRouteId;
-  if (byRouteId) return byRouteId; // slug périmé, l'ID canonique suffit à résoudre la fiche
 
   // 2) Anciennes URL avec l'ID propre à la ligne (ex. /en/news/1001-slug).
   const byId = items.find((item) => entityId(item) && entityId(item) === id);
   if (byId && (id === raw || entityRouteKey(byId) === raw)) return byId;
 
-  // 3) Segment complet == slug stocké (URLs historiques sans ID)
+  // 3) Segment complet == slug stocké (URLs historiques sans ID).
+  //    Avant le repli sur l'ID numérique : un slug qui commence par un nombre
+  //    (« 107-bulletin ») désigne la fiche dont le slug vaut exactement ce
+  //    texte, pas celle dont l'id vaut 107.
   const byFullSlug = items.find((item) => entitySlug(item) === raw);
   if (byFullSlug) return byFullSlug;
-  if (byId) return byId; // slug modifié, mais même identifiant
 
-  // 4) Partie texte == slug stocké
+  // 4) Slugs périmés : l'ID en tête reste suffisant pour retrouver la fiche.
+  if (byRouteId) return byRouteId;
+  if (byId) return byId;
+
+  // 5) Partie texte == slug stocké
   if (slugPart && slugPart !== raw) {
     const bySlug = items.find((item) => entitySlug(item) === slugPart);
     if (bySlug) return bySlug;
   }
 
-  // 5) legacyId (lien entre versions linguistiques)
+  // 6) legacyId (lien entre versions linguistiques)
   const byLegacy = items.find(
     (item) => item.legacyId != null && String(item.legacyId) === id,
   );

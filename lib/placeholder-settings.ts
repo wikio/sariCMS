@@ -6,6 +6,7 @@
  */
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageFile } from './storage-paths.mjs';
 import {
   DEFAULT_PLACEHOLDER_CONFIG,
   sanitizePlaceholderConfig,
@@ -13,7 +14,7 @@ import {
 } from './placeholder-engine';
 
 function settingsFile(): string {
-  return process.env.PLACEHOLDER_SETTINGS_FILE || path.join(process.cwd(), 'data', 'placeholder-settings.json');
+  return process.env.PLACEHOLDER_SETTINGS_FILE || storageFile('data', 'placeholder-settings.json');
 }
 
 let writeQueue: Promise<unknown> = Promise.resolve();

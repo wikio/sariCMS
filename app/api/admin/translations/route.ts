@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageDir } from '@/lib/storage-paths.mjs';
 import {
   TranslationConflictError,
   TranslationPathError,
@@ -9,7 +10,7 @@ import {
   saveAtelierFile,
 } from '@/lib/translate-store';
 
-const TRANSLATIONS_DIR = path.join(process.cwd(), 'translate');
+const TRANSLATIONS_DIR = storageDir('translate');
 const ALLOWED_LOCALES = ['fr', 'en', 'ar'];
 
 // ✅ Sécuriser le chemin pour empêcher le directory traversal
@@ -69,8 +70,13 @@ export async function GET(request: NextRequest) {
     if (filePath) {
       // ✅ Lire un fichier spécifique
       const sanitizedPath = sanitizePath(filePath);
-      const fullPath = path.join(localeDir, sanitizedPath);
-      
+      const fullPath = path.resolve(localeDir, sanitizedPath);
+      // Le chemin demandé ne sort jamais du dossier de la langue : `path.join`
+      // accepterait un segment absolu ou remontant hors de l'atelier.
+      if (fullPath !== path.resolve(localeDir) && !fullPath.startsWith(path.resolve(localeDir) + path.sep)) {
+        return NextResponse.json({ error: 'Chemin refusé' }, { status: 400 });
+      }
+
       const content = await fs.readFile(fullPath, 'utf-8');
       const data = JSON.parse(content);
       

@@ -15,6 +15,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
+import { storageFile } from './storage-paths.mjs';
 
 export type EventRegistrationStatus =
   | 'pending'
@@ -72,7 +73,7 @@ interface Store {
 }
 
 function storeFile(): string {
-  return process.env.EVENT_REGISTRATIONS_FILE || path.join(process.cwd(), 'data', 'event-registrations.json');
+  return process.env.EVENT_REGISTRATIONS_FILE || storageFile('data', 'event-registrations.json');
 }
 
 export function normalizeEmail(email: string): string {

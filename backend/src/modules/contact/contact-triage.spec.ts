@@ -397,7 +397,7 @@ describe('Contact — relais, décision et dossier avec le vrai JWT et un magasi
         configured: true,
         model: 'local-test',
         source: 'env',
-        overrides: { ...empty, hasKey: false },
+        overrides: { ...empty, hasKey: false, systemPrompt: '', userPromptTemplate: '' },
       });
       expect((await testDraft(form).expect(200)).body).toEqual({ code: 'ok' });
       const probe = lastCall();
@@ -428,11 +428,12 @@ describe('Contact — relais, décision et dossier avec le vrai JWT et un magasi
         configured: true,
         source: 'admin',
         model: form.model,
-        overrides: { url: form.url, model: form.model, hasKey: true },
+        overrides: { url: form.url, model: form.model, hasKey: true, systemPrompt: '', userPromptTemplate: '' },
       });
       expect(new ContactAiSettingsService(config).status()).toEqual(saved);
       expect(await getStatus(5)).toEqual(saved);
-      expect(fs.statSync(privateFile()).mode & 0o777).toBe(0o600);
+      // NTFS ignore `chmod` : le test de permission n'a de sens que sur POSIX.
+      if (process.platform !== 'win32') expect(fs.statSync(privateFile()).mode & 0o777).toBe(0o600);
       expect(fs.readdirSync(join(dir, 'private'))).toEqual(['contact-ai.json']);
       await put({ url: form.url, model: 'v2', apiKey: '' }).expect(200);
       await submit().expect(201);

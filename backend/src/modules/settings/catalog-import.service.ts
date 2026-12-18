@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { COLLECTIONS, REPOSITORY_FACTORY } from '../../common/constants/tokens';
+import { backendStoragePath } from '../../common/storage-paths';
 import { BaseEntity, ICrudRepository, RepositoryFactory } from '../../common/crud/interfaces/repository.interface';
 import { slugify } from '../../common/crud/query.util';
 
@@ -276,7 +277,9 @@ export class CatalogImportService {
   }
 
   private resolveDataRoot(): string {
-    const configured = this.config.get<string>('CATALOG_JSON_PATH');
+    // `CATALOG_JSON_PATH`, sinon `SARICMS_STORAGE_ROOT/data` (volume partagé : le
+    // `data` du frontend et celui de l'import catalogue sont le même dossier).
+    const configured = backendStoragePath('catalogData', (key) => this.config.get<string>(key));
     const candidates = [
       configured,
       path.resolve(process.cwd(), '../data'),

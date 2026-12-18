@@ -133,7 +133,7 @@ falsifié » — la page ne devine pas, elle rapporte.
 ## Recettes
 
 ```bash
-node scripts/test-verification.mjs    # 22 assertions, dont le magasin sur fichier réel
+node --experimental-strip-types scripts/test-verification.mjs   # 22 assertions, dont le magasin sur fichier réel
 node scripts/check-translations.mjs   # les clés de la page existent en fr/en/ar
 npm run routes:check -- --url http://127.0.0.1:5000   # les deux routes publiques rendent
 ```

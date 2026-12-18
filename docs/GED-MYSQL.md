@@ -46,7 +46,7 @@ ged » produit exactement les trois symptômes rapportés :
 La règle est écrite une seule fois, dans `assetUrl(module, file)` de
 `lib/ged/prefix.mjs` (miroir backend : `ged-prefix.policy.ts`), et `module` vide veut
 dire « racine ». Les deux jeux d'assertions la verrouillent :
-`node scripts/test-ged.mjs` et `backend/src/modules/ged/ged.service.spec.ts`.
+`node --experimental-strip-types scripts/test-ged.mjs` et `backend/src/modules/ged/ged.service.spec.ts`.
 
 ---
 
@@ -161,7 +161,8 @@ faut le baseliner (`npx prisma migrate resolve --applied <nom>`), comme l'expliq
 
 ```bash
 cd backend
-npm install          # `postinstall` régénère le client Prisma
+npm install
+npm run prisma:generate   # obligatoire : npm install/ci ne génère pas le client Prisma
 npm run start:dev
 curl -s http://127.0.0.1:3001/api/v1/health   # {"success":true,…}
 ```
@@ -171,7 +172,8 @@ lit le backend**. Par défaut le backend résout `../public/uploads` depuis
 `backend/`, ce qui tombe juste en monorepo. Sur deux conteneurs (front d'un côté,
 API de l'autre), il faut monter le **même volume** des deux côtés, ou poser
 `GED_UPLOAD_DIR` sur ce volume partagé — sinon une planche enregistrée par l'API
-n'apparaît pas dans le `<img>` servi par Next.
+n'apparaît pas dans le `<img>` servi par Next. Alternative unique pour les deux
+services : `SARICMS_STORAGE_ROOT` (voir [Stockage persistant](STOCKAGE-PERSISTANT.md)).
 
 ### 3.4 Les permissions de l'admin
 
@@ -196,7 +198,7 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:3001/api/v1
 ```
 
 ```bash
-npm install          # ajoute `fabric@^6.9.1`
+npm install          # ajoute `fabric@^7.4.0` (+ `westures`, requis par `fabric/extensions`)
 npm run dev          # http://localhost:5000
 ```
 
@@ -249,7 +251,7 @@ charger — et `loadFromJSON` rejette le document entier, donc **tous** les gaba
 ## 6. Vérifier sans navigateur
 
 ```bash
-node scripts/test-ged.mjs            # 34 assertions : préfixes, versions, racine, catalogue
+node --experimental-strip-types scripts/test-ged.mjs   # 34 assertions : préfixes, versions, racine, catalogue
 node scripts/check-builder-kit.mjs   # la bibliothèque du constructeur
 cd backend && npx jest src/modules/ged   # 22 assertions sur le miroir backend
 ```

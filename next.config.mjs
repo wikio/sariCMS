@@ -46,8 +46,27 @@ const legalRedirects = Object.entries(LEGAL_ALIASES).map(([from, to]) => ({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Next 16.5 écrit `AGENTS.md` à la racine au démarrage de `next dev` et de
+  // `next build`. Le dépôt n'en veut pas (le fichier apparaîtrait comme un
+  // changement non suivi à chaque lancement) et les deux options qui le
+  // gouvernent sont explicites ici.
+  agentRules: false,
   transpilePackages: ['grapesjs'],
   serverExternalPackages: ['@napi-rs/canvas', 'qrcode'],
+  experimental: {
+    agentUpgrade: false,
+    // Next 16.3 active par défaut le cache disque persistant de Turbopack en
+    // développement (`.next/dev/cache`). Un cache laissé par une session
+    // précédente, relu après un redémarrage ou un changement de branche, est la
+    // cause publiée des boucles de rechargement et des panics
+    // `TurbopackInternalError` observés en `next dev` (vercel/next.js #100267,
+    // #103018, #100291) : le serveur renvoie un message `restart` au premier
+    // abonnement HMR, chaque onglet se recharge, se réabonne, et la boucle
+    // repart. On le désactive donc par défaut en développement ; le démarrage à
+    // froid est un peu plus lent, la session ne se coince plus. Réactiver :
+    // SARICMS_TURBOPACK_FS_CACHE=1. Sans effet sur `next build`.
+    turbopackFileSystemCacheForDev: process.env.SARICMS_TURBOPACK_FS_CACHE === '1',
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },
@@ -120,6 +139,26 @@ const nextConfig = {
         ],
       },
       {
+        // Même politique pour les gabarits du canvas : un fichier déposé dans
+        // `public/canvas` (ou la zone de stockage résolue) est servi sur l'origine
+        // du site ; s'il s'y trouve un SVG, il ne doit rien exécuter.
+        source: '/canvas/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'none'",
+              "style-src 'unsafe-inline'",
+              "img-src 'self' data:",
+              "base-uri 'none'",
+              "form-action 'none'",
+              "frame-ancestors 'none'",
+            ].join('; '),
+          },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
         // Les images SVG générées à la volée par `/api/placeholder` sont des documents
         // vectoriels purs : cette CSP stricte empêche toute exécution de script ou
         // chargement externe si l'URL est ouverte directement dans un onglet.
@@ -166,12 +205,25 @@ const nextConfig = {
     return legalRedirects;
   },
   async rewrites() {
-    return [
-      {
-        source: '/api/v1/:path*',
-        destination: `${cmsInternal}/:path*`,
-      },
-    ];
+    return {
+      // Avant le contrôle du système de fichiers : les médias GED et les gabarits
+      // du canvas sont écrits à l'exécution et peuvent vivre hors de `public/`
+      // (`SARICMS_STORAGE_ROOT`, `SARICMS_UPLOADS_DIR`, `SARI_GED_ROOT`…, voir
+      // `lib/storage-paths.mjs`). Next ne sert statiquement que le contenu de
+      // `public/` connu au démarrage : ces deux préfixes publics passent donc par
+      // une route qui lit la zone de stockage résolue à chaud. En Nginx, le vhost
+      // peut servir le même dossier directement ; les deux lisent la même arborescence.
+      beforeFiles: [
+        { source: '/uploads/:path*', destination: '/api/storage/uploads/:path*' },
+        { source: '/canvas/:path*', destination: '/api/storage/canvas/:path*' },
+      ],
+      afterFiles: [
+        {
+          source: '/api/v1/:path*',
+          destination: `${cmsInternal}/:path*`,
+        },
+      ],
+    };
   },
 };
 

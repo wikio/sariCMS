@@ -19,6 +19,7 @@
  */
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageDir } from './storage-paths.mjs';
 import {
   DEFAULT_LAYOUT,
   DEFAULT_POLICY,
@@ -31,7 +32,7 @@ import {
   type MailSentEntry,
 } from './mail-center';
 
-const DIR = path.join(process.cwd(), 'data', 'mail');
+const DIR = path.join(storageDir('data'), 'mail');
 const FILE_POLICY = path.join(DIR, 'policy.json');
 const FILE_MODULES = path.join(DIR, 'modules.json');
 const FILE_LAYOUTS = path.join(DIR, 'layouts.json');

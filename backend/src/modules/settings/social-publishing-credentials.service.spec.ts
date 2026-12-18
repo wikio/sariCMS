@@ -32,7 +32,8 @@ describe('SocialPublishingCredentialsService', () => {
     const encryptedFile = path.join(directory, 'social-publishing', 'credentials.enc.json');
     const stored = await readFile(encryptedFile, 'utf8');
     expect(stored).not.toContain('test-secret-token');
-    expect((await stat(encryptedFile)).mode & 0o777).toBe(0o600);
+    // `chmod` n'a aucun effet sur NTFS : la permission du fichier n'est vérifiable que sur POSIX.
+    if (process.platform !== 'win32') expect((await stat(encryptedFile)).mode & 0o777).toBe(0o600);
     expect(await service.credentials('telegram')).toEqual({ botToken: 'test-secret-token', chatId: '@sari_news' });
 
     await service.clear('telegram');

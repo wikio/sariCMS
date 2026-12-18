@@ -72,6 +72,7 @@ function loadTsModule(relPath, cache = new Map()) {
           };
         }
       }
+      if (base.endsWith('.mjs') && fs.existsSync(base)) return require(base);
       const candidate = base.endsWith('.ts') ? base : `${base}.ts`;
       if (fs.existsSync(candidate)) return loadTsModule(candidate, cache);
     }

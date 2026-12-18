@@ -5,6 +5,7 @@ import * as path from 'path';
 import { AssetPatchDto, CanvasExportDto, ListAssetsDto, RenameAssetDto, SaveAssetDto, TemplateUpsertDto, WriteStateDto } from './dto/canvas-export.dto';
 import { buildAssetName, extensionOf, isWritableExtension, parseAssetName, PREFIX_TABLE, slugifyModule } from './ged-prefix.policy';
 import templateValidation from '../../../../lib/ged/template-validation.cjs';
+import { backendStoragePath } from '../../common/storage-paths';
 
 /** Au-delà, l'état éditable part dans son propre fichier : une fiche qui gonfle fait gonfler chaque listing. */
 const MAX_INLINE_STATE = 240_000;
@@ -51,12 +52,13 @@ export interface GedAssetSummary {
 export class GedService {
   constructor(private readonly config: ConfigService) {}
 
-  /** La racine des médias. `GED_UPLOAD_DIR` permet de la poser ailleurs qu'à côté du backend. */
+  /**
+   * La racine des médias. `GED_UPLOAD_DIR` permet de la poser ailleurs qu'à côté
+   * du backend ; à défaut `SARICMS_STORAGE_ROOT/public/uploads` (volume partagé
+   * avec le frontend, voir `common/storage-paths.ts`), puis `../public/uploads`.
+   */
   get root(): string {
-    const fromEnv = this.config.get<string>('GED_UPLOAD_DIR');
-    return fromEnv && fromEnv.trim()
-      ? path.resolve(fromEnv.trim())
-      : path.resolve(process.cwd(), '..', 'public', 'uploads');
+    return backendStoragePath('uploads', (key) => this.config.get<string>(key)) as string;
   }
 
   /** Les préfixes surchargés par l'environnement (`GED_PREFIX_OVERRIDES={"audio":{"prefix":"SND_","module":"media"}}`). */
@@ -606,10 +608,12 @@ export class GedService {
 
   /* ------------------------------------------------------------------ gabarits */
 
-  /** La racine des gabarits — `public/canvas`, le même arbre que côté interface. */
+  /**
+   * La racine des gabarits — `public/canvas`, le même arbre que côté interface.
+   * `GED_CANVAS_DIR`, puis `SARICMS_STORAGE_ROOT/public/canvas`, puis le défaut.
+   */
   get templateRoot(): string {
-    const fromEnv = this.config.get<string>('GED_CANVAS_DIR');
-    return fromEnv && fromEnv.trim() ? path.resolve(fromEnv.trim()) : path.resolve(process.cwd(), '..', 'public', 'canvas');
+    return backendStoragePath('canvas', (key) => this.config.get<string>(key)) as string;
   }
 
   private templateTarget(relative: string): string {

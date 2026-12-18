@@ -344,7 +344,7 @@ et une liste « panne par panne ».
 
 ## Vérifier
 
-Trois garde-fous sont joués par `node scripts/test-ged.mjs` (section « L'atelier ouvre une
+Trois garde-fous sont joués par `node --experimental-strip-types scripts/test-ged.mjs` (section « L'atelier ouvre une
 planche même abîmée ») : `withoutImages()` sur un document à images mortes, l'absence de
 `instance.load(` dur dans `CanvasStudio.tsx`, et les clés de liste de la médiathèque. Pour
 l'état d'un média réel, la vérification à la main reste la plus courte :
@@ -369,7 +369,7 @@ curl -s "localhost:5000/api/admin/ged/asset/state?file=canvas/<fichier>.png"
 ## Vérifier
 
 ```bash
-node scripts/test-ged.mjs        # politique de noms, magasin, racine, versions, gabarits livrés
+node --experimental-strip-types scripts/test-ged.mjs   # politique de noms, magasin, racine, versions, gabarits livrés
 node scripts/check-builder-kit.mjs   # la fiche du bloc « Planche graphique » a bien ses classes
 npm run intl:check               # les clés de l'atelier existent en fr, en, ar
 cd backend && npx jest src/modules/ged   # le miroir backend : mêmes cas, même disque

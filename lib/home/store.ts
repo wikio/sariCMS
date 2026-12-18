@@ -9,6 +9,7 @@
  */
 import { promises as fs } from 'fs';
 import path from 'path';
+import { storageDir } from '../storage-paths.mjs';
 import { CmsError, cmsFetch, cmsPagedList } from '@/lib/cms';
 import { legacyHomeConfig } from './legacy';
 import {
@@ -33,7 +34,7 @@ import {
  */
 export type { HomeOption, HomeOptionResource };
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = storageDir('data');
 
 /**
  * La reprise du contenu du site (slider, catalogue, chiffres, libellés des
@@ -510,7 +511,10 @@ function touchStorefrontCache() {
  * est le seul consommateur, et `lib/data.ts` est importé par des composants
  * client — y référencer ce module ferait entrer `fs` dans le bundle navigateur.
  */
-const HOME_TTL_MS = Number(process.env.HOME_CACHE_TTL_MS ?? 0);
+const HOME_TTL_MS = (() => {
+  const raw = Number(process.env.HOME_CACHE_TTL_MS ?? 30_000);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 30_000;
+})();
 
 type HomeCacheEntry = { value: HomeSnapshot; expiresAt: number };
 
@@ -525,22 +529,34 @@ type HomeCacheEntry = { value: HomeSnapshot; expiresAt: number };
 const withCache = globalThis as typeof globalThis & { __sariHomeCache?: Map<string, HomeCacheEntry> };
 const homeCache: Map<string, HomeCacheEntry> = (withCache.__sariHomeCache ??= new Map<string, HomeCacheEntry>());
 
+/** Requêtes en cours, par langue : un rendu concurrent ne relance pas `loadHome`. */
+const withPending = globalThis as typeof globalThis & { __sariHomePending?: Map<string, Promise<HomeSnapshot>> };
+const homePending: Map<string, Promise<HomeSnapshot>> = (withPending.__sariHomePending ??= new Map());
+
 export function clearHomeCache(): void {
   homeCache.clear();
+  homePending.clear();
 }
 
 export async function getHomeSnapshot(locale: string): Promise<HomeSnapshot> {
-  if (!Number.isFinite(HOME_TTL_MS) || HOME_TTL_MS <= 0) return loadHome(locale);
   const key = safeLocale(locale);
+  if (!Number.isFinite(HOME_TTL_MS) || HOME_TTL_MS <= 0) return loadHome(key);
   const hit = homeCache.get(key);
   if (hit && hit.expiresAt > Date.now()) {
     console.info(`[home-cache] hit locale=${key} ttlMs=${hit.expiresAt - Date.now()}`);
     return hit.value;
   }
   if (hit) homeCache.delete(key);
-  const value = await loadHome(key);
-  homeCache.set(key, { value, expiresAt: Date.now() + HOME_TTL_MS });
-  return value;
+  const pending = homePending.get(key);
+  if (pending) return pending;
+  const task = loadHome(key).then((value) => {
+    homeCache.set(key, { value, expiresAt: Date.now() + HOME_TTL_MS });
+    return value;
+  });
+  homePending.set(key, task);
+  const release = () => { if (homePending.get(key) === task) homePending.delete(key); };
+  task.then(release, release);
+  return task;
 }
 
 /** Un seul bloc, déjà fusionné avec la langue de référence. */

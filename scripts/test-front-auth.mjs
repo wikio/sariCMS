@@ -70,13 +70,17 @@ test('session valide : aucun nom avant validation ; seul le compte du serveur ap
 
 test('inscription et connexion : ni une panne, ni une création, ni un défi 2FA ne valent session', async () => {
   await mount();
+  // `register` renvoie `RegistrationResult | null` (jamais un booléen) : une
+  // panne ou un refus vaut `null`, jamais une session.
   globalThis.fetch = async () => { throw new Error('offline'); };
-  assert.equal(await call(() => auth.register(details)), false);
+  assert.equal(await call(() => auth.register(details)), null);
   assert.equal(await call(() => auth.login(details.email, details.password)), null);
   globalThis.fetch = async () => new Response(null, { status: 400 });
-  assert.equal(await call(() => auth.register(details)), false);
+  assert.equal(await call(() => auth.register(details)), null);
   globalThis.fetch = async () => Response.json({ ok: true, result: { id: 17 } });
-  assert.equal(await call(() => auth.register(details)), true);
+  assert.deepEqual(await call(() => auth.register(details)), {
+    requiresEmailVerification: false, email: undefined, emailSent: undefined,
+  });
   globalThis.fetch = async () => ok({ requires2fa: true, challengeToken: 'challenge' });
   assert.equal(await call(() => auth.login(details.email, details.password)), null);
   assert.equal(rootElement.textContent, 'guest'); assert.equal(localStorage.length, 0);

@@ -54,7 +54,11 @@ test('reprise MySQL : les tags des JSON sont conservés dans le SQL livré, sans
   const out = join(dir, 'import.sql');
   const sqlDir = new URL('../backend/sql/', import.meta.url);
   execFileSync(process.execPath, [fileURLToPath(new URL('migrate-data.mjs', sqlDir)), '--out', out]);
-  const newsBlock = file => readFileSync(file, 'utf8').match(/INSERT INTO `news_articles`[\s\S]+?ON DUPLICATE KEY UPDATE[\s\S]+?;/)?.[0];
+  // Le fichier livré peut être réécrit en CRLF par Git sous Windows
+  // (`core.autocrlf`) : on compare le contenu logique, pas les fins de ligne.
+  const newsBlock = file => readFileSync(file, 'utf8')
+    .replace(/\r\n/g, '\n')
+    .match(/INSERT INTO `news_articles`[\s\S]+?ON DUPLICATE KEY UPDATE[\s\S]+?;/)?.[0];
   const generated = newsBlock(out);
   assert.match(generated, /`tags` = COALESCE\(`tags`, VALUES\(`tags`\)\)/);
   assert.equal(newsBlock(new URL('migrate-data.mysql.sql', sqlDir)), generated);
@@ -72,6 +76,7 @@ test('le menu public résout aussi un tag et une classification après le 100e a
   const data = load('lib/data.ts', {
     '@/lib/cms': cms, '@/lib/builder-doc': {}, '@/lib/legal-docs': {}, '@/lib/fiche-i18n': {},
     '@/lib/ids': ids, '@/lib/entity-url': entity, '@/lib/menu-auto': auto,
+    '@/lib/media-url': load('lib/media-url.ts'),
   });
   const expected = { ...articles[7], id: 101 };
   const seen = [];

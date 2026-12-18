@@ -18,12 +18,20 @@ import ServerCaptcha from '@/components/ServerCaptcha';
 import PageVisibilityGuard from '@/components/shared/PageVisibilityGuard';
 import { maskPhone } from '@/lib/masks';
 import { useVisibility } from '@/lib/site-visibility';
+import { useSiteData } from '@/components/layout/SiteDataContext';
 
 export default function ContactPage() {
   const visibility = useVisibility();
   const visitorAccessEnabled = visibility['auth.visitorAccess'] !== false;
-  const [config, setConfig] = useState<Config | null>(null);
-  const [menu, setMenu] = useState<Menu | null>(null);
+  // Le layout serveur a déjà lu `getConfig()` et `getMenu()` : le contexte les
+  // fournit sans seconde vague d'appels au CMS. Isolée (test unitaire, rendu
+  // sans coque), la page garde son chargement autonome.
+  const site = useSiteData();
+  // Chargement autonome (page rendue sans coque) : l'état n'est posé qu'après
+  // l'arrivée des données, jamais par un `setState` synchrone d'effet.
+  const [loaded, setLoaded] = useState<{ config: Config; menu: Menu } | null>(null);
+  const config = site?.config ?? loaded?.config ?? null;
+  const menu = site?.menu ?? loaded?.menu ?? null;
   const [formData, setFormData] = useState(() => {
     // La page de connexion peut présélectionner « client ». Le formulaire ne s'affiche qu'après le chargement des coordonnées.
     const wanted = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('subject');
@@ -51,16 +59,18 @@ export default function ContactPage() {
   const t = useTranslations('pages.contact');
 
   useEffect(() => {
+    if (site) return;
+    let alive = true;
     const loadData = async () => {
       const [configData, menuData] = await Promise.all([
         getConfig(locale),
         getMenu(locale)
       ]);
-      setConfig(configData);
-      setMenu(menuData);
+      if (alive) setLoaded({ config: configData, menu: menuData });
     };
     loadData();
-  }, [locale]);
+    return () => { alive = false; };
+  }, [locale, site]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

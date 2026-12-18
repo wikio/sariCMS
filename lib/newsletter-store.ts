@@ -13,6 +13,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
+import { storageFile } from './storage-paths.mjs';
 
 export type SubscriberStatus = 'pending' | 'subscribed' | 'unsubscribed' | 'bounced' | 'blocked';
 
@@ -45,7 +46,8 @@ interface Store {
   rows: SubscriberRow[];
 }
 
-const FILE = path.join(process.cwd(), 'data', 'newsletter.json');
+// Source unique : `SARICMS_STORAGE_ROOT` / `SARICMS_DATA_DIR` (voir lib/storage-paths.mjs).
+const FILE = storageFile('data', 'newsletter.json');
 
 export function normalizeEmail(email: string): string {
   return String(email || '').trim().toLowerCase();

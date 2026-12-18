@@ -4,6 +4,7 @@ import type { Cache } from 'cache-manager';
 import Keyv from 'keyv';
 import * as fs from 'fs';
 import * as path from 'path';
+import { backendStoragePathFromEnv } from '../storage-paths';
 
 /**
  * Two-tier cache:
@@ -28,7 +29,7 @@ export class AppCacheService implements OnModuleInit, OnModuleDestroy {
   constructor(@Inject(CACHE_MANAGER) private readonly memory: Cache) {}
 
   onModuleInit(): void {
-    this.filePath = path.resolve(process.env.CACHE_L2_PATH || './storage/cache/keyv.json');
+    this.filePath = path.resolve(backendStoragePathFromEnv('cache') || './storage/cache/keyv.json');
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     this.loadFile();
 

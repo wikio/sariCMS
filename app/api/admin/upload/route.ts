@@ -8,7 +8,9 @@ import { bufferFromDataUrl, extensionFromDataUrl } from '@/lib/ged/http';
 import { gedStore } from '@/lib/ged/store.mjs';
 import { validateUpload, sanitizeFileName, sanitizeSvgBuffer, ALLOWED_MIME_TYPES } from '@/lib/upload-validation';
 
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads');
+// Le magasin GED résout la racine (`SARICMS_UPLOADS_DIR`, `SARI_GED_ROOT`,
+// `SARICMS_STORAGE_ROOT`…) : la route écrit dans le même arbre que le magasin.
+const UPLOAD_DIR = gedStore.uploadRoot;
 const MAX_UPLOAD_SIZE = 50 * 1024 * 1024; // 50MB
 
 /** Une ligne de la liste : le fichier, plus ce que la fiche GED sait de lui. */
@@ -101,6 +103,23 @@ function mediaRowFromName(folder: string, file: string): { module: string; id: s
  */
 function getModuleDir(module: string): string {
   return path.join(UPLOAD_DIR, module);
+}
+
+/**
+ * Résout un paramètre `file` (`module/fichier` ou `fichier`) sous la racine des
+ * uploads. `path.join` absorbe un chemin absolu et accepte `..` : sans ce
+ * contrôle, un `DELETE ?file=../../.env` sortait de la GED. Rend `null` plutôt
+ * que de lever, les appelants répondant 400.
+ */
+function resolveUploadedFile(input: string): string | null {
+  const raw = String(input || '');
+  if (!raw || raw.includes('\0') || raw.includes(':')) return null;
+  const parts = raw.split(/[\\/]+/).filter((segment) => segment && segment !== '.');
+  if (!parts.length || parts.some((segment) => segment === '..')) return null;
+  const root = path.resolve(UPLOAD_DIR);
+  const target = path.resolve(root, ...parts);
+  if (target === root || !target.startsWith(root + path.sep)) return null;
+  return target;
 }
 
 /**
@@ -464,7 +483,10 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Le fichier peut être module/filename ou juste filename
-    const filePath = path.join(UPLOAD_DIR, file);
+    const filePath = resolveUploadedFile(file);
+    if (!filePath) {
+      return NextResponse.json({ error: 'Invalid file path' }, { status: 400 });
+    }
 
     if (!existsSync(filePath)) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
@@ -497,8 +519,11 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Les fichiers peuvent être module/filename ou juste filename
-    const oldPath = path.join(UPLOAD_DIR, oldFile);
-    const newPath = path.join(UPLOAD_DIR, newFile);
+    const oldPath = resolveUploadedFile(oldFile);
+    const newPath = resolveUploadedFile(newFile);
+    if (!oldPath || !newPath) {
+      return NextResponse.json({ error: 'Invalid file path' }, { status: 400 });
+    }
 
     if (!existsSync(oldPath)) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });

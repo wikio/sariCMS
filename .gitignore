@@ -34,6 +34,25 @@ yarn-error.log*
 /translate/en.json
 /translate/ar.json
 
+# Données écrites à l'exécution, jamais suivies (écrans d'administration, API).
+# `next dev` (Turbopack) surveille le dépôt : un fichier non ignoré qu'on écrit
+# pendant la session est traité comme un changement de source et relance une
+# compilation. Les ignorer ici coupe ces reconstructions inutiles. Les fichiers
+# livrés avec le dépôt (data/newsletter.json, data/seo.json,
+# data/{fr,en,ar}/home.json…) restent suivis : les ignorer n'aurait aucun effet
+# sur eux, seul un déplacement vers `SARICMS_DATA_DIR` les sort du veilleur.
+/logs/
+/data/mail/policy.json
+/data/mail/layouts.json
+/data/mail/sent-log.json
+/data/analytics-prefs.json
+/data/event-registrations.json
+/data/placeholder-settings.json
+/data/**/*.tmp
+/data/*.tmp
+/translate/**/*.tmp
+/public/canvas/**/*.tmp
+
 # Fichiers système / OS
 .DS_Store
 Thumbs.db
