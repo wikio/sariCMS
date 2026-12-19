@@ -20,9 +20,18 @@ function requireAdmin(user?: AdminUser): AdminUser {
   return user;
 }
 
-export async function adminIdentity(token?: string): Promise<AdminUser> {
+export async function adminIdentity(token?: string, ip?: string): Promise<AdminUser> {
   if (!token) throw new CmsError('Non authentifié', 401);
-  return requireAdmin(await cmsFetch<AdminUser>('/auth/me', { token, timeoutMs: 4000 }));
+  return requireAdmin(
+    await cmsFetch<AdminUser>('/auth/me', {
+      token,
+      timeoutMs: 4000,
+      // Le middleware tourne hors contexte `headers()` : on transmet l'IP déjà
+      // calculée pour que le throttler Nest clef par visiteur et non par
+      // processus (127.0.0.1 partagé = 429 en rafale sur toute l'admin).
+      ...(ip && ip !== 'unknown' ? { headers: { 'x-forwarded-for': ip } } : {}),
+    }),
+  );
 }
 
 export interface BackendSession {

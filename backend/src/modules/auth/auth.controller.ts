@@ -1,7 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Optional, Post, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -216,7 +216,18 @@ export class AuthController {
     return this.auth.logout(dto.refreshToken);
   }
 
+  /**
+   * Profil de l'utilisateur authentifié + permissions.
+   *
+   * `@SkipThrottle` : le middleware Next interroge cette route à **chaque**
+   * requête admin (navigation, prefetch RSC, appels API) pour revalider la
+   * session — la compter dans le seau global (120/min, partagé derrière le
+   * proxy en 127.0.0.1) produisait des 429 sur des pages entières de
+   * l'administration. La protection réelle reste le garde JWT (exécuté avant
+   * le throttler) : brute-forcer un jeton ne gagne rien à passer par ici.
+   */
   @Get('me')
+  @SkipThrottle()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Profil de l’utilisateur authentifié + permissions' })
   me(@CurrentUser('id') id: number) {

@@ -88,8 +88,30 @@ export interface CmsRequestOptions extends Omit<RequestInit, 'body'> {
   body?: BodyInit | null;
 }
 
+/**
+ * IP réelle du visiteur à transmettre à Nest sur les appels serveur.
+ *
+ * Le middleware Next pose `x-forwarded-for` sur la requête entrante ; ici on le
+ * relaie (rendus serveur, routes API) pour que le throttler Nest clef par
+ * visiteur au lieu de clé sur 127.0.0.1 — sinon tous les utilisateurs
+ * partagent le même seau et l'administration reçoit des 429 en rafale.
+ * Hors contexte requête (middleware, tâches de fond) : `undefined`, l'appelant
+ * peut alors passer sa propre valeur via `headers`.
+ */
+export async function incomingForwardedFor(): Promise<string | undefined> {
+  if (typeof window !== 'undefined') return undefined;
+  try {
+    const { headers } = await import('next/headers');
+    const value = (await headers()).get('x-forwarded-for');
+    return value?.split(',')[0].trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function cmsFetch<T = unknown>(path: string, options: CmsRequestOptions = {}): Promise<T> {
   const { token, json, timeoutMs = 2500, headers, ...init } = options;
+  const forwarded = await incomingForwardedFor();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const url = `${cmsBase()}${path.startsWith('/') ? path : `/${path}`}`;
@@ -105,6 +127,7 @@ export async function cmsFetch<T = unknown>(path: string, options: CmsRequestOpt
         Accept: 'application/json',
         ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(forwarded ? { 'x-forwarded-for': forwarded } : {}),
         ...(headers || {}),
       },
       body: json !== undefined ? JSON.stringify(json) : init.body,

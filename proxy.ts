@@ -96,6 +96,13 @@ export default async function proxy(request: NextRequest) {
   const ip = getClientIp(request);
   const ua = getUserAgent(request);
 
+  // IP réelle du visiteur pour tout ce qui est reproxifié vers Nest (rewrite
+  // /api/v1, passerelle /api/admin/cms, rendus serveur via headers()). Sans
+  // cette en-tête, toutes les requêtes sortent de 127.0.0.1 et partagent un
+  // seul seau de rate-limit côté Nest — le throttler finit par 429er toute
+  // l'administration (et le site public) alors que chaque visiteur est normal.
+  if (ip && ip !== 'unknown') request.headers.set('x-forwarded-for', ip);
+
   // CSRF protection for admin API routes (POST, PUT, PATCH, DELETE)
   if (isAdminApiRoute(pathname)) {
     const csrfResponse = csrfProtectionMiddleware(request);
@@ -111,7 +118,7 @@ export default async function proxy(request: NextRequest) {
   if ((isAdminRoute(pathname) && !isAdminLoginPage(pathname)) || (isAdminApiRoute(pathname) && !isPublicAdminApi(pathname))) {
     const token = pathname.startsWith('/api/admin/cms/') ? getCmsAccessToken(request) : getAccessToken(request);
     try {
-      await adminIdentity(token);
+      await adminIdentity(token, ip);
     } catch (error) {
       const status = authStatus(error);
       if (status === 401 || status === 403) {

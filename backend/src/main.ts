@@ -12,6 +12,12 @@ async function bootstrap() {
   // small default JSON parser limit with an explicit bounded cap that matches the
   // template API (6 MiB request envelope / 5 MiB document), without leaving bodies unbounded.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { cors: false, bodyParser: false });
+  // Derrière le proxy Next (rewrite /api/v1, passerelle /api/admin/cms), toutes
+  // les requêtes reproxyées arrivent de 127.0.0.1 : sans trust proxy, le
+  // throttler d'Express est clé sur cette IP unique et tout le monde partage
+  // le même seau (429 en rafale sur l'admin). Le middleware Next pose `x-forwarded-for` avec
+  // l'IP réelle du visiteur —1 saut de proxy de confiance suffit.
+  app.set('trust proxy', 1);
   app.useBodyParser('json', { limit: '6mb' });
   app.useBodyParser('urlencoded', { limit: '6mb', extended: true });
   const config = app.get(ConfigService);

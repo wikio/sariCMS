@@ -9,7 +9,7 @@
  *
  * **Serveur uniquement.** Ne jamais renvoyer la clé au navigateur.
  */
-import { cmsServerBase, unwrap } from '../cms';
+import { cmsServerBase, incomingForwardedFor, unwrap } from '../cms';
 
 const TIMEOUT_MS = 15_000;
 
@@ -38,6 +38,7 @@ export async function internalPost<T>(path: string, body: unknown, authorization
   }
 
   const target = `${cmsServerBase().replace(/\/$/, '')}${path}`;
+  const forwarded = await incomingForwardedFor();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -45,6 +46,9 @@ export async function internalPost<T>(path: string, body: unknown, authorization
       method: 'POST',
       redirect: 'error',
       headers: { 'Content-Type': 'application/json', 'x-mail-internal-key': key,
+        // IP réelle du visiteur : sans elle, le throttler Nest compte tous les
+        // formulaires du monde dans un seul seau (127.0.0.1) → 429 collectif.
+        ...(forwarded ? { 'x-forwarded-for': forwarded } : {}),
         // Le relais contact ne lit jamais le cookie administrateur. Nest vérifie le JWT vitrine.
         ...(authorization && /^Bearer [\w.-]+$/i.test(authorization) ? { Authorization: authorization } : {}),
       },
