@@ -20,6 +20,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { rateLimited, verifyCaptcha } from '@/lib/newsletter-captcha';
+import { resolveForwardedIp } from '@/lib/client-ip';
 import {
   VerificationError,
   callVerificationApi,
@@ -39,8 +40,11 @@ function fail(error: string, code: string, status: number) {
 }
 
 function clientIp(req: NextRequest): string {
-  const fwd = req.headers.get('x-forwarded-for');
-  return (fwd ? fwd.split(',')[0].trim() : '') || req.headers.get('x-real-ip') || 'inconnu';
+  // Dernière entrée de confiance (append du proxy) : la première est
+  // préfixable par le client — la limite par IP tournait à chaque requête.
+  return resolveForwardedIp(req.headers.get('x-forwarded-for'))
+    || req.headers.get('x-real-ip')
+    || 'inconnu';
 }
 
 /** Le code de document est alphanumérique avec des tirets ; la clé, une suite encodée. */

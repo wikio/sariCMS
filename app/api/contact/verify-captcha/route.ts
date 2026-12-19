@@ -6,13 +6,17 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCaptcha, rateLimited } from '@/lib/contact-captcha';
+import { resolveForwardedIp } from '@/lib/client-ip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function clientIp(req: NextRequest): string {
-  const fwd = req.headers.get('x-forwarded-for');
-  return (fwd ? fwd.split(',')[0].trim() : '') || req.headers.get('x-real-ip') || 'inconnu';
+  // Dernière entrée de confiance (append du proxy) : la première est
+  // préfixable par le client — la limite de brute-force captcha tournait.
+  return resolveForwardedIp(req.headers.get('x-forwarded-for'))
+    || req.headers.get('x-real-ip')
+    || 'inconnu';
 }
 
 export async function POST(req: NextRequest) {

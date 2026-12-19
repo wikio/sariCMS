@@ -101,9 +101,13 @@ export interface CmsRequestOptions extends Omit<RequestInit, 'body'> {
 export async function incomingForwardedFor(): Promise<string | undefined> {
   if (typeof window !== 'undefined') return undefined;
   try {
-    const { headers } = await import('next/headers');
-    const value = (await headers()).get('x-forwarded-for');
-    return value?.split(',')[0].trim() || undefined;
+    const [{ headers }, { resolveForwardedIp }] = await Promise.all([
+      import('next/headers'),
+      import('./client-ip'),
+    ]);
+    // Dernière entrée de confiance (append du proxy) : la première est
+    // préfixable par le client et tournait le seau Nest à chaque requête.
+    return resolveForwardedIp((await headers()).get('x-forwarded-for'));
   } catch {
     return undefined;
   }

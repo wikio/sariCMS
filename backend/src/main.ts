@@ -15,9 +15,16 @@ async function bootstrap() {
   // Derrière le proxy Next (rewrite /api/v1, passerelle /api/admin/cms), toutes
   // les requêtes reproxyées arrivent de 127.0.0.1 : sans trust proxy, le
   // throttler d'Express est clé sur cette IP unique et tout le monde partage
-  // le même seau (429 en rafale sur l'admin). Le middleware Next pose `x-forwarded-for` avec
-  // l'IP réelle du visiteur —1 saut de proxy de confiance suffit.
-  app.set('trust proxy', 1);
+  // le même seau (429 en rafale sur l'admin). Le middleware Next relaie
+  // l'IP réelle du visiteur dans `x-forwarded-for` : Express lit la Nième
+  // entrée depuis la fin (sémantique « trust proxy n »), la même que
+  // `resolveForwardedIp` côté Next. TRUSTED_PROXY_HOPS = sauts de confiance
+  // (1 par défaut, 2 derrière un CDN type Cloudflare).
+  const trustedHopsRaw = Number(process.env.TRUSTED_PROXY_HOPS ?? 1);
+  app.set(
+    'trust proxy',
+    Number.isFinite(trustedHopsRaw) && trustedHopsRaw >= 0 ? Math.min(Math.trunc(trustedHopsRaw), 10) : 1,
+  );
   app.useBodyParser('json', { limit: '6mb' });
   app.useBodyParser('urlencoded', { limit: '6mb', extended: true });
   const config = app.get(ConfigService);

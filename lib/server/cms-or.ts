@@ -9,6 +9,7 @@
  * le repli local, et l'appelant prévient l'utilisateur d'où il écrit.
  */
 import { CmsError } from '@/lib/cms';
+import { resolveForwardedIp } from '@/lib/client-ip';
 
 export async function cmsOr<T>(call: () => Promise<T | null | undefined>, fallback: () => Promise<T>): Promise<{ value: T; via: 'api' | 'local' }> {
   try {
@@ -43,9 +44,11 @@ export function bearer(req: Request): string | null {
 
 export function forwardedIp(req: Request): string {
   const headers = req.headers;
-  const fwd = headers.get('x-forwarded-for');
-  if (fwd) return String(fwd).split(',')[0].trim();
-  return String(headers.get('x-real-ip') || '');
+  // Dernière entrée de confiance (append du proxy) : la première est
+  // préfixable par le client — le seau de rate-limit tournait à chaque
+  // requête et la limite par IP devenait illisible (contournement testé).
+  return resolveForwardedIp(headers.get('x-forwarded-for'))
+    || String(headers.get('x-real-ip') || '');
 }
 
 export function userAgent(req: Request): string {

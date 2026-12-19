@@ -5,6 +5,7 @@ import { locales, defaultLocale } from './lib/i18n';
 import { csrfProtectionMiddleware, generateCsrfToken, setCsrfCookie } from './lib/csrf';
 import { auditLog } from './lib/audit-log-edge';
 import { adminIdentity, authStatus, getAccessToken, getCmsAccessToken } from './lib/admin-auth';
+import { resolveForwardedIp } from './lib/client-ip';
 
 // Créer le middleware next-intl
 const intlMiddleware = createMiddleware({
@@ -65,8 +66,12 @@ function isPublicAdminApi(pathname: string): boolean {
 }
 
 function getClientIp(request: NextRequest): string {
-  const fwd = request.headers.get('x-forwarded-for');
-  return (fwd ? fwd.split(',')[0].trim() : '') || request.headers.get('x-real-ip') || 'unknown';
+  // Dernière entrée de confiance de la chaîne (append du proxy) : lire la
+  // première laissait à un client le choix de son seau de rate-limit en
+  // préfixant x-forwarded-for (contournement vérifié par test).
+  return resolveForwardedIp(request.headers.get('x-forwarded-for'))
+    || request.headers.get('x-real-ip')
+    || 'unknown';
 }
 
 function getUserAgent(request: NextRequest): string {

@@ -10,6 +10,7 @@
  * Utilise import dynamique pour fs/promises et path (compatible Edge si importé mais non utilisé).
  */
 import type { AuditEventType, AuditEvent } from './audit-types';
+import { resolveForwardedIp } from './client-ip';
 import { NextRequest } from 'next/server';
 
 // Détecter si on est en Edge Runtime
@@ -40,8 +41,11 @@ async function ensureLogDir() {
 }
 
 function getClientIp(headers: Headers): string {
-  const fwd = headers.get('x-forwarded-for');
-  return (fwd ? fwd.split(',')[0].trim() : '') || headers.get('x-real-ip') || 'unknown';
+  // Dernière entrée de confiance (append du proxy) : l'audit doit tracer
+  // l'IP réelle du visiteur, pas un préfixe choisi par le client.
+  return resolveForwardedIp(headers.get('x-forwarded-for'))
+    || headers.get('x-real-ip')
+    || 'unknown';
 }
 
 function getUserAgent(headers: Headers): string {
